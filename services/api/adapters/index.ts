@@ -1,0 +1,5 @@
+export type { ISocialPlatformAdapter } from "./ISocialPlatformAdapter"
+export { FacebookAdapter } from "./FacebookAdapter"
+export { InstagramAdapter } from "./InstagramAdapter"
+export { TikTokAdapter } from "./TikTokAdapter"
+export { AdapterFactory } from "./AdapterFactory"

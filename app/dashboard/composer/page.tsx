@@ -1,0 +1,412 @@
+"use client"
+
+import { useState } from "react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Textarea } from "@/components/ui/textarea"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Calendar, Image as ImageIcon, Send, Clock, X, Plus, HardDrive, Cloud } from "lucide-react"
+import { Platform, MediaSource } from "@/types/social"
+import { useAccounts } from "@/contexts/AccountsContext"
+import Link from "next/link"
+
+const platformInfo = {
+  facebook: { name: "Facebook", color: "bg-blue-500" },
+  instagram: { name: "Instagram", color: "bg-pink-500" },
+  tiktok: { name: "TikTok", color: "bg-black dark:bg-white" },
+}
+
+export default function ComposerPage() {
+  const { accounts } = useAccounts()
+  const [content, setContent] = useState("")
+  const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([])
+  const [mediaSource, setMediaSource] = useState<MediaSource>("local")
+  const [mediaFiles, setMediaFiles] = useState<File[]>([])
+  const [scheduledDate, setScheduledDate] = useState("")
+  const [scheduledTime, setScheduledTime] = useState("")
+
+  const handleAccountToggle = (accountId: string) => {
+    setSelectedAccountIds(prev =>
+      prev.includes(accountId)
+        ? prev.filter(id => id !== accountId)
+        : [...prev, accountId]
+    )
+  }
+
+  const handleSelectAllPlatform = (platform: Platform) => {
+    const platformAccounts = accounts.filter(acc => acc.platform === platform)
+    const platformAccountIds = platformAccounts.map(acc => acc.accountId)
+    const allSelected = platformAccountIds.every(id => selectedAccountIds.includes(id))
+    
+    if (allSelected) {
+      setSelectedAccountIds(prev => prev.filter(id => !platformAccountIds.includes(id)))
+    } else {
+      setSelectedAccountIds(prev => [...new Set([...prev, ...platformAccountIds])])
+    }
+  }
+
+  const handleMediaUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      setMediaFiles(prev => [...prev, ...Array.from(e.target.files!)])
+    }
+  }
+
+  const handleRemoveMedia = (index: number) => {
+    setMediaFiles(prev => prev.filter((_, i) => i !== index))
+  }
+
+  const handleSchedule = () => {
+    // TODO: Implement scheduling logic
+    console.log({
+      content,
+      accountIds: selectedAccountIds,
+      media: mediaFiles,
+      scheduledDate,
+      scheduledTime,
+    })
+  }
+
+  const handlePublishNow = () => {
+    // TODO: Implement publish logic
+    console.log({
+      content,
+      accountIds: selectedAccountIds,
+      media: mediaFiles,
+    })
+  }
+
+  const charCount = content.length
+  const maxChars = 2200 // General limit
+
+  const groupedAccounts = Object.entries(platformInfo).map(([platform, info]) => ({
+    platform: platform as Platform,
+    info,
+    accounts: accounts.filter(acc => acc.platform === platform),
+  })).filter(group => group.accounts.length > 0)
+
+  const hasConnectedAccounts = accounts.length > 0
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold">Create Post</h1>
+        <p className="text-muted-foreground mt-1">
+          Compose and schedule posts across multiple platforms
+        </p>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Composer */}
+        <div className="lg:col-span-2 space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Post Content</CardTitle>
+              <CardDescription>
+                Write your post content and select target platforms
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Account Selection */}
+              <div>
+                <label className="text-sm font-medium mb-2 block">
+                  Select Accounts
+                </label>
+                
+                {!hasConnectedAccounts ? (
+                  <div className="rounded-lg border border-dashed border-border p-6 text-center">
+                    <p className="text-sm text-muted-foreground mb-3">
+                      No accounts connected yet
+                    </p>
+                    <Link href="/dashboard/accounts">
+                      <Button size="sm">
+                        <Plus className="mr-2 h-4 w-4" />
+                        Connect Account
+                      </Button>
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {groupedAccounts.map(({ platform, info, accounts: platformAccounts }) => {
+                      const platformAccountIds = platformAccounts.map(acc => acc.accountId)
+                      const allSelected = platformAccountIds.every(id => selectedAccountIds.includes(id))
+                      const someSelected = platformAccountIds.some(id => selectedAccountIds.includes(id))
+                      
+                      return (
+                        <div key={platform} className="rounded-lg border p-4">
+                          <div className="flex items-center gap-3 mb-3">
+                            <div className={`h-5 w-5 rounded ${info.color}`} />
+                            <span className="font-medium">{info.name}</span>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleSelectAllPlatform(platform)}
+                              className="ml-auto h-7 text-xs"
+                            >
+                              {allSelected ? "Deselect All" : "Select All"}
+                            </Button>
+                          </div>
+                          
+                          <div className="space-y-2">
+                            {platformAccounts.map(account => (
+                              <div key={account.accountId} className="flex items-center gap-3 p-2 rounded hover:bg-accent">
+                                <Checkbox
+                                  id={account.accountId}
+                                  checked={selectedAccountIds.includes(account.accountId)}
+                                  onCheckedChange={() => handleAccountToggle(account.accountId)}
+                                />
+                                <Label
+                                  htmlFor={account.accountId}
+                                  className="flex-1 cursor-pointer"
+                                >
+                                  <div className="flex items-center justify-between">
+                                    <div>
+                                      <p className="text-sm font-medium">{account.displayName}</p>
+                                      <p className="text-xs text-muted-foreground">{account.username}</p>
+                                    </div>
+                                    <Badge variant="outline" className="text-xs">
+                                      {(account.followersCount / 1000).toFixed(1)}K
+                                    </Badge>
+                                  </div>
+                                </Label>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Content Input */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-sm font-medium">
+                    Post Content
+                  </label>
+                  <span className={`text-xs ${charCount > maxChars ? 'text-destructive' : 'text-muted-foreground'}`}>
+                    {charCount} / {maxChars}
+                  </span>
+                </div>
+                <Textarea
+                  placeholder="What's on your mind?"
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  className="min-h-[200px] resize-none"
+                />
+              </div>
+
+              {/* Media Upload */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-sm font-medium">
+                    Media
+                  </label>
+                  <Select value={mediaSource} onValueChange={(value) => setMediaSource(value as MediaSource)}>
+                    <SelectTrigger className="w-[180px] h-8">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="local">
+                        <div className="flex items-center gap-2">
+                          <HardDrive className="h-4 w-4" />
+                          <span>Local Upload</span>
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="google-drive">
+                        <div className="flex items-center gap-2">
+                          <Cloud className="h-4 w-4" />
+                          <span>Google Drive</span>
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="dropbox">
+                        <div className="flex items-center gap-2">
+                          <Cloud className="h-4 w-4" />
+                          <span>Dropbox</span>
+                        </div>
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                
+                <div className="grid gap-4">
+                  {mediaFiles.length > 0 && (
+                    <div className="grid grid-cols-4 gap-2">
+                      {mediaFiles.map((file, index) => (
+                        <div key={index} className="relative group">
+                          <div className="aspect-square rounded-lg bg-muted flex items-center justify-center overflow-hidden">
+                            {file.type.startsWith('image/') ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={URL.createObjectURL(file)}
+                                alt={file.name}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <ImageIcon className="h-8 w-8 text-muted-foreground" />
+                            )}
+                          </div>
+                          <button
+                            onClick={() => handleRemoveMedia(index)}
+                            className="absolute top-1 right-1 p-1 bg-destructive text-destructive-foreground rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  
+                  {mediaSource === "local" ? (
+                    <label>
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/*,video/*"
+                        onChange={handleMediaUpload}
+                        className="hidden"
+                      />
+                      <div className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-border p-8 cursor-pointer hover:border-primary transition-colors">
+                        <ImageIcon className="h-5 w-5 text-muted-foreground" />
+                        <span className="text-sm text-muted-foreground">
+                          Click to upload media from your device
+                        </span>
+                      </div>
+                    </label>
+                  ) : (
+                    <div className="rounded-lg border border-dashed border-border p-8 text-center">
+                      <Cloud className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+                      <p className="text-sm text-muted-foreground mb-3">
+                        Browse {mediaSource === "google-drive" ? "Google Drive" : "Dropbox"} files
+                      </p>
+                      <Button size="sm" variant="outline">
+                        <Cloud className="mr-2 h-4 w-4" />
+                        Connect & Browse
+                      </Button>
+                      <p className="text-xs text-muted-foreground mt-3">
+                        Coming soon: Direct cloud storage integration
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Sidebar */}
+        <div className="space-y-6">
+          {/* Schedule */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Schedule</CardTitle>
+              <CardDescription>
+                When should this post be published?
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <label className="text-sm font-medium mb-2 block">
+                  Date
+                </label>
+                <div className="relative">
+                  <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    type="date"
+                    value={scheduledDate}
+                    onChange={(e) => setScheduledDate(e.target.value)}
+                    className="pl-9"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-sm font-medium mb-2 block">
+                  Time
+                </label>
+                <div className="relative">
+                  <Clock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    type="time"
+                    value={scheduledTime}
+                    onChange={(e) => setScheduledTime(e.target.value)}
+                    className="pl-9"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-4 space-y-2">
+                <Button
+                  onClick={handleSchedule}
+                  disabled={!content || selectedAccountIds.length === 0 || !scheduledDate || !scheduledTime}
+                  className="w-full"
+                  variant="outline"
+                >
+                  <Calendar className="mr-2 h-4 w-4" />
+                  Schedule Post
+                </Button>
+                
+                <Button
+                  onClick={handlePublishNow}
+                  disabled={!content || selectedAccountIds.length === 0}
+                  className="w-full"
+                >
+                  <Send className="mr-2 h-4 w-4" />
+                  Publish Now
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Preview */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Preview</CardTitle>
+              <CardDescription>
+                How your post will appear
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {selectedAccountIds.length > 0 ? (
+                  selectedAccountIds.map(accountId => {
+                    const account = accounts.find(acc => acc.accountId === accountId)!
+                    const info = platformInfo[account.platform]
+                    
+                    return (
+                      <div key={accountId} className="rounded-lg border p-3">
+                        <div className="flex items-center gap-2 mb-2">
+                          <div className={`h-3 w-3 rounded ${info.color}`} />
+                          <span className="text-xs font-medium">{account.displayName}</span>
+                          <Badge variant="secondary" className="text-xs ml-auto">
+                            {info.name}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground line-clamp-3">
+                          {content || "Your post content will appear here..."}
+                        </p>
+                        {mediaFiles.length > 0 && (
+                          <Badge variant="secondary" className="mt-2">
+                            {mediaFiles.length} media file{mediaFiles.length > 1 ? 's' : ''}
+                          </Badge>
+                        )}
+                      </div>
+                    )
+                  })
+                ) : (
+                  <p className="text-sm text-muted-foreground text-center py-4">
+                    Select accounts to see preview
+                  </p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  )
+}
