@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
         const platform = accountId.split("_")[0] as any
         
         // Get adapter - in production, use actual access token from DB
-        const adapter = AdapterFactory.getAdapter(platform, "mock_token")
+        const adapter = AdapterFactory.getAdapter(platform, "mock_token", accountId)
 
         // Publish post
         const response = await adapter.schedulePost({

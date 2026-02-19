@@ -7,9 +7,11 @@ import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Commen
  */
 export class TikTokAdapter implements ISocialPlatformAdapter {
   private accessToken: string
+  private accountId: string
 
-  constructor(accessToken: string) {
+  constructor(accessToken: string, accountId?: string) {
     this.accessToken = accessToken
+    this.accountId = accountId || `tt_${Date.now()}`
   }
 
   async fetchProfile(): Promise<Profile> {
@@ -38,6 +40,7 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     return {
       id: post.id || `tt_post_${Date.now()}`,
       platform: "tiktok",
+      accountId: this.accountId,
       status: post.scheduledAt ? "scheduled" : "published",
       externalId: `tt_external_${Date.now()}`,
     }

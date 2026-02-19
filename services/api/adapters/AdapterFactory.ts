@@ -14,11 +14,11 @@ export class AdapterFactory {
   /**
    * Get or create adapter for a specific platform and account
    */
-  static getAdapter(platform: Platform, accessToken: string): ISocialPlatformAdapter {
-    const key = `${platform}_${accessToken.substring(0, 10)}`
+  static getAdapter(platform: Platform, accessToken: string, accountId: string, pageId?: string): ISocialPlatformAdapter {
+    const key = `${platform}_${accountId}`
     
     if (!this.adapters.has(key)) {
-      const adapter = this.createAdapter(platform, accessToken)
+      const adapter = this.createAdapter(platform, accessToken, accountId, pageId)
       this.adapters.set(key, adapter)
     }
 
@@ -28,10 +28,10 @@ export class AdapterFactory {
   /**
    * Create a new adapter instance
    */
-  private static createAdapter(platform: Platform, accessToken: string): ISocialPlatformAdapter {
+  private static createAdapter(platform: Platform, accessToken: string, accountId: string, pageId?: string): ISocialPlatformAdapter {
     switch (platform) {
       case "facebook":
-        return new FacebookAdapter(accessToken)
+        return new FacebookAdapter(accessToken, accountId, pageId)
       case "instagram":
         return new InstagramAdapter(accessToken)
       case "tiktok":
@@ -51,8 +51,8 @@ export class AdapterFactory {
   /**
    * Remove specific adapter from cache
    */
-  static removeAdapter(platform: Platform, accessToken: string): void {
-    const key = `${platform}_${accessToken.substring(0, 10)}`
+  static removeAdapter(platform: Platform, accountId: string): void {
+    const key = `${platform}_${accountId}`
     this.adapters.delete(key)
   }
 }

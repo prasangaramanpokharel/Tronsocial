@@ -6,10 +6,10 @@ import { NextRequest, NextResponse } from "next/server"
  */
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { accountId: string } }
+  { params }: { params: Promise<{ accountId: string }> }
 ) {
   try {
-    const { accountId } = params
+    const { accountId } = await params
 
     if (!accountId) {
       return NextResponse.json(

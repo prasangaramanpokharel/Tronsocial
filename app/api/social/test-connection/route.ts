@@ -20,7 +20,8 @@ export async function POST(request: NextRequest) {
 
     // Get appropriate adapter
     const accessToken = credentials.accessToken || "test_token"
-    const adapter = AdapterFactory.getAdapter(credentials.platform, accessToken)
+    const testAccountId = `${credentials.platform}_test_${Date.now()}`
+    const adapter = AdapterFactory.getAdapter(credentials.platform, accessToken, testAccountId)
 
     // Test by fetching profile
     const profile = await adapter.fetchProfile()

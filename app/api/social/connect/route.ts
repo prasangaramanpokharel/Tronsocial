@@ -19,9 +19,11 @@ export async function POST(request: NextRequest) {
     }
 
     // Get adapter and fetch profile
+    const tempAccountId = `${credentials.platform}_${Date.now()}`
     const adapter = AdapterFactory.getAdapter(
       credentials.platform,
-      credentials.accessToken
+      credentials.accessToken || "",
+      tempAccountId
     )
     
     const profile = await adapter.fetchProfile()

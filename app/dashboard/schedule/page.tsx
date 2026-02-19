@@ -12,6 +12,7 @@ const mockPosts: PostData[] = [
   {
     id: "1",
     platform: "facebook",
+    accountIds: ["fb_page_123"],
     content: "Exciting news coming soon! Stay tuned.",
     scheduledAt: new Date(2026, 1, 20, 10, 0),
     status: "scheduled",
@@ -21,6 +22,7 @@ const mockPosts: PostData[] = [
   {
     id: "2",
     platform: "instagram",
+    accountIds: ["ig_account_456"],
     content: "Check out our latest products! Link in bio.",
     scheduledAt: new Date(2026, 1, 20, 15, 30),
     status: "scheduled",
@@ -30,6 +32,7 @@ const mockPosts: PostData[] = [
   {
     id: "3",
     platform: "tiktok",
+    accountIds: ["tt_account_789"],
     content: "Behind the scenes of our creative process",
     scheduledAt: new Date(2026, 1, 21, 12, 0),
     status: "scheduled",
@@ -39,6 +42,7 @@ const mockPosts: PostData[] = [
   {
     id: "4",
     platform: "facebook",
+    accountIds: ["fb_page_123"],
     content: "Join our webinar tomorrow at 2 PM!",
     scheduledAt: new Date(2026, 1, 22, 9, 0),
     status: "scheduled",

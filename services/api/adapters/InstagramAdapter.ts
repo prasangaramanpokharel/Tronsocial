@@ -7,9 +7,11 @@ import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Commen
  */
 export class InstagramAdapter implements ISocialPlatformAdapter {
   private accessToken: string
+  private accountId: string
 
-  constructor(accessToken: string) {
+  constructor(accessToken: string, accountId?: string) {
     this.accessToken = accessToken
+    this.accountId = accountId || `ig_${Date.now()}`
   }
 
   async fetchProfile(): Promise<Profile> {
@@ -39,6 +41,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     return {
       id: post.id || `ig_post_${Date.now()}`,
       platform: "instagram",
+      accountId: this.accountId,
       status: post.scheduledAt ? "scheduled" : "published",
       externalId: `ig_external_${Date.now()}`,
     }

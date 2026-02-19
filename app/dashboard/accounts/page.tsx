@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, Suspense } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -30,7 +30,7 @@ const platformInfo = {
   },
 }
 
-export default function AccountsPage() {
+function AccountsContent() {
   const { accounts, removeAccount, addAccount } = useAccounts()
   const searchParams = useSearchParams()
   const [isConnectModalOpen, setIsConnectModalOpen] = useState(false)
@@ -355,5 +355,13 @@ export default function AccountsPage() {
         onConnect={handleConnect}
       />
     </div>
+  )
+}
+
+export default function AccountsPage() {
+  return (
+    <Suspense fallback={<div className="p-8">Loading...</div>}>
+      <AccountsContent />
+    </Suspense>
   )
 }
