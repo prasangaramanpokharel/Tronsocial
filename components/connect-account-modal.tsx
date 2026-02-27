@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Platform } from "@/types/social"
-import { AlertCircle } from "lucide-react"
+import { AlertCircle, ExternalLink, QrCode, Smartphone } from "lucide-react"
+import { PlatformIcon } from "@/components/icons/platform-icons"
 
 interface ConnectAccountModalProps {
   isOpen: boolean
@@ -14,158 +15,342 @@ interface ConnectAccountModalProps {
   platform?: Platform
 }
 
-const platformConfig = {
+const platformConfig: Record<
+  Platform,
+  { name: string; icon: string; description: string; comingSoon: boolean }
+> = {
   facebook: {
     name: "Facebook",
-    color: "bg-blue-500",
     icon: "FB",
     description: "Connect your Facebook Pages to manage posts and analytics",
     comingSoon: false,
   },
   instagram: {
     name: "Instagram",
-    color: "bg-pink-500",
     icon: "IG",
-    description: "Connect Instagram Business accounts (requires Facebook Page)",
-    comingSoon: true,
+    description: "Connect Instagram Business accounts linked to your Facebook Pages",
+    comingSoon: false,
   },
   tiktok: {
     name: "TikTok",
-    color: "bg-black dark:bg-white",
     icon: "TT",
     description: "Connect your TikTok account to schedule videos and view analytics",
-    comingSoon: true,
+    comingSoon: false,
+  },
+  whatsapp: {
+    name: "WhatsApp",
+    icon: "WA",
+    description: "Connect your WhatsApp Business account to send messages and campaigns",
+    comingSoon: false,
   },
 }
 
+const WHATSAPP_PROVIDERS = [
+  {
+    id: "twilio",
+    name: "Twilio",
+    description: "Enterprise-grade messaging via Twilio WhatsApp Business API",
+  },
+  {
+    id: "360dialog",
+    name: "360dialog",
+    description: "Official WhatsApp Business Solution Provider",
+  },
+  {
+    id: "messagebird",
+    name: "MessageBird",
+    description: "Omnichannel messaging platform with WhatsApp support",
+  },
+]
+
 export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform }: ConnectAccountModalProps) {
   const [selectedPlatform, setSelectedPlatform] = useState<Platform>(initialPlatform || "facebook")
+  const [configError, setConfigError] = useState<string | null>(null)
+  const [waStep, setWaStep] = useState<"provider" | "qr">("provider")
+  const [waProvider, setWaProvider] = useState<string>("")
   const config = platformConfig[selectedPlatform]
 
-  const handlePlatformChange = (platform: Platform) => {
-    setSelectedPlatform(platform)
+  const handlePlatformChange = (v: string) => {
+    setSelectedPlatform(v as Platform)
+    setConfigError(null)
+    setWaStep("provider")
+    setWaProvider("")
   }
 
   const handleOAuthFlow = () => {
-    const redirectUri = `${window.location.origin}/api/auth/callback/${selectedPlatform}`
-    let oauthUrl = ""
-    
-    if (selectedPlatform === "facebook") {
+    setConfigError(null)
+    const redirectUri = `${window.location.origin}/api/v1/auth/callback/${selectedPlatform}`
+
+    if (selectedPlatform === "facebook" || selectedPlatform === "instagram") {
       const appId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID
       if (!appId) {
-        alert("Facebook App is not configured. Please contact support.")
+        setConfigError(
+          "NEXT_PUBLIC_FACEBOOK_APP_ID is not set in .env. Add your Facebook App ID to enable OAuth."
+        )
         return
       }
-      
-      // Request permissions for Pages management
-      const scope = "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,pages_read_user_content"
-      oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scope}&response_type=code`
-    } else if (selectedPlatform === "instagram") {
-      const appId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID
-      if (!appId) {
-        alert("Instagram integration is not configured. Please contact support.")
-        return
-      }
-      
-      // Instagram uses Facebook OAuth with additional scopes
-      const scope = "pages_show_list,instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights"
-      oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scope}&response_type=code`
+      const scope =
+        selectedPlatform === "facebook"
+          ? "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,pages_read_user_content"
+          : "pages_show_list,instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights"
+      const oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`
+      window.location.href = oauthUrl
     } else if (selectedPlatform === "tiktok") {
       const clientKey = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_KEY
       if (!clientKey) {
-        alert("TikTok integration is not configured. Please contact support.")
+        setConfigError(
+          "NEXT_PUBLIC_TIKTOK_CLIENT_KEY is not set in .env. Add your TikTok Client Key to enable OAuth."
+        )
         return
       }
-      
-      oauthUrl = `https://www.tiktok.com/auth/authorize/?client_key=${clientKey}&response_type=code&scope=user.info.basic,video.list,video.publish&redirect_uri=${encodeURIComponent(redirectUri)}`
+      const scope = "user.info.basic,video.publish,video.insights"
+      const oauthUrl = `https://www.tiktok.com/oauth/authorize/?client_key=${clientKey}&response_type=code&scope=${encodeURIComponent(scope)}&redirect_uri=${encodeURIComponent(redirectUri)}`
+      window.location.href = oauthUrl
     }
-    
-    // Redirect to OAuth page
-    window.location.href = oauthUrl
+  }
+
+  const renderInstagramContent = () => (
+    <div className="space-y-4 py-2">
+      {configError && (
+        <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-medium mb-1">Configuration required</p>
+            <p className="text-xs opacity-90">{configError}</p>
+          </div>
+        </div>
+      )}
+
+      <Button className="w-full h-11 text-base" onClick={handleOAuthFlow}>
+        <ExternalLink className="mr-2 h-4 w-4" />
+        Connect with Instagram
+      </Button>
+
+      <p className="text-xs text-center text-muted-foreground">
+        You&apos;ll be redirected to Facebook to authorize Instagram access
+      </p>
+
+      <div className="flex items-start gap-2 text-sm text-muted-foreground bg-muted/50 rounded-lg p-3">
+        <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+        <div>
+          <p className="font-medium mb-1 text-foreground">Instagram Business required</p>
+          <p className="text-xs">
+            Your Instagram account must be a Business or Creator account and linked to a Facebook
+            Page. Personal Instagram accounts cannot be connected via the API.
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+
+  const renderWhatsAppContent = () => {
+    if (waStep === "provider") {
+      return (
+        <div className="space-y-4 py-2">
+          <div className="rounded-lg border bg-muted/40 p-3">
+            <p className="text-sm text-muted-foreground">
+              WhatsApp Business requires a BSP (Business Solution Provider). Choose your
+              provider below to get started.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            {WHATSAPP_PROVIDERS.map((provider) => (
+              <button
+                key={provider.id}
+                type="button"
+                onClick={() => setWaProvider(provider.id)}
+                className={`w-full text-left rounded-lg border p-3 transition-all ${
+                  waProvider === provider.id
+                    ? "border-primary bg-primary/5"
+                    : "border-border hover:border-primary/50"
+                }`}
+              >
+                <p className="font-medium text-sm">{provider.name}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{provider.description}</p>
+              </button>
+            ))}
+          </div>
+
+          <Button
+            className="w-full h-11 text-base"
+            disabled={!waProvider}
+            onClick={() => setWaStep("qr")}
+          >
+            <QrCode className="mr-2 h-4 w-4" />
+            Continue to QR Code
+          </Button>
+        </div>
+      )
+    }
+
+    const providerName = WHATSAPP_PROVIDERS.find((p) => p.id === waProvider)?.name ?? waProvider
+
+    return (
+      <div className="space-y-4 py-2">
+        <div className="flex items-center gap-2 mb-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-xs"
+            onClick={() => setWaStep("provider")}
+          >
+            ← Back
+          </Button>
+          <span className="text-sm text-muted-foreground">Connecting via {providerName}</span>
+        </div>
+
+        <div className="flex flex-col items-center gap-4 py-4">
+          <div className="h-48 w-48 rounded-xl border-2 border-dashed border-border bg-muted flex flex-col items-center justify-center gap-3">
+            <QrCode className="h-20 w-20 text-muted-foreground/40" />
+            <p className="text-xs text-muted-foreground text-center px-4">
+              QR code will appear here after connecting your {providerName} account
+            </p>
+          </div>
+
+          <div className="w-full space-y-2 text-sm text-muted-foreground bg-muted/40 rounded-lg p-4">
+            <div className="flex items-start gap-2">
+              <Smartphone className="h-4 w-4 shrink-0 mt-0.5 text-foreground" />
+              <div className="space-y-1">
+                <p className="font-medium text-foreground text-xs">How to connect</p>
+                <ol className="text-xs space-y-1 list-decimal list-inside text-muted-foreground">
+                  <li>Open WhatsApp on your phone</li>
+                  <li>Go to Settings → Linked Devices</li>
+                  <li>Tap &quot;Link a Device&quot;</li>
+                  <li>Point your camera at the QR code above</li>
+                </ol>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-start gap-2 text-sm text-muted-foreground bg-muted/50 rounded-lg p-3">
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <p className="text-xs">
+            WhatsApp Business API via {providerName} is in beta. Full setup requires a verified
+            Business Manager account. Contact support for onboarding assistance.
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  const renderFacebookContent = () => (
+    <div className="space-y-4 py-2">
+      {configError && (
+        <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-medium mb-1">Configuration required</p>
+            <p className="text-xs opacity-90">{configError}</p>
+          </div>
+        </div>
+      )}
+
+      <Button className="w-full h-11 text-base" onClick={handleOAuthFlow}>
+        <ExternalLink className="mr-2 h-4 w-4" />
+        Connect with {config.name}
+      </Button>
+
+      <p className="text-xs text-center text-muted-foreground">
+        You&apos;ll be redirected to {config.name} to authorize Vibe Social
+      </p>
+
+      <div className="flex items-start gap-2 text-sm text-muted-foreground bg-muted/50 rounded-lg p-3">
+        <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+        <div>
+          <p className="font-medium mb-1 text-foreground">Secure OAuth Connection</p>
+          <p className="text-xs">
+            Your credentials are never stored on our servers. We only receive an access token
+            that allows us to post on your behalf. You can revoke access at any time from your{" "}
+            {config.name} settings.
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+
+  const renderTikTokContent = () => (
+    <div className="space-y-4 py-2">
+      {configError && (
+        <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-medium mb-1">Configuration required</p>
+            <p className="text-xs opacity-90">{configError}</p>
+          </div>
+        </div>
+      )}
+
+      <Button className="w-full h-11 text-base" onClick={handleOAuthFlow}>
+        <ExternalLink className="mr-2 h-4 w-4" />
+        Connect with TikTok
+      </Button>
+
+      <p className="text-xs text-center text-muted-foreground">
+        You&apos;ll be redirected to TikTok to authorize Vibe Social
+      </p>
+
+      <div className="flex items-start gap-2 text-sm text-muted-foreground bg-muted/50 rounded-lg p-3">
+        <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+        <div>
+          <p className="font-medium mb-1 text-foreground">Secure OAuth Connection</p>
+          <p className="text-xs">
+            Your credentials are never stored on our servers. We only receive an access token
+            that allows us to manage your TikTok content. You can revoke access at any time from your TikTok settings.
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+
+  const renderContent = () => {
+    if (selectedPlatform === "instagram") return renderInstagramContent()
+    if (selectedPlatform === "whatsapp") return renderWhatsAppContent()
+    if (selectedPlatform === "tiktok") return renderTikTokContent()
+    return renderFacebookContent()
   }
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-[480px]">
         <DialogHeader>
           {!initialPlatform && (
             <div className="space-y-2 mb-4">
               <Label>Select Platform</Label>
-              <Select value={selectedPlatform} onValueChange={(value) => handlePlatformChange(value as Platform)}>
+              <Select value={selectedPlatform} onValueChange={handlePlatformChange}>
                 <SelectTrigger>
                   <SelectValue placeholder="Choose a platform" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="facebook">
-                    Facebook {platformConfig.facebook.comingSoon && "(Coming Soon)"}
-                  </SelectItem>
-                  <SelectItem value="instagram">
-                    Instagram {platformConfig.instagram.comingSoon && "(Coming Soon)"}
-                  </SelectItem>
-                  <SelectItem value="tiktok">
-                    TikTok {platformConfig.tiktok.comingSoon && "(Coming Soon)"}
-                  </SelectItem>
+                  {(Object.keys(platformConfig) as Platform[]).map((p) => (
+                    <SelectItem key={p} value={p}>
+                      {platformConfig[p].name}
+                      {platformConfig[p].comingSoon && p !== "whatsapp" && " (Coming Soon)"}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
           )}
-          
+
           <div className="flex items-center gap-3 mb-2">
-            <div className={`h-12 w-12 rounded-xl ${config.color} flex items-center justify-center`}>
-              <span className="text-white text-lg font-bold">
-                {config.icon}
-              </span>
-            </div>
+            <PlatformIcon platform={selectedPlatform} size={48} className="rounded-xl" />
             <div>
-              <DialogTitle>Connect {config.name}</DialogTitle>
-              <DialogDescription className="mt-1">
-                {config.description}
-              </DialogDescription>
+              <div className="flex items-center gap-2">
+                <DialogTitle>Connect {config.name}</DialogTitle>
+                {config.comingSoon && selectedPlatform !== "whatsapp" && (
+                  <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground border">
+                    Coming Soon
+                  </span>
+                )}
+              </div>
+              <DialogDescription className="mt-1">{config.description}</DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
-        <div className="space-y-4 py-4">
-          {/* OAuth Connection Button */}
-          <Button 
-            className={`w-full h-12 text-base ${config.color} hover:opacity-90`}
-            onClick={handleOAuthFlow}
-            size="lg"
-            disabled={config.comingSoon}
-          >
-            {config.comingSoon ? (
-              `${config.name} - Coming Soon`
-            ) : (
-              <>
-                <svg className="mr-2 h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm0 22C6.477 22 2 17.523 2 12S6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/>
-                  <path d="M12 7v5l4 2-4-2V7z"/>
-                </svg>
-                Connect with {config.name}
-              </>
-            )}
-          </Button>
-          
-          <p className="text-xs text-center text-muted-foreground">
-            {config.comingSoon ? (
-              `${config.name} integration is currently in development`
-            ) : (
-              `You'll be redirected to ${config.name} to authorize Vibe Social`
-            )}
-          </p>
-
-          {/* Security & Privacy Notice */}
-          <div className="flex items-start gap-2 text-sm text-muted-foreground bg-muted/50 rounded-lg p-3">
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-medium mb-1">Secure OAuth Connection</p>
-              <p className="text-xs">
-                Your credentials are never stored on our servers. We only receive an access token 
-                that allows us to post on your behalf. You can revoke access at any time from your {config.name} settings.
-              </p>
-            </div>
-          </div>
-        </div>
+        {renderContent()}
       </DialogContent>
     </Dialog>
   )

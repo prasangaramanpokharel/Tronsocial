@@ -3,56 +3,21 @@ import { ISocialPlatformAdapter } from "./ISocialPlatformAdapter"
 import { FacebookAdapter } from "./FacebookAdapter"
 import { InstagramAdapter } from "./InstagramAdapter"
 import { TikTokAdapter } from "./TikTokAdapter"
+import { WhatsAppAdapter } from "./WhatsAppAdapter"
 
-/**
- * Factory for creating platform-specific adapters
- * Implements dependency injection pattern
- */
 export class AdapterFactory {
-  private static adapters: Map<string, ISocialPlatformAdapter> = new Map()
-
-  /**
-   * Get or create adapter for a specific platform and account
-   */
   static getAdapter(platform: Platform, accessToken: string, accountId: string, pageId?: string): ISocialPlatformAdapter {
-    const key = `${platform}_${accountId}`
-    
-    if (!this.adapters.has(key)) {
-      const adapter = this.createAdapter(platform, accessToken, accountId, pageId)
-      this.adapters.set(key, adapter)
-    }
-
-    return this.adapters.get(key)!
-  }
-
-  /**
-   * Create a new adapter instance
-   */
-  private static createAdapter(platform: Platform, accessToken: string, accountId: string, pageId?: string): ISocialPlatformAdapter {
     switch (platform) {
       case "facebook":
         return new FacebookAdapter(accessToken, accountId, pageId)
       case "instagram":
-        return new InstagramAdapter(accessToken)
+        return new InstagramAdapter(accessToken, accountId, pageId)
       case "tiktok":
-        return new TikTokAdapter(accessToken)
+        return new TikTokAdapter(accessToken, accountId)
+      case "whatsapp":
+        return new WhatsAppAdapter(accessToken, accountId)
       default:
         throw new Error(`Unsupported platform: ${platform}`)
     }
-  }
-
-  /**
-   * Clear cached adapters (useful for testing or logout)
-   */
-  static clearAdapters(): void {
-    this.adapters.clear()
-  }
-
-  /**
-   * Remove specific adapter from cache
-   */
-  static removeAdapter(platform: Platform, accountId: string): void {
-    const key = `${platform}_${accountId}`
-    this.adapters.delete(key)
   }
 }

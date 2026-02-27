@@ -11,3 +11,11 @@ export interface AuthState {
   isAuthenticated: boolean
   isLoading: boolean
 }
+
+export interface JWTPayload {
+  sub: string
+  email: string
+  name: string
+  role: "owner" | "admin" | "member"
+  avatarUrl?: string
+}

@@ -1,0 +1,71 @@
+import { NextRequest, NextResponse } from "next/server"
+import { verifyToken, getTokenFromRequest } from "@/lib/auth"
+import { query } from "@/lib/db"
+import { AdapterFactory } from "@/services/api/adapters"
+import type { Comment, Message } from "@/types/social"
+
+export async function GET(request: NextRequest) {
+  const token = getTokenFromRequest(request)
+  const payload = token ? await verifyToken(token) : null
+  if (!payload) return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
+
+  const accounts = await query<{
+    account_id: string
+    platform: string
+    access_token: string
+    page_id: string | null
+  }>(
+    "SELECT account_id, platform, access_token, page_id FROM social_accounts WHERE user_id = $1 AND connection_status = 'connected'",
+    [payload.sub]
+  )
+
+  const publishedPosts = await query<{ account_id: string; external_id: string }>(
+    `SELECT UNNEST(account_ids) AS account_id, external_id
+     FROM posts
+     WHERE user_id = $1 AND status = 'published' AND external_id IS NOT NULL
+     ORDER BY published_at DESC
+     LIMIT 50`,
+    [payload.sub]
+  )
+
+  const postIdsByAccount: Record<string, string[]> = {}
+  for (const post of publishedPosts) {
+    if (!postIdsByAccount[post.account_id]) postIdsByAccount[post.account_id] = []
+    postIdsByAccount[post.account_id].push(post.external_id)
+  }
+
+  const allComments: Comment[] = []
+  const allMessages: Message[] = []
+
+  await Promise.all(
+    accounts.map(async (account) => {
+      try {
+        const adapter = AdapterFactory.getAdapter(
+          account.platform as "facebook" | "instagram" | "tiktok" | "whatsapp",
+          account.access_token,
+          account.account_id,
+          account.page_id ?? undefined
+        )
+
+        const externalIds = postIdsByAccount[account.account_id] || []
+
+        const commentResults = await Promise.all(
+          externalIds.map((postId) =>
+            adapter.fetchComments(postId).catch(() => [] as Comment[])
+          )
+        )
+        for (const batch of commentResults) allComments.push(...batch)
+
+        const messages = await adapter.fetchMessages().catch(() => [] as Message[])
+        allMessages.push(...messages)
+      } catch {
+        // skip accounts that fail entirely
+      }
+    })
+  )
+
+  allComments.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+  allMessages.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+
+  return NextResponse.json({ comments: allComments, messages: allMessages })
+}

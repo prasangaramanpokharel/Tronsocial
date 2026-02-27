@@ -1,0 +1,59 @@
+import { NextRequest, NextResponse } from "next/server"
+import { verifyToken, getTokenFromRequest } from "@/lib/auth"
+import { query, queryOne } from "@/lib/db"
+import { AdapterFactory } from "@/services/api/adapters"
+import type { SocialAccount } from "@/types/social"
+
+export async function GET(request: NextRequest) {
+  const token = getTokenFromRequest(request)
+  const payload = token ? await verifyToken(token) : null
+  if (!payload) return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
+
+  const accounts = await query<SocialAccount & { user_id: string }>(
+    `SELECT id, account_id AS "accountId", platform, username, display_name AS "displayName",
+     email, avatar_url AS "avatarUrl", followers_count AS "followersCount",
+     connection_status AS "connectionStatus", access_token AS "accessToken",
+     token_expires_at AS "tokenExpiresAt", connected_at AS "connectedAt",
+     last_synced_at AS "lastSyncedAt"
+     FROM social_accounts WHERE user_id = $1 ORDER BY connected_at DESC`,
+    [payload.sub]
+  )
+
+  return NextResponse.json(accounts)
+}
+
+export async function POST(request: NextRequest) {
+  const token = getTokenFromRequest(request)
+  const payload = token ? await verifyToken(token) : null
+  if (!payload) return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
+
+  const { platform, accessToken, pageId } = await request.json()
+  if (!platform || !accessToken) {
+    return NextResponse.json({ message: "Platform and accessToken are required" }, { status: 400 })
+  }
+
+  const tempId = `${platform}_${Date.now()}`
+  const adapter = AdapterFactory.getAdapter(platform, accessToken, tempId, pageId)
+  const profile = await adapter.fetchProfile()
+
+  const accountId = `${platform}_${profile.id}`
+
+  const [account] = await query(
+    `INSERT INTO social_accounts (user_id, account_id, platform, username, display_name, avatar_url,
+     followers_count, connection_status, access_token, page_id, connected_at, last_synced_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,'connected',$8,$9,NOW(),NOW())
+     ON CONFLICT (account_id) DO UPDATE SET
+       access_token = EXCLUDED.access_token,
+       display_name = EXCLUDED.display_name,
+       followers_count = EXCLUDED.followers_count,
+       connection_status = 'connected',
+       last_synced_at = NOW()
+     RETURNING id, account_id AS "accountId", platform, username, display_name AS "displayName",
+     avatar_url AS "avatarUrl", followers_count AS "followersCount",
+     connection_status AS "connectionStatus", connected_at AS "connectedAt", last_synced_at AS "lastSyncedAt"`,
+    [payload.sub, accountId, platform, profile.username, profile.displayName,
+     profile.avatarUrl ?? null, profile.followersCount, accessToken, pageId ?? null]
+  )
+
+  return NextResponse.json(account, { status: 201 })
+}
