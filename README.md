@@ -1,6 +1,17 @@
-# Vibe Social - Social Media Management Dashboard
+# Vibe Social - Multi-Tenant Social Media Management Platform
 
-A modern, lightweight social media management platform built with Next.js that enables scheduling, posting, and analyzing content across Facebook, Instagram, and TikTok.
+A modern, production-ready social media management SaaS platform built with Next.js. Users connect their Facebook Pages, Instagram accounts, and TikTok profiles through **your platform's OAuth integration** to schedule, post, and analyze content.
+
+## 🎯 Platform Architecture
+
+**Multi-Tenant SaaS Model:**
+- **YOU** (platform owner) create ONE Facebook App
+- **ALL USERS** connect through your app via OAuth
+- Users **do NOT** need their own API credentials
+- Each user manages their own connected social accounts
+- Similar to Buffer, Hootsuite, Later, etc.
+
+📖 **[Read Full Architecture Documentation →](./ARCHITECTURE.md)**
 
 ## Features
 
@@ -73,32 +84,53 @@ A modern, lightweight social media management platform built with Next.js that e
     └── utils.ts                # Helper functions
 ```
 
-## Getting Started
+## Quick Start
 
-### Prerequisites
+### 1. Installation
 
-- Node.js 18+ 
-- npm or yarn
-
-### Installation
-
-1. Clone the repository:
 ```bash
+# Clone and install
 git clone <repository-url>
 cd vibeCoding
-```
-
-2. Install dependencies:
-```bash
 npm install
 ```
 
-3. Run the development server:
+### 2. Configure Your Platform's Facebook App
+
+**📖 [Follow Complete Setup Guide →](./FACEBOOK_OAUTH_SETUP.md)**
+
+Quick version:
+1. Create Facebook App at https://developers.facebook.com/apps
+2. Add Facebook Login product
+3. Configure OAuth redirect: `http://localhost:3000/api/auth/callback/facebook`
+4. Copy your App ID and App Secret
+
+### 3. Environment Setup
+
 ```bash
-npm run dev
+# Copy example environment file
+cp .env.example .env.local
+
+# Edit .env.local with your credentials:
+# NEXT_PUBLIC_FACEBOOK_APP_ID=your_app_id_here
+# FACEBOOK_APP_SECRET=your_app_secret_here
+# NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
 
-4. Open [http://localhost:3000](http://localhost:3000) in your browser
+### 4. Start Development Server
+
+```bash
+npm run dev
+# Open http://localhost:3000
+```
+
+### 5. Test OAuth Connection
+
+1. Navigate to **Accounts** page
+2. Click **"Connect Account"**
+3. Click **"Connect with Facebook"**
+4. Authorize your Facebook Pages
+5. Pages appear automatically!
 
 ### Build for Production
 

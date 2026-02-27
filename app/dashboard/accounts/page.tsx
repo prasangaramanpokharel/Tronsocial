@@ -105,12 +105,6 @@ function AccountsContent() {
     setIsConnectModalOpen(true)
   }
 
-  const handleConnect = async (credentials: any) => {
-    // This is for manual credential entry (advanced mode)
-    // For now, we'll just close the modal as OAuth is the primary method
-    setIsConnectModalOpen(false)
-  }
-
   const handleDisconnect = async (accountId: string) => {
     if (!confirm("Are you sure you want to disconnect this account?")) {
       return
@@ -352,7 +346,6 @@ function AccountsContent() {
         isOpen={isConnectModalOpen}
         onClose={() => setIsConnectModalOpen(false)}
         platform={selectedPlatform}
-        onConnect={handleConnect}
       />
     </div>
   )
