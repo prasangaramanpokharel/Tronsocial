@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useRef } from "react"
+import { useState, useRef, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -145,8 +145,25 @@ export default function ComposerPage() {
   const [selectedAccountId, setSelectedAccountId] = useState<string>("")
   const [content, setContent] = useState("")
   const [mediaFiles, setMediaFiles] = useState<File[]>([])
+  const [mediaUrls, setMediaUrls] = useState<(string | null)[]>([])
+  const [uploadingIndexes, setUploadingIndexes] = useState<Set<number>>(new Set())
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // Fetch (and cache) the user's storage key once per session
+  const storageKeyRef = useRef<string | null>(null)
+  const getStorageKey = useCallback(async (): Promise<string | null> => {
+    if (storageKeyRef.current) return storageKeyRef.current
+    try {
+      const res = await fetch("/api/v1/storage/upload")
+      if (!res.ok) return null
+      const data = await res.json()
+      storageKeyRef.current = data.storageKey ?? null
+      return storageKeyRef.current
+    } catch {
+      return null
+    }
+  }, [])
 
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const [scheduleDate, setScheduleDate] = useState<Date | null>(null)
@@ -172,14 +189,67 @@ export default function ComposerPage() {
     }, 0)
   }
 
-  const handleMediaUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      setMediaFiles(prev => [...prev, ...Array.from(e.target.files!)])
-    }
+  const handleMediaUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files) return
+    const newFiles = Array.from(e.target.files)
+    const startIndex = mediaFiles.length
+
+    // Append files immediately so previews show right away
+    setMediaFiles(prev => [...prev, ...newFiles])
+    setMediaUrls(prev => [...prev, ...newFiles.map(() => null)])
+    setUploadingIndexes(prev => {
+      const next = new Set(prev)
+      newFiles.forEach((_, i) => next.add(startIndex + i))
+      return next
+    })
+
+    // Upload each file to Azure
+    const key = await getStorageKey()
+    const platform = accounts.find(a => a.accountId === selectedAccountId)?.platform ?? "general"
+
+    await Promise.all(
+      newFiles.map(async (file, i) => {
+        const idx = startIndex + i
+        if (!key) {
+          // No storage key — leave URL as null (post will submit without this media URL)
+          setUploadingIndexes(prev => { const n = new Set(prev); n.delete(idx); return n })
+          return
+        }
+        try {
+          const fd = new FormData()
+          fd.append("file", file)
+          fd.append("platform", platform)
+          const res = await fetch("/api/v1/storage/upload", {
+            method: "POST",
+            headers: { "X-Storage-Key": key },
+            body: fd,
+          })
+          if (res.ok) {
+            const data = await res.json()
+            setMediaUrls(prev => {
+              const next = [...prev]
+              next[idx] = data.url as string
+              return next
+            })
+          }
+        } finally {
+          setUploadingIndexes(prev => { const n = new Set(prev); n.delete(idx); return n })
+        }
+      })
+    )
+
+    // Reset the input so the same file can be re-selected if needed
+    e.target.value = ""
   }
 
   const handleRemoveMedia = (index: number) => {
     setMediaFiles(prev => prev.filter((_, i) => i !== index))
+    setMediaUrls(prev => prev.filter((_, i) => i !== index))
+    setUploadingIndexes(prev => {
+      const next = new Set<number>()
+      prev.forEach(i => { if (i !== index) next.add(i > index ? i - 1 : i) })
+      return next
+    })
   }
 
   const buildScheduledAt = (): string | null => {
@@ -196,14 +266,17 @@ export default function ComposerPage() {
     if (!selectedAccountId) { setError("Select an account first."); return }
     if (!content.trim()) { setError("Write something first."); return }
     if (mode === "schedule" && !scheduleDate) { setError("Pick a date to schedule."); return }
+    if (uploadingIndexes.size > 0) { setError("Please wait for media to finish uploading."); return }
 
     setError(null)
     setIsSubmitting(true)
     try {
+      const uploadedUrls = mediaUrls.filter((u): u is string => u !== null)
       const body: Record<string, unknown> = {
         content,
         accountIds: [selectedAccountId],
         status: mode === "draft" ? "draft" : mode === "schedule" ? "scheduled" : "published",
+        ...(uploadedUrls.length > 0 ? { mediaUrls: uploadedUrls, mediaSource: "local" } : {}),
       }
       if (mode === "schedule") {
         body.scheduledAt = buildScheduledAt()
@@ -224,6 +297,7 @@ export default function ComposerPage() {
         setContent("")
         setSelectedAccountId("")
         setMediaFiles([])
+        setMediaUrls([])
       } else {
         router.push("/dashboard/schedule")
       }
@@ -329,6 +403,20 @@ export default function ComposerPage() {
                     ) : (
                       <div className="w-full h-full flex items-center justify-center">
                         <ImageIcon className="h-6 w-6 text-muted-foreground" />
+                      </div>
+                    )}
+                    {/* Upload progress overlay */}
+                    {uploadingIndexes.has(index) && (
+                      <div className="absolute inset-0 bg-background/60 flex items-center justify-center">
+                        <div className="h-4 w-4 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+                      </div>
+                    )}
+                    {/* Uploaded indicator */}
+                    {!uploadingIndexes.has(index) && mediaUrls[index] && (
+                      <div className="absolute bottom-1 left-1 h-4 w-4 rounded-full bg-green-500 flex items-center justify-center">
+                        <svg className="h-2.5 w-2.5 text-white" viewBox="0 0 10 10" fill="none">
+                          <path d="M2 5l2.5 2.5L8 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
                       </div>
                     )}
                     <button
@@ -542,7 +630,7 @@ export default function ComposerPage() {
       <div className="shrink-0 border-t bg-card px-6 py-3 flex items-center justify-between gap-4">
         <button
           onClick={() => submitPost("draft")}
-          disabled={isSubmitting || !content.trim() || !selectedAccountId}
+          disabled={isSubmitting || !content.trim() || !selectedAccountId || uploadingIndexes.size > 0}
           className="text-sm text-muted-foreground hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         >
           Save as draft
@@ -552,7 +640,7 @@ export default function ComposerPage() {
           {/* Schedule for later */}
           <Popover open={scheduleOpen} onOpenChange={setScheduleOpen}>
             <PopoverTrigger asChild>
-              <Button variant="outline" disabled={isSubmitting || !content.trim() || !selectedAccountId}>
+              <Button variant="outline" disabled={isSubmitting || !content.trim() || !selectedAccountId || uploadingIndexes.size > 0}>
                 Schedule for later
                 <ChevronDown className="ml-2 h-4 w-4" />
               </Button>
@@ -620,7 +708,7 @@ export default function ComposerPage() {
 
           {/* Post now */}
           <Button
-            disabled={isSubmitting || !content.trim() || !selectedAccountId}
+            disabled={isSubmitting || !content.trim() || !selectedAccountId || uploadingIndexes.size > 0}
             onClick={() => submitPost("publish")}
           >
             Post now
