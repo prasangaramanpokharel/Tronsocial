@@ -7,6 +7,7 @@ interface AccountsContextType {
   accounts: SocialAccount[]
   addAccount: (account: SocialAccount) => void
   removeAccount: (accountId: string) => void
+  updateAccount: (accountId: string, patch: Partial<SocialAccount>) => void
   getAccountsByPlatform: (platform: Platform) => SocialAccount[]
   connectAccount: (credentials: ConnectionCredentials) => Promise<SocialAccount>
   isLoading: boolean
@@ -35,7 +36,22 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
           lastSyncedAt: acc.lastSyncedAt ? new Date(acc.lastSyncedAt) : undefined,
           tokenExpiresAt: acc.tokenExpiresAt ? new Date(acc.tokenExpiresAt) : undefined,
         }))
-        setAccounts(accountsWithDates)
+        // Deduplicate by accountId, keeping the last entry for each
+        const deduped = accountsWithDates.reduce((acc: any[], account: any) => {
+          const existingIndex = acc.findIndex((a: any) => a.accountId === account.accountId)
+          if (existingIndex >= 0) {
+            acc[existingIndex] = account
+          } else {
+            acc.push(account)
+          }
+          return acc
+        }, [])
+        // Persist deduplicated list back to localStorage to clean up duplicates
+        if (deduped.length !== accountsWithDates.length) {
+          console.warn(`Removed ${accountsWithDates.length - deduped.length} duplicate account(s) from storage.`)
+          localStorage.setItem("connectedAccounts", JSON.stringify(deduped))
+        }
+        setAccounts(deduped)
       }
     } catch (error) {
       console.error("Failed to load accounts:", error)
@@ -72,6 +88,20 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
   const removeAccount = useCallback((accountId: string) => {
     setAccounts(prevAccounts => {
       const updatedAccounts = prevAccounts.filter(acc => acc.accountId !== accountId)
+      try {
+        localStorage.setItem("connectedAccounts", JSON.stringify(updatedAccounts))
+      } catch (error) {
+        console.error("Failed to save accounts:", error)
+      }
+      return updatedAccounts
+    })
+  }, [])
+
+  const updateAccount = useCallback((accountId: string, patch: Partial<SocialAccount>) => {
+    setAccounts(prevAccounts => {
+      const updatedAccounts = prevAccounts.map(acc =>
+        acc.accountId === accountId ? { ...acc, ...patch } : acc
+      )
       try {
         localStorage.setItem("connectedAccounts", JSON.stringify(updatedAccounts))
       } catch (error) {
@@ -119,6 +149,7 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
         accounts,
         addAccount,
         removeAccount,
+        updateAccount,
         getAccountsByPlatform,
         connectAccount,
         isLoading,

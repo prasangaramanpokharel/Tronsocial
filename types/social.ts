@@ -49,6 +49,9 @@ export interface PostData {
   id?: string
   platform: Platform
   accountIds: string[] // Support multiple accounts
+  accountTokens?: Record<string, string>       // accountId -> accessToken
+  accountRefreshTokens?: Record<string, string> // accountId -> refreshToken
+  accountTokenExpiries?: Record<string, string> // accountId -> tokenExpiresAt ISO string
   content: string
   mediaUrls?: string[]
   mediaSource?: MediaSource
@@ -65,6 +68,9 @@ export interface PostResponse {
   status: PostStatus
   externalId?: string
   error?: string
+  // Returned when the server refreshed an expired OAuth token so the client can persist it
+  newAccessToken?: string
+  newTokenExpiresAt?: string
 }
 
 export interface AnalyticsParams {

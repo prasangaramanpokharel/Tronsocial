@@ -29,11 +29,11 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Validate file size (50MB max)
-    const maxSize = 50 * 1024 * 1024 // 50MB
+    // Validate file size (500MB max)
+    const maxSize = 500 * 1024 * 1024 // 500MB
     if (file.size > maxSize) {
       return NextResponse.json(
-        { message: "File size exceeds 50MB limit" },
+        { message: "File size exceeds 500MB limit" },
         { status: 400 }
       )
     }
@@ -55,8 +55,10 @@ export async function POST(request: NextRequest) {
     const buffer = Buffer.from(bytes)
     await writeFile(filepath, buffer)
 
-    // Return URL
-    const url = `/uploads/${filename}`
+    // Return absolute URL — server-side fetch() in adapters (e.g. YouTubeAdapter) requires
+    // a fully-qualified URL; a relative path like /uploads/... cannot be parsed by Node fetch.
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || `${request.nextUrl.protocol}//${request.nextUrl.host}`
+    const url = `${appUrl}/uploads/${filename}`
     const mediaId = `media_${timestamp}`
 
     return NextResponse.json({
@@ -81,7 +83,7 @@ export async function POST(request: NextRequest) {
 export const config = {
   api: {
     bodyParser: {
-      sizeLimit: "50mb",
+      sizeLimit: "500mb",
     },
   },
 }

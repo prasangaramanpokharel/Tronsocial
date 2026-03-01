@@ -9,9 +9,10 @@ import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Calendar, Image as ImageIcon, Send, Clock, X, Plus, HardDrive, Cloud } from "lucide-react"
+import { Calendar, Image as ImageIcon, Send, Clock, X, Plus, HardDrive, Cloud, CheckCircle2, XCircle } from "lucide-react"
 import { Platform, MediaSource } from "@/types/social"
 import { useAccounts } from "@/contexts/AccountsContext"
+import { publishPost, uploadMedia } from "@/services/api/social-api"
 import Link from "next/link"
 
 const platformInfo = {
@@ -22,13 +23,29 @@ const platformInfo = {
 }
 
 export default function ComposerPage() {
-  const { accounts } = useAccounts()
+  const { accounts, updateAccount } = useAccounts()
   const [content, setContent] = useState("")
   const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([])
   const [mediaSource, setMediaSource] = useState<MediaSource>("local")
   const [mediaFiles, setMediaFiles] = useState<File[]>([])
   const [scheduledDate, setScheduledDate] = useState("")
   const [scheduledTime, setScheduledTime] = useState("")
+  const [isPublishing, setIsPublishing] = useState(false)
+  const [isScheduling, setIsScheduling] = useState(false)
+  const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null)
+
+  const showNotification = (type: "success" | "error", message: string) => {
+    setNotification({ type, message })
+    setTimeout(() => setNotification(null), 5000)
+  }
+
+  const resetForm = () => {
+    setContent("")
+    setSelectedAccountIds([])
+    setMediaFiles([])
+    setScheduledDate("")
+    setScheduledTime("")
+  }
 
   const handleAccountToggle = (accountId: string) => {
     setSelectedAccountIds(prev =>
@@ -60,24 +77,138 @@ export default function ComposerPage() {
     setMediaFiles(prev => prev.filter((_, i) => i !== index))
   }
 
-  const handleSchedule = () => {
-    // TODO: Implement scheduling logic
-    console.log({
-      content,
-      accountIds: selectedAccountIds,
-      media: mediaFiles,
-      scheduledDate,
-      scheduledTime,
-    })
+  const handleSchedule = async () => {
+    if (!content || selectedAccountIds.length === 0 || !scheduledDate || !scheduledTime) return
+    setIsScheduling(true)
+    try {
+      // Upload any local media files first
+      const mediaUrls: string[] = []
+      for (const file of mediaFiles) {
+        const { url } = await uploadMedia(file)
+        mediaUrls.push(url)
+      }
+
+      const firstAccount = accounts.find(acc => selectedAccountIds.includes(acc.accountId))!
+      const scheduledAt = new Date(`${scheduledDate}T${scheduledTime}`)
+
+      // Build token maps so the server-side route can use (and refresh) real OAuth tokens
+      const accountTokens: Record<string, string> = {}
+      const accountRefreshTokens: Record<string, string> = {}
+      const accountTokenExpiries: Record<string, string> = {}
+      for (const id of selectedAccountIds) {
+        const acc = accounts.find(a => a.accountId === id)
+        if (acc?.accessToken) accountTokens[id] = acc.accessToken
+        if (acc?.refreshToken) accountRefreshTokens[id] = acc.refreshToken
+        if (acc?.tokenExpiresAt) accountTokenExpiries[id] = new Date(acc.tokenExpiresAt).toISOString()
+      }
+
+      const results = await publishPost({
+        accountIds: selectedAccountIds,
+        accountTokens,
+        accountRefreshTokens,
+        accountTokenExpiries,
+        platform: firstAccount.platform,
+        content,
+        mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
+        mediaSource,
+        scheduledAt,
+        status: "scheduled",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+
+      // Persist any refreshed tokens back to localStorage
+      for (const result of results) {
+        if (result.newAccessToken) {
+          updateAccount(result.accountId, {
+            accessToken: result.newAccessToken,
+            tokenExpiresAt: result.newTokenExpiresAt ? new Date(result.newTokenExpiresAt) : undefined,
+          })
+        }
+      }
+
+      const failed = results.filter(r => r.status === "failed")
+      const succeeded = results.filter(r => r.status !== "failed")
+
+      if (failed.length === 0) {
+        showNotification("success", `Scheduled for ${scheduledDate} at ${scheduledTime} across ${succeeded.length} account${succeeded.length > 1 ? "s" : ""}!`)
+        resetForm()
+      } else if (succeeded.length === 0) {
+        showNotification("error", `Failed to schedule: ${failed[0]?.error || "Unknown error"}`)
+      } else {
+        showNotification("error", `Scheduled for ${succeeded.length} account${succeeded.length !== 1 ? "s" : ""}, but ${failed.length} failed: ${failed[0]?.error || "Unknown error"}`)
+      }
+    } catch (error) {
+      showNotification("error", error instanceof Error ? error.message : "Failed to schedule post")
+    } finally {
+      setIsScheduling(false)
+    }
   }
 
-  const handlePublishNow = () => {
-    // TODO: Implement publish logic
-    console.log({
-      content,
-      accountIds: selectedAccountIds,
-      media: mediaFiles,
-    })
+  const handlePublishNow = async () => {
+    if (!content || selectedAccountIds.length === 0) return
+    setIsPublishing(true)
+    try {
+      // Upload any local media files first
+      const mediaUrls: string[] = []
+      for (const file of mediaFiles) {
+        const { url } = await uploadMedia(file)
+        mediaUrls.push(url)
+      }
+
+      const firstAccount = accounts.find(acc => selectedAccountIds.includes(acc.accountId))!
+
+      // Build token maps so the server-side route can use (and refresh) real OAuth tokens
+      const accountTokens: Record<string, string> = {}
+      const accountRefreshTokens: Record<string, string> = {}
+      const accountTokenExpiries: Record<string, string> = {}
+      for (const id of selectedAccountIds) {
+        const acc = accounts.find(a => a.accountId === id)
+        if (acc?.accessToken) accountTokens[id] = acc.accessToken
+        if (acc?.refreshToken) accountRefreshTokens[id] = acc.refreshToken
+        if (acc?.tokenExpiresAt) accountTokenExpiries[id] = new Date(acc.tokenExpiresAt).toISOString()
+      }
+
+      const results = await publishPost({
+        accountIds: selectedAccountIds,
+        accountTokens,
+        accountRefreshTokens,
+        accountTokenExpiries,
+        platform: firstAccount.platform,
+        content,
+        mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
+        mediaSource,
+        status: "published",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+
+      // Persist any refreshed tokens back to localStorage
+      for (const result of results) {
+        if (result.newAccessToken) {
+          updateAccount(result.accountId, {
+            accessToken: result.newAccessToken,
+            tokenExpiresAt: result.newTokenExpiresAt ? new Date(result.newTokenExpiresAt) : undefined,
+          })
+        }
+      }
+
+      const failed = results.filter(r => r.status === "failed")
+      const succeeded = results.filter(r => r.status !== "failed")
+
+      if (failed.length === 0) {
+        showNotification("success", `Published to ${succeeded.length} account${succeeded.length > 1 ? "s" : ""} successfully!`)
+        resetForm()
+      } else if (succeeded.length === 0) {
+        showNotification("error", `Failed to publish: ${failed[0]?.error || "Unknown error"}`)
+      } else {
+        showNotification("error", `Published to ${succeeded.length} account${succeeded.length !== 1 ? "s" : ""}, but ${failed.length} failed: ${failed[0]?.error || "Unknown error"}`)
+      }
+    } catch (error) {
+      showNotification("error", error instanceof Error ? error.message : "Failed to publish post")
+    } finally {
+      setIsPublishing(false)
+    }
   }
 
   const charCount = content.length
@@ -93,6 +224,21 @@ export default function ComposerPage() {
 
   return (
     <div className="space-y-6">
+      {notification && (
+        <div className={`flex items-center gap-3 rounded-lg p-4 text-sm ${
+          notification.type === "success"
+            ? "bg-green-500/10 text-green-700 dark:text-green-400 border border-green-500/20"
+            : "bg-red-500/10 text-red-700 dark:text-red-400 border border-red-500/20"
+        }`}>
+          {notification.type === "success" ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          ) : (
+            <XCircle className="h-4 w-4 shrink-0" />
+          )}
+          {notification.message}
+        </div>
+      )}
+
       <div>
         <h1 className="text-3xl font-bold">Create Post</h1>
         <p className="text-muted-foreground mt-1">
@@ -253,6 +399,7 @@ export default function ComposerPage() {
                           </div>
                           <button
                             onClick={() => handleRemoveMedia(index)}
+                            aria-label="Remove media"
                             className="absolute top-1 right-1 p-1 bg-destructive text-destructive-foreground rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
                           >
                             <X className="h-3 w-3" />
@@ -343,21 +490,21 @@ export default function ComposerPage() {
               <div className="pt-4 space-y-2">
                 <Button
                   onClick={handleSchedule}
-                  disabled={!content || selectedAccountIds.length === 0 || !scheduledDate || !scheduledTime}
+                  disabled={isScheduling || isPublishing || !content || selectedAccountIds.length === 0 || !scheduledDate || !scheduledTime}
                   className="w-full"
                   variant="outline"
                 >
                   <Calendar className="mr-2 h-4 w-4" />
-                  Schedule Post
+                  {isScheduling ? "Scheduling…" : "Schedule Post"}
                 </Button>
                 
                 <Button
                   onClick={handlePublishNow}
-                  disabled={!content || selectedAccountIds.length === 0}
+                  disabled={isPublishing || isScheduling || !content || selectedAccountIds.length === 0}
                   className="w-full"
                 >
                   <Send className="mr-2 h-4 w-4" />
-                  Publish Now
+                  {isPublishing ? "Publishing…" : "Publish Now"}
                 </Button>
               </div>
             </CardContent>

@@ -3,6 +3,44 @@ import { PostData, PostResponse } from "@/types/social"
 import { AdapterFactory } from "@/services/api/adapters"
 
 /**
+ * Refreshes a Google/YouTube OAuth access token using the stored refresh token.
+ * Returns the new access token and its expiry ISO string, or null if refresh fails.
+ */
+async function refreshGoogleToken(
+  refreshToken: string
+): Promise<{ accessToken: string; expiresAt: string } | null> {
+  const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
+  const clientSecret = process.env.YOUTUBE_CLIENT_SECRET
+
+  if (!clientId || !clientSecret || !refreshToken) return null
+
+  try {
+    const res = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        refresh_token: refreshToken,
+        grant_type: "refresh_token",
+      }),
+    })
+    const data = await res.json()
+    if (data.error || !data.access_token) {
+      console.error("Token refresh failed:", data.error_description || data.error)
+      return null
+    }
+    return {
+      accessToken: data.access_token,
+      expiresAt: new Date(Date.now() + (data.expires_in || 3600) * 1000).toISOString(),
+    }
+  } catch (err) {
+    console.error("Token refresh request failed:", err)
+    return null
+  }
+}
+
+/**
  * Publish or schedule a post to multiple accounts
  * POST /api/posts/publish
  */
@@ -32,14 +70,54 @@ export async function POST(request: NextRequest) {
     //   where: { accountId: { in: postData.accountIds } }
     // })
 
-    // For demo, create mock accounts
     for (const accountId of postData.accountIds) {
       try {
         // Extract platform from accountId (format: platform_id)
         const platform = accountId.split("_")[0] as any
-        
-        // Get adapter - in production, use actual access token from DB
-        const adapter = AdapterFactory.getAdapter(platform, "mock_token", accountId)
+
+        // Use the real OAuth access token passed from the client (stored in localStorage)
+        let accessToken = postData.accountTokens?.[accountId]
+        let newAccessToken: string | undefined
+        let newTokenExpiresAt: string | undefined
+
+        if (!accessToken) {
+          results.push({
+            id: `error_${accountId}`,
+            platform,
+            accountId,
+            status: "failed",
+            error: "No access token found for this account. Please reconnect it.",
+          })
+          continue
+        }
+
+        // Check if the token is expired or expires within 5 minutes; if so, refresh it
+        const expiryStr = postData.accountTokenExpiries?.[accountId]
+        const refreshToken = postData.accountRefreshTokens?.[accountId]
+        if (expiryStr && refreshToken) {
+          const expiresAt = new Date(expiryStr).getTime()
+          const isExpiredOrExpiringSoon = expiresAt - Date.now() < 5 * 60 * 1000
+          if (isExpiredOrExpiringSoon) {
+            const refreshed = await refreshGoogleToken(refreshToken)
+            if (refreshed) {
+              accessToken = refreshed.accessToken
+              newAccessToken = refreshed.accessToken
+              newTokenExpiresAt = refreshed.expiresAt
+              console.log(`[publish] Refreshed token for ${accountId}, expires ${refreshed.expiresAt}`)
+            } else {
+              results.push({
+                id: `error_${accountId}`,
+                platform,
+                accountId,
+                status: "failed",
+                error: "Access token expired and could not be refreshed. Please reconnect this account.",
+              })
+              continue
+            }
+          }
+        }
+
+        const adapter = AdapterFactory.getAdapter(platform, accessToken, accountId)
 
         // Publish post
         const response = await adapter.schedulePost({
@@ -50,6 +128,7 @@ export async function POST(request: NextRequest) {
         results.push({
           ...response,
           accountId,
+          ...(newAccessToken && { newAccessToken, newTokenExpiresAt }),
         })
       } catch (error) {
         results.push({
