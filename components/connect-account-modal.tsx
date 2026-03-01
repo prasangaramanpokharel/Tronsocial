@@ -61,17 +61,15 @@ export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform
   }
 
   const handleOAuthFlow = () => {
-    const redirectUri = `${window.location.origin}/api/auth/callback/${selectedPlatform}`
     let oauthUrl = ""
-    
+
     if (selectedPlatform === "facebook") {
       const appId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID
       if (!appId) {
         alert("Facebook App is not configured. Please contact support.")
         return
       }
-      
-      // Request permissions for Pages management
+      const redirectUri = `${window.location.origin}/api/v1/auth/callback/facebook`
       const scope = "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,pages_read_user_content"
       oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scope}&response_type=code`
     } else if (selectedPlatform === "instagram") {
@@ -80,44 +78,42 @@ export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform
         alert("Instagram integration is not configured. Please contact support.")
         return
       }
-      
-      // Instagram uses Facebook OAuth with additional scopes
+      const redirectUri = `${window.location.origin}/api/v1/auth/callback/instagram`
+      // Instagram Business accounts are connected via Facebook OAuth with Instagram scopes
       const scope = "pages_show_list,pages_read_engagement,instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights,business_management"
-      oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scope}&response_type=code`
+      oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`
     } else if (selectedPlatform === "tiktok") {
       const clientKey = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_KEY
       if (!clientKey) {
         alert("TikTok integration is not configured. Please contact support.")
         return
       }
-      
-      oauthUrl = `https://www.tiktok.com/auth/authorize/?client_key=${clientKey}&response_type=code&scope=user.info.basic,video.list,video.publish&redirect_uri=${encodeURIComponent(redirectUri)}`
+      const redirectUri = `${window.location.origin}/api/v1/auth/callback/tiktok`
+      const scope = "user.info.basic,video.list,video.publish"
+      oauthUrl = `https://www.tiktok.com/v2/auth/authorize/?client_key=${clientKey}&response_type=code&scope=${encodeURIComponent(scope)}&redirect_uri=${encodeURIComponent(redirectUri)}`
     } else if (selectedPlatform === "youtube") {
       const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
       if (!clientId) {
         alert("YouTube integration is not configured. Please contact support.")
         return
       }
-
-      // Request scopes needed for channel access and video uploads
+      const redirectUri = `${window.location.origin}/api/v1/auth/callback/youtube`
       const scope = [
         "https://www.googleapis.com/auth/youtube",
         "https://www.googleapis.com/auth/youtube.upload",
         "https://www.googleapis.com/auth/youtube.readonly",
       ].join(" ")
-
       oauthUrl =
         `https://accounts.google.com/o/oauth2/v2/auth` +
         `?client_id=${encodeURIComponent(clientId)}` +
         `&redirect_uri=${encodeURIComponent(redirectUri)}` +
         `&response_type=code` +
         `&scope=${encodeURIComponent(scope)}` +
-        `&access_type=offline` +   // request refresh_token
-        `&prompt=consent`           // force consent screen so refresh_token is always returned
+        `&access_type=offline` +
+        `&prompt=consent`
     }
-    
-    // Redirect to OAuth page
-    window.location.href = oauthUrl
+
+    if (oauthUrl) window.location.href = oauthUrl
   }
 
   return (
