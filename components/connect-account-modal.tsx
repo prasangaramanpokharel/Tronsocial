@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -75,6 +75,16 @@ export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform
   const [waStep, setWaStep] = useState<"provider" | "qr">("provider")
   const [waProvider, setWaProvider] = useState<string>("")
   const config = platformConfig[selectedPlatform]
+
+  // Sync selectedPlatform when the modal opens with a specific platform
+  useEffect(() => {
+    if (isOpen && initialPlatform) {
+      setSelectedPlatform(initialPlatform)
+      setConfigError(null)
+      setWaStep("provider")
+      setWaProvider("")
+    }
+  }, [isOpen, initialPlatform])
 
   const handlePlatformChange = (v: string) => {
     setSelectedPlatform(v as Platform)
@@ -337,10 +347,45 @@ export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform
     </div>
   )
 
+  const renderYouTubeContent = () => (
+    <div className="space-y-4 py-2">
+      {configError && (
+        <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-medium mb-1">Configuration required</p>
+            <p className="text-xs opacity-90">{configError}</p>
+          </div>
+        </div>
+      )}
+
+      <Button className="w-full h-11 text-base" onClick={handleOAuthFlow}>
+        <ExternalLink className="mr-2 h-4 w-4" />
+        Connect with YouTube
+      </Button>
+
+      <p className="text-xs text-center text-muted-foreground">
+        You&apos;ll be redirected to Google to authorize YouTube access
+      </p>
+
+      <div className="flex items-start gap-2 text-sm text-muted-foreground bg-muted/50 rounded-lg p-3">
+        <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+        <div>
+          <p className="font-medium mb-1 text-foreground">YouTube channel required</p>
+          <p className="text-xs">
+            Your Google account must have an active YouTube channel. Subscribers count and
+            analytics will be synced automatically after connecting.
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+
   const renderContent = () => {
     if (selectedPlatform === "instagram") return renderInstagramContent()
     if (selectedPlatform === "whatsapp") return renderWhatsAppContent()
     if (selectedPlatform === "tiktok") return renderTikTokContent()
+    if (selectedPlatform === "youtube") return renderYouTubeContent()
     return renderFacebookContent()
   }
 

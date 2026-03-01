@@ -52,6 +52,28 @@ export function LoginForm() {
     window.location.href = `https://www.tiktok.com/v2/auth/authorize/?client_key=${clientKey}&response_type=code&scope=${encodeURIComponent(scope)}&redirect_uri=${encodeURIComponent(redirectUri)}`
   }
 
+  const handleYouTubeLogin = () => {
+    const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
+    if (!clientId) {
+      setError("YouTube login is not configured. Add NEXT_PUBLIC_YOUTUBE_CLIENT_ID to .env")
+      return
+    }
+    const redirectUri = `${window.location.origin}/api/auth/callback/youtube`
+    const scope = [
+      "https://www.googleapis.com/auth/youtube",
+      "https://www.googleapis.com/auth/youtube.upload",
+      "https://www.googleapis.com/auth/youtube.readonly",
+    ].join(" ")
+    window.location.href =
+      `https://accounts.google.com/o/oauth2/v2/auth` +
+      `?client_id=${encodeURIComponent(clientId)}` +
+      `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+      `&response_type=code` +
+      `&scope=${encodeURIComponent(scope)}` +
+      `&access_type=offline` +
+      `&prompt=consent`
+  }
+
   return (
     <div className="space-y-4">
       <Button
@@ -72,6 +94,16 @@ export function LoginForm() {
       >
         <PlatformIcon platform="tiktok" size={20} className="mr-2 rounded" />
         Continue with TikTok
+      </Button>
+
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full h-11"
+        onClick={handleYouTubeLogin}
+      >
+        <PlatformIcon platform="youtube" size={20} className="mr-2 rounded" />
+        Continue with YouTube
       </Button>
 
       <div className="relative">
