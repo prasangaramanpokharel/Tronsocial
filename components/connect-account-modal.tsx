@@ -111,7 +111,7 @@ export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform
         return
       }
       const scope = "user.info.basic,video.publish,video.insights"
-      const oauthUrl = `https://www.tiktok.com/oauth/authorize/?client_key=${clientKey}&response_type=code&scope=${encodeURIComponent(scope)}&redirect_uri=${encodeURIComponent(redirectUri)}`
+      const oauthUrl = `https://www.tiktok.com/v2/auth/authorize/?client_key=${clientKey}&response_type=code&scope=${encodeURIComponent(scope)}&redirect_uri=${encodeURIComponent(redirectUri)}`
       window.location.href = oauthUrl
     } else if (selectedPlatform === "youtube") {
       const redirectUri = `${window.location.origin}/api/auth/callback/youtube`

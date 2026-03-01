@@ -54,7 +54,7 @@ export function RegisterForm() {
     }
     const redirectUri = `${window.location.origin}/api/v1/auth/callback/tiktok/login`
     const scope = "user.info.basic,video.publish"
-    window.location.href = `https://www.tiktok.com/oauth/authorize/?client_key=${clientKey}&response_type=code&scope=${encodeURIComponent(scope)}&redirect_uri=${encodeURIComponent(redirectUri)}`
+    window.location.href = `https://www.tiktok.com/v2/auth/authorize/?client_key=${clientKey}&response_type=code&scope=${encodeURIComponent(scope)}&redirect_uri=${encodeURIComponent(redirectUri)}`
   }
 
   return (
