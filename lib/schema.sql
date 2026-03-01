@@ -78,6 +78,11 @@ CREATE TABLE IF NOT EXISTS account_analytics (
 
 CREATE INDEX IF NOT EXISTS idx_social_accounts_user_id ON social_accounts(user_id);
 CREATE INDEX IF NOT EXISTS idx_social_accounts_platform ON social_accounts(platform);
+
+-- Ensure platform check constraint includes all supported platforms (idempotent)
+ALTER TABLE social_accounts DROP CONSTRAINT IF EXISTS social_accounts_platform_check;
+ALTER TABLE social_accounts ADD CONSTRAINT social_accounts_platform_check
+  CHECK (platform IN ('facebook', 'instagram', 'tiktok', 'whatsapp', 'youtube'));
 CREATE INDEX IF NOT EXISTS idx_posts_user_id ON posts(user_id);
 CREATE INDEX IF NOT EXISTS idx_posts_status ON posts(status);
 CREATE INDEX IF NOT EXISTS idx_posts_scheduled_at ON posts(scheduled_at);
