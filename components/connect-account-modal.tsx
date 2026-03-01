@@ -43,6 +43,12 @@ const platformConfig: Record<
     description: "Connect your WhatsApp Business account to send messages and campaigns",
     comingSoon: false,
   },
+  youtube: {
+    name: "YouTube",
+    icon: "YT",
+    description: "Connect your YouTube channel to schedule video uploads and view analytics",
+    comingSoon: false,
+  },
 }
 
 const WHATSAPP_PROVIDERS = [
@@ -79,9 +85,9 @@ export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform
 
   const handleOAuthFlow = () => {
     setConfigError(null)
-    const redirectUri = `${window.location.origin}/api/v1/auth/callback/${selectedPlatform}`
 
     if (selectedPlatform === "facebook" || selectedPlatform === "instagram") {
+      const redirectUri = `${window.location.origin}/api/v1/auth/callback/${selectedPlatform}`
       const appId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID
       if (!appId) {
         setConfigError(
@@ -96,6 +102,7 @@ export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform
       const oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`
       window.location.href = oauthUrl
     } else if (selectedPlatform === "tiktok") {
+      const redirectUri = `${window.location.origin}/api/v1/auth/callback/${selectedPlatform}`
       const clientKey = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_KEY
       if (!clientKey) {
         setConfigError(
@@ -105,6 +112,29 @@ export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform
       }
       const scope = "user.info.basic,video.publish,video.insights"
       const oauthUrl = `https://www.tiktok.com/oauth/authorize/?client_key=${clientKey}&response_type=code&scope=${encodeURIComponent(scope)}&redirect_uri=${encodeURIComponent(redirectUri)}`
+      window.location.href = oauthUrl
+    } else if (selectedPlatform === "youtube") {
+      const redirectUri = `${window.location.origin}/api/auth/callback/youtube`
+      const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
+      if (!clientId) {
+        setConfigError(
+          "NEXT_PUBLIC_YOUTUBE_CLIENT_ID is not set in .env. Add your Google OAuth Client ID to enable YouTube."
+        )
+        return
+      }
+      const scope = [
+        "https://www.googleapis.com/auth/youtube",
+        "https://www.googleapis.com/auth/youtube.upload",
+        "https://www.googleapis.com/auth/youtube.readonly",
+      ].join(" ")
+      const oauthUrl =
+        `https://accounts.google.com/o/oauth2/v2/auth` +
+        `?client_id=${encodeURIComponent(clientId)}` +
+        `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+        `&response_type=code` +
+        `&scope=${encodeURIComponent(scope)}` +
+        `&access_type=offline` +
+        `&prompt=consent`
       window.location.href = oauthUrl
     }
   }

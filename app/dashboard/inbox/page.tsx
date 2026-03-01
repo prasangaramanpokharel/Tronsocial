@@ -15,6 +15,7 @@ const PLATFORM_COLORS: Record<Platform, string> = {
   instagram: "bg-primary",
   tiktok: "bg-primary",
   whatsapp: "bg-primary",
+  youtube: "bg-primary",
 }
 
 export default function InboxPage() {

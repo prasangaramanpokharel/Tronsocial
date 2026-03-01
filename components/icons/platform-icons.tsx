@@ -62,6 +62,19 @@ export function TikTokIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+export function YouTubeIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
+      <rect width="24" height="24" rx="6" fill="#FF0000" />
+      <path
+        d="M19.8 8.2C19.6 7.4 18.9 6.8 18.1 6.6C16.8 6.3 12 6.3 12 6.3C12 6.3 7.2 6.3 5.9 6.6C5.1 6.8 4.4 7.5 4.2 8.2C4 9.5 4 12 4 12C4 12 4 14.5 4.2 15.8C4.4 16.6 5.1 17.2 5.9 17.4C7.2 17.7 12 17.7 12 17.7C12 17.7 16.8 17.7 18.1 17.4C18.9 17.2 19.6 16.5 19.8 15.8C20 14.5 20 12 20 12C20 12 20 9.5 19.8 8.2Z"
+        fill="white"
+      />
+      <path d="M10.5 14.5V9.5L14.5 12L10.5 14.5Z" fill="#FF0000" />
+    </svg>
+  )
+}
+
 export function WhatsAppIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
@@ -97,6 +110,8 @@ export function PlatformIcon({ platform, size = 40, className = "" }: PlatformIc
       return <TikTokIcon style={style} className={cls} />
     case "whatsapp":
       return <WhatsAppIcon style={style} className={cls} />
+    case "youtube":
+      return <YouTubeIcon style={style} className={cls} />
     default:
       return (
         <div

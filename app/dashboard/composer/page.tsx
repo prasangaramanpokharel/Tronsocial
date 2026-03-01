@@ -43,6 +43,7 @@ const PLATFORM_LABEL: Record<Platform, string> = {
   instagram: "Instagram",
   tiktok: "TikTok",
   whatsapp: "WhatsApp",
+  youtube: "YouTube",
 }
 
 const HOURS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0"))

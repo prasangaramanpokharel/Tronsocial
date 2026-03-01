@@ -4,6 +4,7 @@ import { FacebookAdapter } from "./FacebookAdapter"
 import { InstagramAdapter } from "./InstagramAdapter"
 import { TikTokAdapter } from "./TikTokAdapter"
 import { WhatsAppAdapter } from "./WhatsAppAdapter"
+import { YouTubeAdapter } from "./YouTubeAdapter"
 
 export class AdapterFactory {
   static getAdapter(platform: Platform, accessToken: string, accountId: string, pageId?: string): ISocialPlatformAdapter {
@@ -16,6 +17,8 @@ export class AdapterFactory {
         return new TikTokAdapter(accessToken, accountId)
       case "whatsapp":
         return new WhatsAppAdapter(accessToken, accountId)
+      case "youtube":
+        return new YouTubeAdapter(accessToken)
       default:
         throw new Error(`Unsupported platform: ${platform}`)
     }

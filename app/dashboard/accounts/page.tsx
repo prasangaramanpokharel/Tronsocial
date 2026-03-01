@@ -17,6 +17,7 @@ const platformInfo: Record<Platform, { name: string }> = {
   instagram: { name: "Instagram" },
   tiktok:    { name: "TikTok" },
   whatsapp:  { name: "WhatsApp" },
+  youtube:   { name: "YouTube" },
 }
 
 function AccountsContent() {

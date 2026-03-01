@@ -14,6 +14,7 @@ const PLATFORM_LABEL: Record<Platform, string> = {
   instagram: "IG",
   tiktok: "TT",
   whatsapp: "WA",
+  youtube: "YT",
 }
 
 export default function SchedulePage() {
