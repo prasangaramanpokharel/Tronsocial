@@ -36,7 +36,7 @@ export function LoginForm() {
       setError("Facebook login is not configured. Add NEXT_PUBLIC_FACEBOOK_APP_ID to .env")
       return
     }
-    const redirectUri = "https://factorysoftwareai.com/auth/facebook/callback"
+    const redirectUri = `${window.location.origin}/api/v1/auth/callback/facebook/login`
     const scope = "public_profile,email,pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,pages_read_user_content"
     window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`
   }
