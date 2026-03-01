@@ -1,4 +1,13 @@
 import { NextRequest, NextResponse } from "next/server"
+import { createHmac } from "crypto"
+
+/**
+ * Generates the appsecret_proof required for server-side Facebook Graph API calls.
+ * appsecret_proof = HMAC-SHA256(access_token, app_secret) as hex
+ */
+function getAppSecretProof(accessToken: string, appSecret: string): string {
+  return createHmac("sha256", appSecret).update(accessToken).digest("hex")
+}
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
@@ -47,10 +56,11 @@ export async function GET(request: NextRequest) {
     }
 
     const accessToken = tokenData.access_token
+    const appSecretProof = getAppSecretProof(accessToken, appSecret!)
 
     // Get user's Facebook profile
     const profileResponse = await fetch(
-      `https://graph.facebook.com/v18.0/me?fields=id,name,email&access_token=${accessToken}`
+      `https://graph.facebook.com/v18.0/me?fields=id,name,email&access_token=${accessToken}&appsecret_proof=${appSecretProof}`
     )
     const profileData = await profileResponse.json()
 
@@ -60,7 +70,7 @@ export async function GET(request: NextRequest) {
 
     // Get user's Facebook Pages (most common use case for social media management)
     const pagesResponse = await fetch(
-      `https://graph.facebook.com/v18.0/me/accounts?fields=id,name,access_token,followers_count,picture&access_token=${accessToken}`
+      `https://graph.facebook.com/v18.0/me/accounts?fields=id,name,access_token,followers_count,picture&access_token=${accessToken}&appsecret_proof=${appSecretProof}`
     )
     const pagesData = await pagesResponse.json()
 

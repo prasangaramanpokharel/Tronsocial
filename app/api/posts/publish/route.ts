@@ -117,7 +117,11 @@ export async function POST(request: NextRequest) {
           }
         }
 
-        const adapter = AdapterFactory.getAdapter(platform, accessToken, accountId)
+        const adapter = AdapterFactory.getAdapter(platform, accessToken, accountId,
+          // For Facebook, the accountId format is "facebook_{pageId}" — extract and pass the pageId
+          // so the adapter posts to the correct Page endpoint instead of /me/feed.
+          platform === "facebook" ? accountId.split("_").slice(1).join("_") : undefined
+        )
 
         // Publish post
         const response = await adapter.schedulePost({

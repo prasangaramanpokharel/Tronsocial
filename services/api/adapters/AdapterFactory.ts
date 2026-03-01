@@ -8,22 +8,17 @@ import { YouTubeAdapter } from "./YouTubeAdapter"
 /**
  * Factory for creating platform-specific adapters
  * Implements dependency injection pattern
+ *
+ * NOTE: Adapters are intentionally NOT cached. Publishing routes are stateless
+ * (serverless functions) and cached adapters would hold stale access tokens
+ * across requests, causing auth failures after token refreshes.
  */
 export class AdapterFactory {
-  private static adapters: Map<string, ISocialPlatformAdapter> = new Map()
-
   /**
-   * Get or create adapter for a specific platform and account
+   * Create a fresh adapter for a specific platform and account.
    */
   static getAdapter(platform: Platform, accessToken: string, accountId: string, pageId?: string): ISocialPlatformAdapter {
-    const key = `${platform}_${accountId}`
-    
-    if (!this.adapters.has(key)) {
-      const adapter = this.createAdapter(platform, accessToken, accountId, pageId)
-      this.adapters.set(key, adapter)
-    }
-
-    return this.adapters.get(key)!
+    return this.createAdapter(platform, accessToken, accountId, pageId)
   }
 
   /**
@@ -42,20 +37,4 @@ export class AdapterFactory {
       default:
         throw new Error(`Unsupported platform: ${platform}`)
     }
-  }
-
-  /**
-   * Clear cached adapters (useful for testing or logout)
-   */
-  static clearAdapters(): void {
-    this.adapters.clear()
-  }
-
-  /**
-   * Remove specific adapter from cache
-   */
-  static removeAdapter(platform: Platform, accountId: string): void {
-    const key = `${platform}_${accountId}`
-    this.adapters.delete(key)
-  }
-}
+  }}
