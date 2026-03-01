@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 import { AdapterFactory } from "@/services/api/adapters"
-import type { Comment, Message } from "@/types/social"
+import type { Comment, Message, Platform } from "@/types/social"
 
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)
@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
     accounts.map(async (account) => {
       try {
         const adapter = AdapterFactory.getAdapter(
-          account.platform as "facebook" | "instagram" | "tiktok" | "whatsapp",
+          account.platform as Platform,
           account.access_token,
           account.account_id,
           account.page_id ?? undefined
