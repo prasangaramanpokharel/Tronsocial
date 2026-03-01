@@ -239,7 +239,7 @@ function AccountsContent() {
           <div className="grid gap-4 md:grid-cols-4">
             {(Object.entries(platformInfo) as [Platform, { name: string }][]).map(([platform, info]) => {
               const connectedCount = accounts.filter((acc) => acc.platform === platform).length
-              const isActive = platform === "facebook" || platform === "instagram" || platform === "tiktok"
+              const isActive = platform === "facebook" || platform === "instagram" || platform === "tiktok" || platform === "youtube"
 
               return (
                 <div
