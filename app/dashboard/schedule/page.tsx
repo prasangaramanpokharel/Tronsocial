@@ -1,66 +1,58 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react"
-import { PostData, Platform } from "@/types/social"
-import { formatDate } from "@/utils/formatting"
+import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react"
+import { Platform } from "@/types/social"
+import type { PostRecord } from "@/app/api/posts/route"
 
-const mockPosts: PostData[] = [
-  {
-    id: "1",
-    platform: "facebook",
-    accountIds: ["fb_page_123"],
-    content: "Exciting news coming soon! Stay tuned.",
-    scheduledAt: new Date(2026, 1, 20, 10, 0),
-    status: "scheduled",
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  },
-  {
-    id: "2",
-    platform: "instagram",
-    accountIds: ["ig_account_456"],
-    content: "Check out our latest products! Link in bio.",
-    scheduledAt: new Date(2026, 1, 20, 15, 30),
-    status: "scheduled",
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  },
-  {
-    id: "3",
-    platform: "tiktok",
-    accountIds: ["tt_account_789"],
-    content: "Behind the scenes of our creative process",
-    scheduledAt: new Date(2026, 1, 21, 12, 0),
-    status: "scheduled",
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  },
-  {
-    id: "4",
-    platform: "facebook",
-    accountIds: ["fb_page_123"],
-    content: "Join our webinar tomorrow at 2 PM!",
-    scheduledAt: new Date(2026, 1, 22, 9, 0),
-    status: "scheduled",
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  },
-]
-
-const platformColors = {
+const platformColors: Record<Platform, string> = {
   facebook: "bg-blue-500 border-blue-500 text-blue-600",
   instagram: "bg-pink-500 border-pink-500 text-pink-600",
   tiktok: "bg-black border-black text-black dark:bg-white dark:border-white",
   youtube: "bg-red-600 border-red-600 text-red-600",
 }
 
+const platformBg: Record<Platform, string> = {
+  facebook: "bg-blue-500",
+  instagram: "bg-pink-500",
+  tiktok: "bg-black dark:bg-white",
+  youtube: "bg-red-600",
+}
+
+const statusVariant: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
+  scheduled: "secondary",
+  published: "default",
+  failed: "destructive",
+  draft: "outline",
+  processing: "outline",
+}
+
 export default function SchedulePage() {
   const [currentDate, setCurrentDate] = useState(new Date())
   const [view, setView] = useState<"calendar" | "timeline">("calendar")
+  const [posts, setPosts] = useState<PostRecord[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const fetchPosts = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await fetch("/api/posts")
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const data = await res.json()
+      setPosts(data.posts as PostRecord[])
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load posts")
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { fetchPosts() }, [fetchPosts])
 
   const getDaysInMonth = (date: Date) => {
     const year = date.getFullYear()
@@ -69,55 +61,58 @@ export default function SchedulePage() {
     const lastDay = new Date(year, month + 1, 0)
     const daysInMonth = lastDay.getDate()
     const startingDayOfWeek = firstDay.getDay()
-
     return { daysInMonth, startingDayOfWeek, year, month }
   }
 
   const getPostsForDate = (date: Date) => {
-    return mockPosts.filter(post => {
-      if (!post.scheduledAt) return false
-      const postDate = new Date(post.scheduledAt)
+    return posts.filter(post => {
+      const dateStr = post.scheduledAt || post.publishedAt
+      if (!dateStr) return false
+      const d = new Date(dateStr)
       return (
-        postDate.getDate() === date.getDate() &&
-        postDate.getMonth() === date.getMonth() &&
-        postDate.getFullYear() === date.getFullYear()
+        d.getDate() === date.getDate() &&
+        d.getMonth() === date.getMonth() &&
+        d.getFullYear() === date.getFullYear()
       )
     })
   }
 
   const { daysInMonth, startingDayOfWeek, year, month } = getDaysInMonth(currentDate)
 
-  const previousMonth = () => {
+  const previousMonth = () =>
     setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1))
-  }
 
-  const nextMonth = () => {
+  const nextMonth = () =>
     setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1))
-  }
 
-  const today = () => {
-    setCurrentDate(new Date())
-  }
+  const goToday = () => setCurrentDate(new Date())
+
+  const formatTime = (dateStr: string) =>
+    new Date(dateStr).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+
+  const formatDateTime = (dateStr: string) =>
+    new Date(dateStr).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    })
 
   const renderCalendarView = () => {
     const days = []
-    const totalCells = startingDayOfWeek + daysInMonth
+    const today = new Date()
 
-    // Add empty cells for days before the month starts
+    // Empty cells before month starts
     for (let i = 0; i < startingDayOfWeek; i++) {
-      days.push(
-        <div key={`empty-${i}`} className="min-h-[120px] bg-muted/20" />
-      )
+      days.push(<div key={`empty-${i}`} className="min-h-[120px] bg-muted/20" />)
     }
 
-    // Add cells for each day of the month
     for (let day = 1; day <= daysInMonth; day++) {
       const date = new Date(year, month, day)
-      const posts = getPostsForDate(date)
+      const dayPosts = getPostsForDate(date)
       const isToday =
-        date.getDate() === new Date().getDate() &&
-        date.getMonth() === new Date().getMonth() &&
-        date.getFullYear() === new Date().getFullYear()
+        date.getDate() === today.getDate() &&
+        date.getMonth() === today.getMonth() &&
+        date.getFullYear() === today.getFullYear()
 
       days.push(
         <div
@@ -130,31 +125,40 @@ export default function SchedulePage() {
             <span className={`text-sm font-medium ${isToday ? "text-primary" : ""}`}>
               {day}
             </span>
-            {posts.length > 0 && (
+            {dayPosts.length > 0 && (
               <Badge variant="secondary" className="h-5 text-xs">
-                {posts.length}
+                {dayPosts.length}
               </Badge>
             )}
           </div>
-          
+
           <div className="space-y-1">
-            {posts.slice(0, 2).map(post => (
-              <div
-                key={post.id}
-                className={`text-xs p-1 rounded border-l-2 ${platformColors[post.platform]} bg-card`}
-              >
-                <p className="truncate">{post.content}</p>
-                <p className="text-muted-foreground">
-                  {post.scheduledAt?.toLocaleTimeString([], { 
-                    hour: '2-digit', 
-                    minute: '2-digit' 
-                  })}
-                </p>
-              </div>
-            ))}
-            {posts.length > 2 && (
+            {dayPosts.slice(0, 2).map(post => {
+              const dateStr = post.scheduledAt || post.publishedAt
+              const colorClass = platformColors[post.platform] ?? "bg-gray-400 border-gray-400 text-gray-600"
+              return (
+                <div
+                  key={post.id}
+                  className={`text-xs p-1 rounded border-l-2 ${colorClass} bg-card`}
+                >
+                  <div className="flex items-center gap-1 mb-0.5">
+                    <Badge
+                      variant={statusVariant[post.status] ?? "outline"}
+                      className="h-4 text-[10px] px-1"
+                    >
+                      {post.status}
+                    </Badge>
+                  </div>
+                  <p className="truncate">{post.content}</p>
+                  {dateStr && (
+                    <p className="text-muted-foreground">{formatTime(dateStr)}</p>
+                  )}
+                </div>
+              )
+            })}
+            {dayPosts.length > 2 && (
               <p className="text-xs text-muted-foreground">
-                +{posts.length - 2} more
+                +{dayPosts.length - 2} more
               </p>
             )}
           </div>
@@ -166,53 +170,84 @@ export default function SchedulePage() {
   }
 
   const renderTimelineView = () => {
-    const sortedPosts = [...mockPosts].sort((a, b) => 
-      (a.scheduledAt?.getTime() || 0) - (b.scheduledAt?.getTime() || 0)
-    )
+    if (posts.length === 0) {
+      return (
+        <Card>
+          <CardContent className="py-12 text-center">
+            <p className="text-muted-foreground text-sm">
+              No posts yet. Create your first post in the{" "}
+              <a href="/dashboard/composer" className="underline">
+                Composer
+              </a>
+              .
+            </p>
+          </CardContent>
+        </Card>
+      )
+    }
+
+    const sorted = [...posts].sort((a, b) => {
+      const aDate = a.scheduledAt || a.publishedAt || a.createdAt
+      const bDate = b.scheduledAt || b.publishedAt || b.createdAt
+      return new Date(aDate).getTime() - new Date(bDate).getTime()
+    })
 
     return (
       <div className="space-y-4">
-        {sortedPosts.map(post => (
-          <Card key={post.id}>
-            <CardContent className="flex items-start gap-4 p-4">
-              <div className={`h-12 w-12 rounded-lg ${platformColors[post.platform].split(' ')[0]} flex items-center justify-center shrink-0`}>
-                <span className="text-white text-xs font-bold uppercase">
-                  {post.platform.slice(0, 2)}
-                </span>
-              </div>
-              
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-1">
-                  <Badge variant="secondary">{post.status}</Badge>
-                  <span className="text-xs text-muted-foreground capitalize">
-                    {post.platform}
+        {sorted.map(post => {
+          const dateStr = post.scheduledAt || post.publishedAt
+          const bgClass = platformBg[post.platform] ?? "bg-gray-500"
+          return (
+            <Card key={post.id}>
+              <CardContent className="flex items-start gap-4 p-4">
+                <div
+                  className={`h-12 w-12 rounded-lg ${bgClass} flex items-center justify-center shrink-0`}
+                >
+                  <span className="text-white text-xs font-bold uppercase">
+                    {post.platform.slice(0, 2)}
                   </span>
                 </div>
-                <p className="text-sm mb-2">{post.content}</p>
-                <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                  <span>
-                    {formatDate(post.scheduledAt!, "MMM dd, yyyy")}
-                  </span>
-                  <span>
-                    {post.scheduledAt?.toLocaleTimeString([], { 
-                      hour: '2-digit', 
-                      minute: '2-digit' 
-                    })}
-                  </span>
+
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <Badge variant={statusVariant[post.status] ?? "outline"}>
+                      {post.status}
+                    </Badge>
+                    <span className="text-xs text-muted-foreground capitalize">
+                      {post.platform}
+                    </span>
+                  </div>
+                  <p className="text-sm mb-2 line-clamp-2">{post.content}</p>
+                  {post.tags && post.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mb-2">
+                      {post.tags.slice(0, 5).map(tag => (
+                        <Badge key={tag} variant="outline" className="text-xs h-5">
+                          {tag}
+                        </Badge>
+                      ))}
+                      {post.tags.length > 5 && (
+                        <span className="text-xs text-muted-foreground">
+                          +{post.tags.length - 5} more
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {dateStr && (
+                    <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                      <span>{formatDateTime(dateStr)}</span>
+                      <span>{formatTime(dateStr)}</span>
+                    </div>
+                  )}
+                  {post.externalId && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      External ID: {post.externalId}
+                    </p>
+                  )}
                 </div>
-              </div>
-              
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm">
-                  Edit
-                </Button>
-                <Button variant="outline" size="sm">
-                  Delete
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+              </CardContent>
+            </Card>
+          )
+        })}
       </div>
     )
   }
@@ -223,11 +258,20 @@ export default function SchedulePage() {
         <div>
           <h1 className="text-3xl font-bold">Schedule</h1>
           <p className="text-muted-foreground mt-1">
-            View and manage your scheduled posts
+            View and manage your scheduled and published posts
           </p>
         </div>
 
         <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={fetchPosts}
+            disabled={loading}
+            title="Refresh"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+          </Button>
           <Button
             variant={view === "calendar" ? "default" : "outline"}
             onClick={() => setView("calendar")}
@@ -243,6 +287,12 @@ export default function SchedulePage() {
         </div>
       </div>
 
+      {error && (
+        <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-400">
+          {error}
+        </div>
+      )}
+
       {view === "calendar" ? (
         <Card>
           <CardHeader>
@@ -253,12 +303,12 @@ export default function SchedulePage() {
                   year: "numeric",
                 })}
               </CardTitle>
-              
+
               <div className="flex gap-2">
                 <Button variant="outline" size="icon" onClick={previousMonth}>
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                <Button variant="outline" onClick={today}>
+                <Button variant="outline" onClick={goToday}>
                   Today
                 </Button>
                 <Button variant="outline" size="icon" onClick={nextMonth}>
@@ -266,8 +316,11 @@ export default function SchedulePage() {
                 </Button>
               </div>
             </div>
+            {loading && (
+              <CardDescription>Loading posts…</CardDescription>
+            )}
           </CardHeader>
-          
+
           <CardContent>
             <div className="grid grid-cols-7 gap-px bg-border">
               {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(day => (
@@ -278,14 +331,21 @@ export default function SchedulePage() {
                   {day}
                 </div>
               ))}
-              
-              {renderCalendarView()}
+              {!loading && renderCalendarView()}
             </div>
           </CardContent>
         </Card>
       ) : (
         <div>
-          {renderTimelineView()}
+          {loading ? (
+            <Card>
+              <CardContent className="py-12 text-center">
+                <p className="text-muted-foreground text-sm">Loading posts…</p>
+              </CardContent>
+            </Card>
+          ) : (
+            renderTimelineView()
+          )}
         </div>
       )}
     </div>

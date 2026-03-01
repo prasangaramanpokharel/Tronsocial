@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS posts (
   platform VARCHAR(50) NOT NULL,
   account_ids TEXT[] NOT NULL DEFAULT '{}',
   content TEXT NOT NULL,
+  tags TEXT[] DEFAULT '{}',
   media_urls TEXT[] DEFAULT '{}',
   media_source VARCHAR(20) DEFAULT 'local',
   scheduled_at TIMESTAMPTZ,
@@ -85,6 +86,31 @@ CREATE INDEX IF NOT EXISTS idx_post_stats_post_id ON post_stats(post_id);
 CREATE INDEX IF NOT EXISTS idx_post_stats_account_id ON post_stats(account_id);
 CREATE INDEX IF NOT EXISTS idx_account_analytics_account_id ON account_analytics(account_id);
 CREATE INDEX IF NOT EXISTS idx_account_analytics_date ON account_analytics(date);
+
+-- ============================================================
+-- IDEMPOTENT MIGRATIONS
+-- ============================================================
+
+-- Add tags column to posts if it doesn't exist yet
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'posts' AND column_name = 'tags'
+  ) THEN
+    ALTER TABLE posts ADD COLUMN tags TEXT[] DEFAULT '{}';
+  END IF;
+END $$;
+
+-- Update platform check constraint to include youtube
+DO $$
+BEGIN
+  ALTER TABLE social_accounts DROP CONSTRAINT IF EXISTS social_accounts_platform_check;
+  ALTER TABLE social_accounts
+    ADD CONSTRAINT social_accounts_platform_check
+    CHECK (platform IN ('facebook', 'instagram', 'tiktok', 'youtube'));
+EXCEPTION WHEN others THEN NULL;
+END $$;
 
 -- ============================================================
 -- JWT TOKEN TRACKING

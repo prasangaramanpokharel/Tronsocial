@@ -98,6 +98,7 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
         description: post.content,
         // Default category 22 = "People & Blogs"
         categoryId: "22",
+        ...(post.tags && post.tags.length > 0 && { tags: post.tags }),
       },
       status: {
         privacyStatus: isScheduled ? "private" : "public",

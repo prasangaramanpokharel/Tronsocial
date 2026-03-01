@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Calendar, Image as ImageIcon, Send, Clock, X, Plus, HardDrive, Cloud, CheckCircle2, XCircle } from "lucide-react"
+import { Calendar, Image as ImageIcon, Send, Clock, X, Plus, HardDrive, Cloud, CheckCircle2, XCircle, Tag } from "lucide-react"
 import { Platform, MediaSource } from "@/types/social"
 import { useAccounts } from "@/contexts/AccountsContext"
 import { publishPost, uploadMedia } from "@/services/api/social-api"
@@ -33,6 +33,8 @@ export default function ComposerPage() {
   const [isPublishing, setIsPublishing] = useState(false)
   const [isScheduling, setIsScheduling] = useState(false)
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null)
+  const [tags, setTags] = useState<string[]>([])
+  const [tagInput, setTagInput] = useState("")
 
   const showNotification = (type: "success" | "error", message: string) => {
     setNotification({ type, message })
@@ -45,6 +47,8 @@ export default function ComposerPage() {
     setMediaFiles([])
     setScheduledDate("")
     setScheduledTime("")
+    setTags([])
+    setTagInput("")
   }
 
   const handleAccountToggle = (accountId: string) => {
@@ -75,6 +79,25 @@ export default function ComposerPage() {
 
   const handleRemoveMedia = (index: number) => {
     setMediaFiles(prev => prev.filter((_, i) => i !== index))
+  }
+
+  const handleAddTag = () => {
+    const trimmed = tagInput.trim()
+    if (trimmed && !tags.includes(trimmed) && tags.length < 500) {
+      setTags(prev => [...prev, trimmed])
+    }
+    setTagInput("")
+  }
+
+  const handleTagKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter" || e.key === ",") {
+      e.preventDefault()
+      handleAddTag()
+    }
+  }
+
+  const handleRemoveTag = (tag: string) => {
+    setTags(prev => prev.filter(t => t !== tag))
   }
 
   const handleSchedule = async () => {
@@ -109,6 +132,7 @@ export default function ComposerPage() {
         accountTokenExpiries,
         platform: firstAccount.platform,
         content,
+        tags: tags.length > 0 ? tags : undefined,
         mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
         mediaSource,
         scheduledAt,
@@ -176,6 +200,7 @@ export default function ComposerPage() {
         accountTokenExpiries,
         platform: firstAccount.platform,
         content,
+        tags: tags.length > 0 ? tags : undefined,
         mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
         mediaSource,
         status: "published",
@@ -221,6 +246,11 @@ export default function ComposerPage() {
   })).filter(group => group.accounts.length > 0)
 
   const hasConnectedAccounts = accounts.length > 0
+
+  // Show YouTube-specific fields when at least one YouTube account is selected
+  const hasYouTubeSelected = selectedAccountIds.some(id =>
+    accounts.find(a => a.accountId === id)?.platform === "youtube"
+  )
 
   return (
     <div className="space-y-6">
@@ -346,6 +376,61 @@ export default function ComposerPage() {
                   className="min-h-[200px] resize-none"
                 />
               </div>
+
+              {/* YouTube-specific fields */}
+              {hasYouTubeSelected && (
+                <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-4 space-y-4">
+                  <p className="text-sm font-medium text-red-600 dark:text-red-400 flex items-center gap-2">
+                    <span className="inline-block h-3 w-3 rounded bg-red-600" />
+                    YouTube Video Options
+                  </p>
+
+                  {/* Tags input */}
+                  <div>
+                    <label className="text-sm font-medium mb-2 block flex items-center gap-1">
+                      <Tag className="h-3.5 w-3.5" />
+                      Tags
+                    </label>
+                    <div className="flex gap-2">
+                      <Input
+                        value={tagInput}
+                        onChange={(e) => setTagInput(e.target.value)}
+                        onKeyDown={handleTagKeyDown}
+                        onBlur={handleAddTag}
+                        placeholder="Add a tag and press Enter"
+                        className="flex-1"
+                      />
+                      <Button type="button" variant="outline" size="sm" onClick={handleAddTag}>
+                        Add
+                      </Button>
+                    </div>
+                    {tags.length > 0 && (
+                      <div className="flex flex-wrap gap-2 mt-2">
+                        {tags.map(tag => (
+                          <Badge key={tag} variant="secondary" className="flex items-center gap-1 pr-1">
+                            {tag}
+                            <button
+                              onClick={() => handleRemoveTag(tag)}
+                              aria-label={`Remove tag ${tag}`}
+                              className="ml-1 rounded-full hover:bg-muted"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                    <p className="text-xs text-muted-foreground mt-1">
+                      YouTube allows up to 500 characters of tags. Separate with Enter or comma.
+                    </p>
+                  </div>
+
+                  {/* Video requirement hint */}
+                  <p className="text-xs text-muted-foreground">
+                    YouTube requires a video file. Please attach a video below before publishing.
+                  </p>
+                </div>
+              )}
 
               {/* Media Upload */}
               <div>

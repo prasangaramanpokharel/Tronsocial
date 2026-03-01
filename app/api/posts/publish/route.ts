@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { PostData, PostResponse } from "@/types/social"
 import { AdapterFactory } from "@/services/api/adapters"
+import { verifyToken, getTokenFromRequest } from "@/lib/auth"
+import { query } from "@/lib/db"
 
 /**
  * Refreshes a Google/YouTube OAuth access token using the stored refresh token.
@@ -46,6 +48,13 @@ async function refreshGoogleToken(
  */
 export async function POST(request: NextRequest) {
   try {
+    // Require authentication so we can persist the post to the DB
+    const token = getTokenFromRequest(request)
+    const payload = token ? await verifyToken(token) : null
+    if (!payload) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
+    }
+
     const postData: PostData = await request.json()
 
     // Validate required fields
@@ -64,11 +73,6 @@ export async function POST(request: NextRequest) {
     }
 
     const results: PostResponse[] = []
-
-    // In production, fetch accounts from database
-    // const accounts = await db.socialAccounts.findMany({
-    //   where: { accountId: { in: postData.accountIds } }
-    // })
 
     for (const accountId of postData.accountIds) {
       try {
@@ -119,7 +123,7 @@ export async function POST(request: NextRequest) {
 
         const adapter = AdapterFactory.getAdapter(platform, accessToken, accountId)
 
-        // Publish post
+        // Call adapter to publish / schedule the post
         const response = await adapter.schedulePost({
           ...postData,
           platform,
@@ -130,6 +134,33 @@ export async function POST(request: NextRequest) {
           accountId,
           ...(newAccessToken && { newAccessToken, newTokenExpiresAt }),
         })
+
+        // Persist the post record to the database
+        try {
+          const isScheduled = postData.scheduledAt && new Date(postData.scheduledAt) > new Date()
+          await query(
+            `INSERT INTO posts
+               (user_id, platform, account_ids, content, tags, media_urls, media_source,
+                scheduled_at, status, external_id, published_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+            [
+              payload.sub,
+              platform,
+              [accountId],
+              postData.content,
+              postData.tags && postData.tags.length > 0 ? postData.tags : [],
+              postData.mediaUrls && postData.mediaUrls.length > 0 ? postData.mediaUrls : [],
+              postData.mediaSource || "local",
+              postData.scheduledAt ? new Date(postData.scheduledAt).toISOString() : null,
+              isScheduled ? "scheduled" : "published",
+              response.externalId || null,
+              isScheduled ? null : new Date().toISOString(),
+            ]
+          )
+        } catch (dbErr) {
+          // DB persistence failure should not fail the overall response
+          console.error("[publish] Failed to persist post to DB:", dbErr)
+        }
       } catch (error) {
         results.push({
           id: `error_${accountId}`,
