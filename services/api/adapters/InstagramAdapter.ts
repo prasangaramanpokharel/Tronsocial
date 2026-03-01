@@ -297,6 +297,3 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     this.accessToken = ""
   }
 }
-    this.accessToken = ""
-  }
-}

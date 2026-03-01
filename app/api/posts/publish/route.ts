@@ -5,7 +5,6 @@ import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 
 /**
- * Refreshes a Google/YouTube OAuth access token using the stored refresh token.
  * Returns the new access token and its expiry ISO string, or null if refresh fails.
  */
 async function refreshGoogleToken(
