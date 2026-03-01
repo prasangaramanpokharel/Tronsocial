@@ -142,8 +142,8 @@ export async function ensureStorageKey(userId: string): Promise<string> {
   )
   if (existing) return existing.key
 
-  // Generate a cryptographically random key: "sk_" + 32 hex bytes
-  const key = "sk_" + randomBytes(32).toString("hex")
+  // Generate a cryptographically random key: "sk_" + 30 hex bytes (63 chars total, fits VARCHAR(64))
+  const key = "sk_" + randomBytes(30).toString("hex")
 
   await query(
     "INSERT INTO storage_keys (user_id, key) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING",
