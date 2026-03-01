@@ -55,6 +55,7 @@ const platformColors = {
   facebook: "bg-blue-500 border-blue-500 text-blue-600",
   instagram: "bg-pink-500 border-pink-500 text-pink-600",
   tiktok: "bg-black border-black text-black dark:bg-white dark:border-white",
+  youtube: "bg-red-600 border-red-600 text-red-600",
 }
 
 export default function SchedulePage() {

@@ -64,6 +64,7 @@ const platformColors = {
   facebook: "bg-blue-500",
   instagram: "bg-pink-500",
   tiktok: "bg-black dark:bg-white",
+  youtube: "bg-red-600",
 }
 
 export default function DashboardPage() {
@@ -151,8 +152,8 @@ export default function DashboardPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-4 md:grid-cols-3">
-            {["facebook", "instagram", "tiktok"].map((platform) => (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            {["facebook", "instagram", "tiktok", "youtube"].map((platform) => (
               <div
                 key={platform}
                 className="flex items-center gap-3 rounded-lg border p-4"

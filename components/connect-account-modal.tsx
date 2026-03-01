@@ -36,6 +36,13 @@ const platformConfig = {
     description: "Connect your TikTok account to schedule videos and view analytics",
     comingSoon: true,
   },
+  youtube: {
+    name: "YouTube",
+    color: "bg-red-600",
+    icon: "YT",
+    description: "Connect your YouTube channel to schedule video uploads",
+    comingSoon: false,
+  },
 }
 
 export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform }: ConnectAccountModalProps) {
@@ -78,6 +85,28 @@ export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform
       }
       
       oauthUrl = `https://www.tiktok.com/auth/authorize/?client_key=${clientKey}&response_type=code&scope=user.info.basic,video.list,video.publish&redirect_uri=${encodeURIComponent(redirectUri)}`
+    } else if (selectedPlatform === "youtube") {
+      const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
+      if (!clientId) {
+        alert("YouTube integration is not configured. Please contact support.")
+        return
+      }
+
+      // Request scopes needed for channel access and video uploads
+      const scope = [
+        "https://www.googleapis.com/auth/youtube",
+        "https://www.googleapis.com/auth/youtube.upload",
+        "https://www.googleapis.com/auth/youtube.readonly",
+      ].join(" ")
+
+      oauthUrl =
+        `https://accounts.google.com/o/oauth2/v2/auth` +
+        `?client_id=${encodeURIComponent(clientId)}` +
+        `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+        `&response_type=code` +
+        `&scope=${encodeURIComponent(scope)}` +
+        `&access_type=offline` +   // request refresh_token
+        `&prompt=consent`           // force consent screen so refresh_token is always returned
     }
     
     // Redirect to OAuth page
@@ -104,6 +133,9 @@ export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform
                   </SelectItem>
                   <SelectItem value="tiktok">
                     TikTok {platformConfig.tiktok.comingSoon && "(Coming Soon)"}
+                  </SelectItem>
+                  <SelectItem value="youtube">
+                    YouTube {platformConfig.youtube.comingSoon && "(Coming Soon)"}
                   </SelectItem>
                 </SelectContent>
               </Select>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, Suspense } from "react"
+import { useState, useEffect, Suspense, useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -28,6 +28,11 @@ const platformInfo = {
     color: "bg-black dark:bg-white",
     textColor: "text-black dark:text-white",
   },
+  youtube: {
+    name: "YouTube",
+    color: "bg-red-600",
+    textColor: "text-red-600",
+  },
 }
 
 function AccountsContent() {
@@ -38,12 +43,28 @@ function AccountsContent() {
   const [syncingAccountId, setSyncingAccountId] = useState<string | null>(null)
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null)
 
+  // Use a ref to track if we've already processed this OAuth callback
+  // This prevents the effect from adding duplicate accounts
+  const oauthProcessedRef = useRef(false)
+
   // Handle OAuth callback
   useEffect(() => {
     const success = searchParams.get("success")
     const error = searchParams.get("error")
     const data = searchParams.get("data")
     const message = searchParams.get("message")
+
+    // Only process if we have callback parameters AND haven't processed them yet
+    if (!success && !error) {
+      return
+    }
+
+    // **CRITICAL**: Prevent processing the same OAuth callback twice
+    // This flag ensures the effect body only runs once per redirect
+    if (oauthProcessedRef.current) {
+      return
+    }
+    oauthProcessedRef.current = true
 
     if (success === "true" && data) {
       try {
@@ -73,18 +94,44 @@ function AccountsContent() {
             message: `Successfully connected ${accountData.pages.length} Facebook Page${accountData.pages.length > 1 ? "s" : ""}!`,
           })
         }
-        
-        // Clean up URL
-        window.history.replaceState({}, "", "/dashboard/accounts")
+
+        // Handle YouTube channel
+        if (accountData.platform === "youtube" && accountData.channelId) {
+          const newAccount: SocialAccount = {
+            id: `yt_channel_${accountData.channelId}`,
+            accountId: `youtube_${accountData.channelId}`,
+            platform: "youtube",
+            username: accountData.channelHandle || `@${accountData.channelId}`,
+            displayName: accountData.channelTitle,
+            avatarUrl: accountData.avatarUrl || undefined,
+            followersCount: accountData.subscriberCount || 0,
+            connectionStatus: "connected",
+            accessToken: accountData.accessToken,
+            refreshToken: accountData.refreshToken || undefined,
+            tokenExpiresAt: accountData.tokenExpiresAt ? new Date(accountData.tokenExpiresAt) : undefined,
+            connectedAt: new Date(),
+            lastSyncedAt: new Date(),
+          }
+          addAccount(newAccount)
+
+          setNotification({
+            type: "success",
+            message: `Successfully connected YouTube channel: ${accountData.channelTitle}!`,
+          })
+        }
         
         // Clear notification after 5 seconds
-        setTimeout(() => setNotification(null), 5000)
+        const notificationTimer = setTimeout(() => setNotification(null), 5000)
+        return () => clearTimeout(notificationTimer)
       } catch (err) {
         console.error("Failed to parse account data:", err)
         setNotification({
           type: "error",
           message: "Failed to process account data",
         })
+        
+        const notificationTimer = setTimeout(() => setNotification(null), 5000)
+        return () => clearTimeout(notificationTimer)
       }
     } else if (error) {
       setNotification({
@@ -92,12 +139,12 @@ function AccountsContent() {
         message: message || `Failed to connect: ${error}`,
       })
       
-      // Clean up URL
-      window.history.replaceState({}, "", "/dashboard/accounts")
-      
-      // Clear notification after 5 seconds
-      setTimeout(() => setNotification(null), 5000)
+      const notificationTimer = setTimeout(() => setNotification(null), 5000)
+      return () => clearTimeout(notificationTimer)
     }
+
+    // Clean up URL parameters after processing
+    window.history.replaceState({}, "", "/dashboard/accounts")
   }, [searchParams, addAccount])
 
   const handleConnectClick = (platform?: Platform) => {

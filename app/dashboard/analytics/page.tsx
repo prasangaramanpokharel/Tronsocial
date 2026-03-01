@@ -20,13 +20,13 @@ import {
 import { formatCompactNumber, formatPercentage } from "@/utils/formatting"
 
 const engagementData = [
-  { date: "Feb 12", facebook: 1200, instagram: 1800, tiktok: 2400 },
-  { date: "Feb 13", facebook: 1400, instagram: 2100, tiktok: 2600 },
-  { date: "Feb 14", facebook: 1100, instagram: 1900, tiktok: 2200 },
-  { date: "Feb 15", facebook: 1600, instagram: 2300, tiktok: 2900 },
-  { date: "Feb 16", facebook: 1800, instagram: 2500, tiktok: 3100 },
-  { date: "Feb 17", facebook: 1500, instagram: 2200, tiktok: 2800 },
-  { date: "Feb 18", facebook: 1900, instagram: 2700, tiktok: 3300 },
+  { date: "Feb 12", facebook: 1200, instagram: 1800, tiktok: 2400, youtube: 3100 },
+  { date: "Feb 13", facebook: 1400, instagram: 2100, tiktok: 2600, youtube: 3400 },
+  { date: "Feb 14", facebook: 1100, instagram: 1900, tiktok: 2200, youtube: 2900 },
+  { date: "Feb 15", facebook: 1600, instagram: 2300, tiktok: 2900, youtube: 3800 },
+  { date: "Feb 16", facebook: 1800, instagram: 2500, tiktok: 3100, youtube: 4200 },
+  { date: "Feb 17", facebook: 1500, instagram: 2200, tiktok: 2800, youtube: 3600 },
+  { date: "Feb 18", facebook: 1900, instagram: 2700, tiktok: 3300, youtube: 4500 },
 ]
 
 const metricsData = [
@@ -58,11 +58,27 @@ const platformStats = [
     reach: 125000,
     color: "bg-black dark:bg-white",
   },
+  {
+    platform: "YouTube",
+    followers: 89400,
+    engagement: 5.1,
+    reach: 210000,
+    color: "bg-red-600",
+  },
 ]
 
 const topPosts = [
   {
     id: "1",
+    platform: "youtube",
+    content: "Full tutorial: Building a social media scheduler from scratch",
+    likes: 5800,
+    comments: 920,
+    shares: 340,
+    reach: 89000,
+  },
+  {
+    id: "2",
     platform: "tiktok",
     content: "Behind the scenes of our creative process",
     likes: 3200,
@@ -71,7 +87,7 @@ const topPosts = [
     reach: 45000,
   },
   {
-    id: "2",
+    id: "3",
     platform: "instagram",
     content: "Check out our latest products! Link in bio.",
     likes: 2800,
@@ -80,7 +96,7 @@ const topPosts = [
     reach: 38000,
   },
   {
-    id: "3",
+    id: "4",
     platform: "facebook",
     content: "Join our webinar tomorrow at 2 PM!",
     likes: 1900,
@@ -213,13 +229,21 @@ export default function AnalyticsPage() {
                 dot={{ r: 4 }}
                 activeDot={{ r: 6 }}
               />
+              <Line
+                type="monotone"
+                dataKey="youtube"
+                stroke="#FF0000"
+                strokeWidth={2}
+                dot={{ r: 4 }}
+                activeDot={{ r: 6 }}
+              />
             </LineChart>
           </ResponsiveContainer>
         </CardContent>
       </Card>
 
       {/* Platform Stats */}
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {platformStats.map((stat) => (
           <Card key={stat.platform}>
             <CardHeader>

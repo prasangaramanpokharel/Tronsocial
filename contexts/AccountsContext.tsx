@@ -1,6 +1,6 @@
 "use client"
 
-import React, { createContext, useContext, useState, useEffect } from "react"
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react"
 import { SocialAccount, Platform, ConnectionCredentials } from "@/types/social"
 
 interface AccountsContextType {
@@ -44,14 +44,46 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  const saveAccounts = (updatedAccounts: SocialAccount[]) => {
-    try {
-      localStorage.setItem("connectedAccounts", JSON.stringify(updatedAccounts))
-      setAccounts(updatedAccounts)
-    } catch (error) {
-      console.error("Failed to save accounts:", error)
-    }
-  }
+  /**
+   * addAccount - memoized with useCallback to prevent dependency loop
+   * Uses functional state update to avoid needing 'accounts' in dependency array
+   * Prevents duplicate accounts by checking accountId
+   */
+  const addAccount = useCallback((account: SocialAccount) => {
+    setAccounts(prevAccounts => {
+      // Check if account with same accountId already exists
+      const accountExists = prevAccounts.some(acc => acc.accountId === account.accountId)
+      
+      if (accountExists) {
+        console.warn(`Account with ID ${account.accountId} already exists. Skipping duplicate.`)
+        return prevAccounts
+      }
+      
+      const updatedAccounts = [...prevAccounts, account]
+      try {
+        localStorage.setItem("connectedAccounts", JSON.stringify(updatedAccounts))
+      } catch (error) {
+        console.error("Failed to save accounts:", error)
+      }
+      return updatedAccounts
+    })
+  }, [])
+
+  const removeAccount = useCallback((accountId: string) => {
+    setAccounts(prevAccounts => {
+      const updatedAccounts = prevAccounts.filter(acc => acc.accountId !== accountId)
+      try {
+        localStorage.setItem("connectedAccounts", JSON.stringify(updatedAccounts))
+      } catch (error) {
+        console.error("Failed to save accounts:", error)
+      }
+      return updatedAccounts
+    })
+  }, [])
+
+  const getAccountsByPlatform = useCallback((platform: Platform): SocialAccount[] => {
+    return accounts.filter(acc => acc.platform === platform)
+  }, [accounts])
 
   const connectAccount = async (credentials: ConnectionCredentials): Promise<SocialAccount> => {
     // TODO: Implement actual OAuth/API connection
@@ -75,24 +107,10 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
       lastSyncedAt: new Date(),
     }
 
-    const updatedAccounts = [...accounts, newAccount]
-    saveAccounts(updatedAccounts)
+    // Use the memoized addAccount function
+    addAccount(newAccount)
     
     return newAccount
-  }
-
-  const addAccount = (account: SocialAccount) => {
-    const updatedAccounts = [...accounts, account]
-    saveAccounts(updatedAccounts)
-  }
-
-  const removeAccount = (accountId: string) => {
-    const updatedAccounts = accounts.filter(acc => acc.accountId !== accountId)
-    saveAccounts(updatedAccounts)
-  }
-
-  const getAccountsByPlatform = (platform: Platform): SocialAccount[] => {
-    return accounts.filter(acc => acc.platform === platform)
   }
 
   return (

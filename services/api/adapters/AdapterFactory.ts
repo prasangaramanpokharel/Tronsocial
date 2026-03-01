@@ -3,6 +3,7 @@ import { ISocialPlatformAdapter } from "./ISocialPlatformAdapter"
 import { FacebookAdapter } from "./FacebookAdapter"
 import { InstagramAdapter } from "./InstagramAdapter"
 import { TikTokAdapter } from "./TikTokAdapter"
+import { YouTubeAdapter } from "./YouTubeAdapter"
 
 /**
  * Factory for creating platform-specific adapters
@@ -36,6 +37,8 @@ export class AdapterFactory {
         return new InstagramAdapter(accessToken)
       case "tiktok":
         return new TikTokAdapter(accessToken)
+      case "youtube":
+        return new YouTubeAdapter(accessToken)
       default:
         throw new Error(`Unsupported platform: ${platform}`)
     }
