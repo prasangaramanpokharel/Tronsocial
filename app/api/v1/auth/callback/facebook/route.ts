@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
   try {
     const appId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID
     const appSecret = process.env.FACEBOOK_APP_SECRET
-    const redirectUri = `${appUrl}/api/v1/auth/callback/facebook`
+    const redirectUri = "https://factorysoftwareai.com/auth/facebook/callback"
 
     if (!appId || !appSecret) throw new Error("Facebook app credentials not configured")
 

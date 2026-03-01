@@ -87,7 +87,10 @@ export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform
     setConfigError(null)
 
     if (selectedPlatform === "facebook" || selectedPlatform === "instagram") {
-      const redirectUri = `${window.location.origin}/api/v1/auth/callback/${selectedPlatform}`
+      const redirectUri =
+        selectedPlatform === "facebook"
+          ? "https://factorysoftwareai.com/auth/facebook/callback"
+          : `${window.location.origin}/api/v1/auth/callback/instagram`
       const appId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID
       if (!appId) {
         setConfigError(
