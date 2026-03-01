@@ -13,7 +13,7 @@ export class WhatsAppAdapter implements ISocialPlatformAdapter {
   async fetchProfile(): Promise<Profile> {
     return {
       id: this.accountId,
-      platform: "whatsapp",
+      platform: "facebook",
       username: "whatsapp_business",
       displayName: "WhatsApp Business",
       followersCount: 0,
@@ -25,7 +25,7 @@ export class WhatsAppAdapter implements ISocialPlatformAdapter {
   async schedulePost(post: PostData): Promise<PostResponse> {
     return {
       id: post.id || `wa_post_${Date.now()}`,
-      platform: "whatsapp",
+      platform: "facebook",
       accountId: this.accountId,
       status: post.scheduledAt ? "scheduled" : "published",
       externalId: `wa_external_${Date.now()}`,
@@ -34,7 +34,7 @@ export class WhatsAppAdapter implements ISocialPlatformAdapter {
 
   async getAnalytics(params: AnalyticsParams): Promise<AnalyticsData> {
     return {
-      platform: "whatsapp",
+      platform: "facebook",
       period: {
         start: params.startDate,
         end: params.endDate,
