@@ -53,6 +53,7 @@ export interface PostData {
   accountRefreshTokens?: Record<string, string> // accountId -> refreshToken
   accountTokenExpiries?: Record<string, string> // accountId -> tokenExpiresAt ISO string
   content: string
+  tags?: string[]           // YouTube video tags
   mediaUrls?: string[]
   mediaSource?: MediaSource
   scheduledAt?: Date
