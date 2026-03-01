@@ -110,7 +110,7 @@ export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform
         )
         return
       }
-      const scope = "user.info.basic,video.publish,video.insights"
+      const scope = "user.info.basic,user.info.profile,user.info.stats,video.list,video.upload,video.publish"
       const oauthUrl = `https://www.tiktok.com/v2/auth/authorize/?client_key=${clientKey}&response_type=code&scope=${encodeURIComponent(scope)}&redirect_uri=${encodeURIComponent(redirectUri)}`
       window.location.href = oauthUrl
     } else if (selectedPlatform === "youtube") {

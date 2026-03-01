@@ -1,7 +1,34 @@
 import { ISocialPlatformAdapter } from "./ISocialPlatformAdapter"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message } from "@/types/social"
 
-const TIKTOK_API_BASE = "https://open.tiktokapis.com/v1"
+const TIKTOK_API_BASE = "https://open.tiktokapis.com/v2"
+
+// ---------------------------------------------------------------------------
+// TikTok Content Posting API v2
+//
+// Scopes used:
+//   user.info.basic   — open_id, avatar_url, display_name
+//   user.info.stats   — follower_count, following_count, likes_count, video_count
+//   video.list        — list public videos with engagement stats
+//   video.upload      — inbox/draft upload (SEND_TO_USER_INBOX flow)
+//   video.publish     — direct post to feed (PUBLISH_COMPLETE flow)
+// ---------------------------------------------------------------------------
+
+interface TikTokCreatorInfo {
+  privacy_level_options: string[]
+  comment_disabled: boolean
+  duet_disabled: boolean
+  stitch_disabled: boolean
+  max_video_post_duration_sec: number
+}
+
+interface TikTokPostStatus {
+  status: "PROCESSING_UPLOAD" | "PROCESSING_DOWNLOAD" | "SEND_TO_USER_INBOX" | "PUBLISH_COMPLETE" | "FAILED"
+  fail_reason?: string
+  publicaly_available_post_id?: string[]
+  uploaded_bytes?: number
+  downloaded_bytes?: number
+}
 
 export class TikTokAdapter implements ISocialPlatformAdapter {
   private accessToken: string
@@ -12,15 +39,23 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     this.accountId = accountId || `tt_${Date.now()}`
   }
 
+  // -------------------------------------------------------------------------
+  // fetchProfile
+  // GET /v2/user/info/?fields=open_id,union_id,display_name,avatar_url,follower_count,following_count,likes_count,video_count
+  // Scopes: user.info.basic, user.info.stats
+  // -------------------------------------------------------------------------
   async fetchProfile(): Promise<Profile> {
+    const fields = "open_id,union_id,display_name,avatar_url,follower_count,following_count,likes_count,video_count"
     const response = await fetch(
-      `${TIKTOK_API_BASE}/user/info/?fields=open_id,union_id,display_name,avatar_url,follower_count`,
+      `${TIKTOK_API_BASE}/user/info/?fields=${fields}`,
       {
         headers: { Authorization: `Bearer ${this.accessToken}` },
       }
     )
     const data = await response.json()
-    if (data.error) throw new Error(data.error_description || "Failed to fetch profile")
+    if (data.error && data.error.code !== "ok") {
+      throw new Error(data.error.message || "Failed to fetch TikTok profile")
+    }
 
     const user = data.data?.user
     return {
@@ -35,81 +70,240 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     }
   }
 
+  // -------------------------------------------------------------------------
+  // queryCreatorInfo — REQUIRED before Direct Post
+  // POST /v2/post/publish/creator_info/query/
+  // Scope: video.publish
+  // Rate limit: 20 req/min
+  // -------------------------------------------------------------------------
+  private async queryCreatorInfo(): Promise<TikTokCreatorInfo> {
+    const res = await fetch(`${TIKTOK_API_BASE}/post/publish/creator_info/query/`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.accessToken}`,
+        "Content-Type": "application/json; charset=UTF-8",
+      },
+      body: JSON.stringify({}),
+    })
+    const data = await res.json()
+    if (data.error && data.error.code !== "ok") {
+      throw new Error(data.error.message || "Failed to query TikTok creator info")
+    }
+    return data.data as TikTokCreatorInfo
+  }
+
+  // -------------------------------------------------------------------------
+  // pollPostStatus — poll until terminal state
+  // POST /v2/post/publish/status/fetch/
+  // Body: { publish_id }
+  // Scope: video.upload OR video.publish
+  // Rate limit: 30 req/min
+  // Terminal states: PUBLISH_COMPLETE, SEND_TO_USER_INBOX, FAILED
+  // -------------------------------------------------------------------------
+  async pollPostStatus(publishId: string, maxAttempts = 20): Promise<TikTokPostStatus> {
+    const POLL_INTERVAL_MS = 3000
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const res = await fetch(`${TIKTOK_API_BASE}/post/publish/status/fetch/`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.accessToken}`,
+          "Content-Type": "application/json; charset=UTF-8",
+        },
+        body: JSON.stringify({ publish_id: publishId }),
+      })
+      const data = await res.json()
+      if (data.error && data.error.code !== "ok") {
+        throw new Error(data.error.message || "Failed to fetch post status")
+      }
+      const status = data.data as TikTokPostStatus
+      if (
+        status.status === "PUBLISH_COMPLETE" ||
+        status.status === "SEND_TO_USER_INBOX" ||
+        status.status === "FAILED"
+      ) {
+        return status
+      }
+      // Not yet terminal — wait before polling again
+      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS))
+    }
+    throw new Error("TikTok post status polling timed out")
+  }
+
+  // -------------------------------------------------------------------------
+  // schedulePost
+  //
+  // Strategy (in order of preference):
+  //   1. If mediaUrls[0] is provided → PULL_FROM_URL via Inbox Upload
+  //      (does NOT require domain verification for URL-pull from Azure CDN if
+  //       domain is verified in TikTok portal; falls back gracefully)
+  //   2. Otherwise → throw — TikTok requires a video
+  //
+  // For Direct Post (video.publish scope) with PULL_FROM_URL:
+  //   POST /v2/post/publish/video/init/
+  //   Body: { post_info: { title, privacy_level, disable_duet, ... }, source_info: { source: "PULL_FROM_URL", video_url } }
+  //
+  // For Inbox Upload (video.upload scope) with PULL_FROM_URL:
+  //   POST /v2/post/publish/inbox/video/init/
+  //   Body: { source_info: { source: "PULL_FROM_URL", video_url } }
+  //
+  // We use Direct Post as primary path. If creator_info query fails (e.g. scope
+  // not granted), we fall back to Inbox Upload.
+  // -------------------------------------------------------------------------
   async schedulePost(post: PostData): Promise<PostResponse> {
     const videoUrl = post.mediaUrls?.[0]
-
     if (!videoUrl) {
-      throw new Error("TikTok requires a video to post")
+      throw new Error("TikTok requires a video URL to post")
     }
 
-    const createRes = await fetch(`${TIKTOK_API_BASE}/post/publish/action/init/`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        source_info: {
-          source: "EXTERNAL_PLATFORM",
-          platform: "VIBE_SOCIAL",
+    let publishId: string
+    let usedInboxFallback = false
+
+    try {
+      // --- Attempt Direct Post ---
+      const creatorInfo = await this.queryCreatorInfo()
+      // Pick least restrictive privacy level available to this creator
+      const privacyLevel =
+        creatorInfo.privacy_level_options?.[0] ?? "SELF_ONLY"
+
+      const initRes = await fetch(`${TIKTOK_API_BASE}/post/publish/video/init/`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.accessToken}`,
+          "Content-Type": "application/json; charset=UTF-8",
         },
-        post_info: {
-          title: post.content || "Posted from Vibe Social",
-          video_url: videoUrl,
-          disable_comment: false,
-          disable_duet: false,
-          disable_stitch: false,
+        body: JSON.stringify({
+          post_info: {
+            title: (post.content || "Posted from Vibe Social").slice(0, 150),
+            privacy_level: privacyLevel,
+            disable_duet: creatorInfo.duet_disabled ?? false,
+            disable_comment: creatorInfo.comment_disabled ?? false,
+            disable_stitch: creatorInfo.stitch_disabled ?? false,
+            video_cover_timestamp_ms: 1000,
+          },
+          source_info: {
+            source: "PULL_FROM_URL",
+            video_url: videoUrl,
+          },
+        }),
+      })
+      const initData = await initRes.json()
+      if (initData.error && initData.error.code !== "ok") {
+        throw new Error(initData.error.message || "Direct post init failed")
+      }
+      publishId = initData.data?.publish_id
+    } catch (directPostError) {
+      // --- Fallback: Inbox Upload ---
+      console.warn("TikTok direct post failed, falling back to inbox upload:", directPostError)
+      usedInboxFallback = true
+
+      const inboxRes = await fetch(`${TIKTOK_API_BASE}/post/publish/inbox/video/init/`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.accessToken}`,
+          "Content-Type": "application/json; charset=UTF-8",
         },
-      }),
-    })
-    const createData = await createRes.json()
-    if (createData.error) throw new Error(createData.error_description || "Failed to create post")
+        body: JSON.stringify({
+          source_info: {
+            source: "PULL_FROM_URL",
+            video_url: videoUrl,
+          },
+        }),
+      })
+      const inboxData = await inboxRes.json()
+      if (inboxData.error && inboxData.error.code !== "ok") {
+        throw new Error(inboxData.error.message || "Inbox upload init failed")
+      }
+      publishId = inboxData.data?.publish_id
+    }
+
+    if (!publishId) {
+      throw new Error("TikTok did not return a publish_id")
+    }
+
+    // Poll until terminal state
+    let finalStatus: TikTokPostStatus
+    try {
+      finalStatus = await this.pollPostStatus(publishId)
+    } catch (pollError) {
+      // If polling fails (network issue, etc.) we still return the publish_id
+      // so the caller can retry later
+      console.warn("TikTok status polling failed:", pollError)
+      return {
+        id: post.id || publishId,
+        platform: "tiktok",
+        accountId: this.accountId,
+        status: "scheduled",
+        externalId: publishId,
+      }
+    }
+
+    if (finalStatus.status === "FAILED") {
+      return {
+        id: post.id || publishId,
+        platform: "tiktok",
+        accountId: this.accountId,
+        status: "failed",
+        externalId: publishId,
+        error: finalStatus.fail_reason || "TikTok post failed",
+      }
+    }
+
+    // PUBLISH_COMPLETE or SEND_TO_USER_INBOX (inbox draft)
+    const externalPostId =
+      finalStatus.publicaly_available_post_id?.[0] ?? publishId
 
     return {
-      id: post.id || createData.data?.publish_id,
+      id: post.id || externalPostId,
       platform: "tiktok",
       accountId: this.accountId,
-      status: "published",
-      externalId: createData.data?.publish_id,
+      status: usedInboxFallback ? "scheduled" : "published",
+      externalId: externalPostId,
     }
   }
 
+  // -------------------------------------------------------------------------
+  // getAnalytics
+  // Aggregates engagement stats across the latest 20 public videos.
+  // POST /v2/video/list/?fields=id,title,like_count,comment_count,share_count,view_count
+  // Scope: video.list
+  // -------------------------------------------------------------------------
   async getAnalytics(params: AnalyticsParams): Promise<AnalyticsData> {
     try {
-      // Try to get detailed analytics first
-      const days = Math.ceil((new Date(params.endDate).getTime() - new Date(params.startDate).getTime()) / (1000 * 60 * 60 * 24))
-      
-      const metricsRes = await fetch(
-        `${TIKTOK_API_BASE}/analytics/user/timeline/?metrics=follower_count,video_views,video_likes,video_downloads,video_shares,video_comments&days=${Math.min(days, 30)}`,
+      const fields = "id,title,like_count,comment_count,share_count,view_count"
+      const listRes = await fetch(
+        `${TIKTOK_API_BASE}/video/list/?fields=${fields}`,
         {
-          headers: { Authorization: `Bearer ${this.accessToken}` },
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${this.accessToken}`,
+            "Content-Type": "application/json; charset=UTF-8",
+          },
+          body: JSON.stringify({ max_count: 20 }),
         }
       )
-      const metricsData = await metricsRes.json()
-      
-      if (metricsData.error) {
-        // Fallback: Get basic profile data if analytics API fails
-        console.warn("TikTok analytics API failed:", metricsData.error_description)
-        const profile = await this.fetchProfile()
-        return {
-          platform: "tiktok",
-          period: {
-            start: params.startDate,
-            end: params.endDate,
-          },
-          metrics: {
-            likes: 0,
-            comments: 0,
-            shares: 0,
-            reach: 0,
-            impressions: 0,
-            engagement: 0,
-          },
-        }
+      const listData = await listRes.json()
+
+      if (listData.error && listData.error.code !== "ok") {
+        console.warn("TikTok video list failed:", listData.error.message)
+        return this.emptyAnalytics(params)
       }
 
-      const timeline = metricsData.data?.timeline || []
-      const latestMetrics = timeline[timeline.length - 1] || {}
+      const videos: Array<{
+        like_count?: number
+        comment_count?: number
+        share_count?: number
+        view_count?: number
+      }> = listData.data?.videos || []
+
+      const totals = videos.reduce(
+        (acc, v) => ({
+          likes: acc.likes + (v.like_count || 0),
+          comments: acc.comments + (v.comment_count || 0),
+          shares: acc.shares + (v.share_count || 0),
+          views: acc.views + (v.view_count || 0),
+        }),
+        { likes: 0, comments: 0, shares: 0, views: 0 }
+      )
 
       return {
         platform: "tiktok",
@@ -118,196 +312,81 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
           end: params.endDate,
         },
         metrics: {
-          likes: latestMetrics.video_likes || 0,
-          comments: latestMetrics.video_comments || 0,
-          shares: latestMetrics.video_shares || 0,
-          reach: latestMetrics.video_views || 0,
-          impressions: latestMetrics.video_views || 0,
-          engagement: (latestMetrics.video_likes || 0) + (latestMetrics.video_comments || 0) + (latestMetrics.video_shares || 0),
+          likes: totals.likes,
+          comments: totals.comments,
+          shares: totals.shares,
+          reach: totals.views,
+          impressions: totals.views,
+          engagement: totals.likes + totals.comments + totals.shares,
         },
       }
     } catch (error) {
-      console.warn("TikTok analytics fetch failed:", error)
-      // Return empty analytics if API is unavailable
-      return {
-        platform: "tiktok",
-        period: {
-          start: params.startDate,
-          end: params.endDate,
-        },
-        metrics: {
-          likes: 0,
-          comments: 0,
-          shares: 0,
-          reach: 0,
-          impressions: 0,
-          engagement: 0,
-        },
-      }
+      console.warn("TikTok getAnalytics failed:", error)
+      return this.emptyAnalytics(params)
     }
   }
 
-  async fetchComments(): Promise<Comment[]> {
-    try {
-      const videosRes = await fetch(
-        `${TIKTOK_API_BASE}/user/videos/?fields=id,title,create_time`,
-        {
-          headers: { Authorization: `Bearer ${this.accessToken}` },
-        }
-      )
-      const videosData = await videosRes.json()
-      if (videosData.error) {
-        console.warn("TikTok videos fetch failed:", videosData.error_description)
-        return []
-      }
-
-      const videos = videosData.data?.videos || []
-      const comments: Comment[] = []
-
-      for (const video of videos.slice(0, 10)) {
-        try {
-          const commentsRes = await fetch(
-            `${TIKTOK_API_BASE}/video/${video.id}/comments/?fields=id,text,create_time,user_id`,
-            {
-              headers: { Authorization: `Bearer ${this.accessToken}` },
-            }
-          )
-          const commentsData = await commentsRes.json()
-          if (commentsData.data?.comments) {
-            for (const comment of commentsData.data.comments) {
-              comments.push({
-                id: comment.id,
-                platform: "tiktok",
-                postId: video.id,
-                author: `user_${comment.user_id}`,
-                content: comment.text,
-                timestamp: new Date(comment.create_time * 1000),
-                isRead: false,
-              })
-            }
-          }
-        } catch (error) {
-          console.warn(`Failed to fetch comments for TikTok video ${video.id}:`, error)
-          // Continue with other videos
-        }
-      }
-
-      return comments
-    } catch (error) {
-      console.warn("TikTok fetchComments failed:", error)
-      return []
+  private emptyAnalytics(params: AnalyticsParams): AnalyticsData {
+    return {
+      platform: "tiktok",
+      period: { start: params.startDate, end: params.endDate },
+      metrics: { likes: 0, comments: 0, shares: 0, reach: 0, impressions: 0, engagement: 0 },
     }
   }
 
+  // -------------------------------------------------------------------------
+  // fetchComments — TikTok v2 does not expose a public comments-read API for
+  // third-party apps (comment management requires separate review).
+  // Returns empty array gracefully.
+  // -------------------------------------------------------------------------
+  async fetchComments(_postId?: string): Promise<Comment[]> {
+    return []
+  }
+
+  // -------------------------------------------------------------------------
+  // fetchMessages — TikTok DM API is not available to third-party apps.
+  // Returns empty array gracefully.
+  // -------------------------------------------------------------------------
   async fetchMessages(): Promise<Message[]> {
-    try {
-      const conversationsRes = await fetch(
-        `${TIKTOK_API_BASE}/dm/conversations/?fields=conversation_id,last_message_create_time`,
-        {
-          headers: { Authorization: `Bearer ${this.accessToken}` },
-        }
-      )
-      const conversationsData = await conversationsRes.json()
-      if (conversationsData.error) {
-        console.warn("TikTok conversations fetch failed:", conversationsData.error_description)
-        return []
-      }
-
-      const conversations = conversationsData.data?.conversations || []
-      const messages: Message[] = []
-
-      for (const conversation of conversations.slice(0, 10)) {
-        try {
-          const messagesRes = await fetch(
-            `${TIKTOK_API_BASE}/dm/conversations/${conversation.conversation_id}/messages/?fields=id,text,create_time,from_user_id`,
-            {
-              headers: { Authorization: `Bearer ${this.accessToken}` },
-            }
-          )
-          const messagesData = await messagesRes.json()
-          if (messagesData.data?.messages) {
-            for (const message of messagesData.data.messages) {
-              messages.push({
-                id: message.id,
-                platform: "tiktok",
-                sender: `user_${message.from_user_id}`,
-                content: message.text,
-                timestamp: new Date(message.create_time * 1000),
-                isRead: false,
-              })
-            }
-          }
-        } catch (error) {
-          console.warn(`Failed to fetch messages for TikTok conversation ${conversation.conversation_id}:`, error)
-          // Continue with other conversations
-        }
-      }
-
-      return messages
-    } catch (error) {
-      console.warn("TikTok fetchMessages failed:", error)
-      return []
-    }
+    return []
   }
 
-  async replyToComment(commentId: string, content: string): Promise<void> {
-    try {
-      const replyRes = await fetch(
-        `${TIKTOK_API_BASE}/comment/reply/`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${this.accessToken}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            comment_id: commentId,
-            content,
-          }),
-        }
-      )
-      const replyData = await replyRes.json()
-      if (replyData.error) throw new Error(replyData.error_description || "Failed to reply to comment")
-    } catch (error) {
-      console.warn("TikTok replyToComment failed:", error)
-      throw error
-    }
+  // -------------------------------------------------------------------------
+  // replyToComment — not supported in TikTok v2 public API
+  // -------------------------------------------------------------------------
+  async replyToComment(_commentId: string, _content: string): Promise<void> {
+    throw new Error("TikTok comment replies are not supported via the public API")
   }
 
-  async sendMessage(recipientId: string, content: string): Promise<void> {
-    try {
-      const messageRes = await fetch(
-        `${TIKTOK_API_BASE}/dm/messages/create/`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${this.accessToken}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            recipient_id: recipientId,
-            content,
-          }),
-        }
-      )
-      const messageData = await messageRes.json()
-      if (messageData.error) throw new Error(messageData.error_description || "Failed to send message")
-    } catch (error) {
-      console.warn("TikTok sendMessage failed:", error)
-      throw error
-    }
+  // -------------------------------------------------------------------------
+  // sendMessage — not supported in TikTok v2 public API
+  // -------------------------------------------------------------------------
+  async sendMessage(_recipientId: string, _content: string): Promise<void> {
+    throw new Error("TikTok direct messages are not supported via the public API")
   }
 
+  // -------------------------------------------------------------------------
+  // disconnect — revoke token
+  // POST /v2/oauth/revoke/
+  // -------------------------------------------------------------------------
   async disconnect(): Promise<void> {
-    const revokeRes = await fetch(`${TIKTOK_API_BASE}/oauth/revoke/`, {
+    const clientKey = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_KEY
+    const clientSecret = process.env.TIKTOK_CLIENT_SECRET
+    if (!clientKey || !clientSecret) {
+      throw new Error("TikTok credentials not configured")
+    }
+    const res = await fetch(`${TIKTOK_API_BASE}/oauth/revoke/`, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ token: this.accessToken }),
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_key: clientKey,
+        client_secret: clientSecret,
+        token: this.accessToken,
+      }).toString(),
     })
-    const revokeData = await revokeRes.json()
-    if (revokeData.error) throw new Error(revokeData.error_description || "Failed to disconnect account")
+    const data = await res.json()
+    if (data.error && data.error.code !== "ok") {
+      throw new Error(data.error.message || "Failed to revoke TikTok token")
+    }
   }
 }

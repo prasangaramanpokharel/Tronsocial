@@ -44,6 +44,13 @@ export async function GET(request: NextRequest) {
     if (tokenData.error) throw new Error(tokenData.error_description || "Token exchange failed")
 
     const accessToken: string = tokenData.access_token
+    const refreshToken: string | null = tokenData.refresh_token || null
+    const tokenExpiresAt: Date | null = tokenData.expires_in
+      ? new Date(Date.now() + Number(tokenData.expires_in) * 1000)
+      : null
+
+    // open_id is returned in the token response itself
+    const tiktokOpenId: string = tokenData.open_id
 
     const profileRes = await fetch(
       "https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,display_name,avatar_url",
@@ -52,10 +59,12 @@ export async function GET(request: NextRequest) {
       }
     )
     const profileData = await profileRes.json()
-    if (profileData.error) throw new Error(profileData.error_description || "Profile fetch failed")
+    if (profileData.error && profileData.error.code !== "ok") {
+      throw new Error(profileData.error.message || "Profile fetch failed")
+    }
 
     const userData = profileData.data?.user
-    const tiktokId: string = userData?.open_id
+    const tiktokId: string = userData?.open_id || tiktokOpenId
     const tiktokUsername: string = userData?.display_name || `tiktok_${tiktokId}`
     const tiktokAvatar: string | null = userData?.avatar_url || null
 
@@ -80,15 +89,17 @@ export async function GET(request: NextRequest) {
     }
 
     await query(
-      `INSERT INTO social_accounts (user_id, account_id, platform, username, display_name, avatar_url, access_token, connection_status)
-       VALUES ($1, $2, 'tiktok', $3, $4, $5, $6, 'connected')
+      `INSERT INTO social_accounts (user_id, account_id, platform, username, display_name, avatar_url, access_token, refresh_token, token_expires_at, connection_status)
+       VALUES ($1, $2, 'tiktok', $3, $4, $5, $6, $7, $8, 'connected')
        ON CONFLICT (account_id) DO UPDATE SET
          access_token = EXCLUDED.access_token,
+         refresh_token = EXCLUDED.refresh_token,
+         token_expires_at = EXCLUDED.token_expires_at,
          display_name = EXCLUDED.display_name,
          avatar_url = COALESCE(social_accounts.avatar_url, EXCLUDED.avatar_url),
          connection_status = 'connected',
          last_synced_at = NOW()`,
-      [user.id, `tiktok_${tiktokId}`, tiktokUsername, tiktokUsername, tiktokAvatar, accessToken]
+      [user.id, `tiktok_${tiktokId}`, tiktokUsername, tiktokUsername, tiktokAvatar, accessToken, refreshToken, tokenExpiresAt]
     )
 
     const jwtToken = await signToken({
