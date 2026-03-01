@@ -65,6 +65,7 @@ const platformColors = {
   facebook: "bg-blue-500",
   instagram: "bg-pink-500",
   tiktok: "bg-black dark:bg-white",
+  youtube: "bg-red-600",
 }
 
 export default function InboxPage() {

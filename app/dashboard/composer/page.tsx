@@ -18,6 +18,7 @@ const platformInfo = {
   facebook: { name: "Facebook", color: "bg-blue-500" },
   instagram: { name: "Instagram", color: "bg-pink-500" },
   tiktok: { name: "TikTok", color: "bg-black dark:bg-white" },
+  youtube: { name: "YouTube", color: "bg-red-600" },
 }
 
 export default function ComposerPage() {

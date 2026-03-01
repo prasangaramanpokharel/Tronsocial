@@ -1,5 +1,5 @@
 // Core types for social media platforms
-export type Platform = "facebook" | "instagram" | "tiktok"
+export type Platform = "facebook" | "instagram" | "tiktok" | "youtube"
 
 export type PostStatus = "draft" | "scheduled" | "published" | "failed"
 
