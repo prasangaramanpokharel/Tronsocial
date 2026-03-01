@@ -29,7 +29,7 @@ export class AdapterFactory {
       case "facebook":
         return new FacebookAdapter(accessToken, accountId, pageId)
       case "instagram":
-        return new InstagramAdapter(accessToken)
+        return new InstagramAdapter(accessToken, accountId)
       case "tiktok":
         return new TikTokAdapter(accessToken)
       case "youtube":

@@ -119,6 +119,32 @@ function AccountsContent() {
             message: `Successfully connected YouTube channel: ${accountData.channelTitle}!`,
           })
         }
+
+        // Handle Instagram Business / Creator accounts
+        if (accountData.platform === "instagram" && accountData.accounts?.length > 0) {
+          accountData.accounts.forEach((igAcc: any) => {
+            const newAccount: SocialAccount = {
+              id: `ig_${igAcc.igUserId}`,
+              accountId: `instagram_${igAcc.igUserId}`,
+              platform: "instagram",
+              username: `@${igAcc.username}`,
+              displayName: igAcc.displayName,
+              avatarUrl: igAcc.avatarUrl || undefined,
+              followersCount: igAcc.followersCount || 0,
+              connectionStatus: "connected",
+              // Instagram Graph API calls use the linked Page's access token
+              accessToken: igAcc.pageAccessToken,
+              connectedAt: new Date(),
+              lastSyncedAt: new Date(),
+            }
+            addAccount(newAccount)
+          })
+
+          setNotification({
+            type: "success",
+            message: `Successfully connected ${accountData.accounts.length} Instagram account${accountData.accounts.length > 1 ? "s" : ""}!`,
+          })
+        }
         
         // Clear notification after 5 seconds
         const notificationTimer = setTimeout(() => setNotification(null), 5000)
@@ -237,6 +263,7 @@ function AccountsContent() {
             </div>
             <button
               onClick={() => setNotification(null)}
+              aria-label="Dismiss notification"
               className="text-muted-foreground hover:text-foreground"
             >
               <XCircle className="h-4 w-4" />

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -27,7 +27,7 @@ const platformConfig = {
     color: "bg-pink-500",
     icon: "IG",
     description: "Connect Instagram Business accounts (requires Facebook Page)",
-    comingSoon: true,
+    comingSoon: false,
   },
   tiktok: {
     name: "TikTok",
@@ -48,6 +48,13 @@ const platformConfig = {
 export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform }: ConnectAccountModalProps) {
   const [selectedPlatform, setSelectedPlatform] = useState<Platform>(initialPlatform || "facebook")
   const config = platformConfig[selectedPlatform]
+
+  // Sync selectedPlatform when the modal opens with a different platform
+  useEffect(() => {
+    if (isOpen && initialPlatform) {
+      setSelectedPlatform(initialPlatform)
+    }
+  }, [isOpen, initialPlatform])
 
   const handlePlatformChange = (platform: Platform) => {
     setSelectedPlatform(platform)
@@ -75,7 +82,7 @@ export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform
       }
       
       // Instagram uses Facebook OAuth with additional scopes
-      const scope = "pages_show_list,instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights"
+      const scope = "pages_show_list,pages_read_engagement,instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights,business_management"
       oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scope}&response_type=code`
     } else if (selectedPlatform === "tiktok") {
       const clientKey = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_KEY
