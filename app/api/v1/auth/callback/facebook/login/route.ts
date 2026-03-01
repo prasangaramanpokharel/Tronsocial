@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { query, queryOne } from "@/lib/db"
 import { hashPassword, signToken } from "@/lib/auth"
 import { persistUserToken, ensureStorageKey } from "@/lib/storage-auth"
+import { exchangeFacebookCode, getFacebookPages } from "@/lib/passport-facebook"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
@@ -20,34 +21,18 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/login?error=no_code", appUrl))
   }
 
-  const appId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID
-  const appSecret = process.env.FACEBOOK_APP_SECRET
-  if (!appId || !appSecret) {
-    return NextResponse.redirect(new URL("/login?error=fb_not_configured", appUrl))
-  }
-
   try {
     const redirectUri = `${appUrl}/api/v1/auth/callback/facebook/login`
 
-    const tokenRes = await fetch(
-      `https://graph.facebook.com/v18.0/oauth/access_token?client_id=${appId}&client_secret=${appSecret}&code=${code}&redirect_uri=${encodeURIComponent(redirectUri)}`
-    )
-    const tokenData = await tokenRes.json()
-    if (tokenData.error) throw new Error(tokenData.error.message)
+    // Exchange code for tokens + profile via passport-facebook strategy
+    const { accessToken, profile } = await exchangeFacebookCode(code, redirectUri)
 
-    const accessToken: string = tokenData.access_token
+    const fbId = profile.id
+    const fbName = profile.displayName
+    const fbEmail = profile.email
+    const avatarUrl = profile.avatarUrl
 
-    const profileRes = await fetch(
-      `https://graph.facebook.com/v18.0/me?fields=id,name,email,picture.type(large)&access_token=${accessToken}`
-    )
-    const profileData = await profileRes.json()
-    if (profileData.error) throw new Error(profileData.error.message)
-
-    const fbEmail: string | null = profileData.email || null
-    const fbName: string = profileData.name
-    const fbId: string = profileData.id
-    const avatarUrl: string | null = profileData.picture?.data?.url || null
-
+    // Find or create user
     let user = fbEmail
       ? await queryOne<{ id: string; email: string; name: string; avatar_url: string | null; role: string }>(
           "SELECT id, email, name, avatar_url, role FROM users WHERE email = $1",
@@ -70,12 +55,8 @@ export async function GET(request: NextRequest) {
       user = rows[0]
     }
 
-    const pagesRes = await fetch(
-      `https://graph.facebook.com/v18.0/me/accounts?fields=id,name,access_token,followers_count,picture.type(large)&access_token=${accessToken}`
-    )
-    const pagesData = await pagesRes.json()
-    const pages: Array<{ id: string; name: string; access_token: string; followers_count?: number; picture?: { data?: { url?: string } } }> =
-      pagesData.data || []
+    // Fetch Facebook Pages and store each as a social account
+    const pages = await getFacebookPages(accessToken)
 
     if (pages.length === 0) {
       await query(
@@ -92,7 +73,6 @@ export async function GET(request: NextRequest) {
       )
     } else {
       for (const page of pages) {
-        const pageAvatarUrl = page.picture?.data?.url || null
         await query(
           `INSERT INTO social_accounts (user_id, account_id, platform, username, display_name, followers_count, avatar_url, access_token, page_id, connection_status)
            VALUES ($1, $2, 'facebook', $3, $4, $5, $6, $7, $8, 'connected')
@@ -104,7 +84,7 @@ export async function GET(request: NextRequest) {
              page_id = EXCLUDED.page_id,
              connection_status = 'connected',
              last_synced_at = NOW()`,
-          [user.id, `facebook_${page.id}`, page.name, page.name, page.followers_count || 0, pageAvatarUrl, page.access_token, page.id]
+          [user.id, `facebook_${page.id}`, page.name, page.name, page.followers_count, page.avatarUrl, page.access_token, page.id]
         )
       }
     }
@@ -117,7 +97,6 @@ export async function GET(request: NextRequest) {
       avatarUrl: user.avatar_url ?? undefined,
     })
 
-    // Persist latest token and provision storage key
     await Promise.all([
       persistUserToken(user.id, jwtToken),
       ensureStorageKey(user.id),

@@ -1,7 +1,19 @@
 import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
+import { exchangeFacebookCode } from "@/lib/passport-facebook"
 
+/**
+ * Instagram Business OAuth callback
+ *
+ * Instagram Business accounts are connected via Facebook's OAuth (same App ID/Secret).
+ * The user authorises via Facebook Login with instagram_basic + instagram_content_publish
+ * scopes. Facebook returns a user access token which we then use to discover linked
+ * Instagram Business accounts through /me/accounts → instagram_business_account.
+ *
+ * For personal Instagram accounts (Basic Display API via passport-instagram),
+ * see lib/passport-instagram.ts — a separate flow if needed in future.
+ */
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const code = searchParams.get("code")
@@ -39,14 +51,10 @@ export async function GET(request: NextRequest) {
   try {
     const redirectUri = `${appUrl}/api/v1/auth/callback/instagram`
 
-    const tokenRes = await fetch(
-      `https://graph.facebook.com/v18.0/oauth/access_token?client_id=${appId}&client_secret=${appSecret}&code=${code}&redirect_uri=${encodeURIComponent(redirectUri)}`
-    )
-    const tokenData = await tokenRes.json()
-    if (tokenData.error) throw new Error(tokenData.error.message)
+    // Exchange code via passport-facebook (Instagram Business uses Facebook OAuth)
+    const { accessToken: userAccessToken } = await exchangeFacebookCode(code, redirectUri)
 
-    const userAccessToken: string = tokenData.access_token
-
+    // Discover Instagram Business accounts linked to Facebook Pages
     const pagesRes = await fetch(
       `https://graph.facebook.com/v18.0/me/accounts?fields=id,name,access_token,instagram_business_account&access_token=${userAccessToken}`
     )
