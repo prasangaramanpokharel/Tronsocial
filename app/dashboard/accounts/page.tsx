@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, Suspense } from "react"
+import { useState, useEffect, Suspense, useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -8,44 +8,144 @@ import { Plus, Trash2, RefreshCw, CheckCircle2, XCircle, AlertCircle } from "luc
 import { formatCompactNumber } from "@/utils/formatting"
 import { useAccounts } from "@/contexts/AccountsContext"
 import { ConnectAccountModal } from "@/components/connect-account-modal"
-import { PlatformIcon } from "@/components/icons/platform-icons"
+import { disconnectSocialAccount } from "@/services/api/social-api"
 import type { Platform, SocialAccount } from "@/types/social"
 import { useSearchParams } from "next/navigation"
 
-const platformInfo: Record<Platform, { name: string }> = {
-  facebook:  { name: "Facebook" },
-  instagram: { name: "Instagram" },
-  tiktok:    { name: "TikTok" },
-  whatsapp:  { name: "WhatsApp" },
-  youtube:   { name: "YouTube" },
+const platformInfo = {
+  facebook: {
+    name: "Facebook",
+    color: "bg-blue-500",
+    textColor: "text-blue-600",
+  },
+  instagram: {
+    name: "Instagram",
+    color: "bg-pink-500",
+    textColor: "text-pink-600",
+  },
+  tiktok: {
+    name: "TikTok",
+    color: "bg-black dark:bg-white",
+    textColor: "text-black dark:text-white",
+  },
+  youtube: {
+    name: "YouTube",
+    color: "bg-red-600",
+    textColor: "text-red-600",
+  },
 }
 
 function AccountsContent() {
-  const { accounts, removeAccount, refresh } = useAccounts()
+  const { accounts, removeAccount, addAccount } = useAccounts()
   const searchParams = useSearchParams()
   const [isConnectModalOpen, setIsConnectModalOpen] = useState(false)
   const [selectedPlatform, setSelectedPlatform] = useState<Platform | undefined>(undefined)
   const [syncingAccountId, setSyncingAccountId] = useState<string | null>(null)
-  const [removingAccountId, setRemovingAccountId] = useState<string | null>(null)
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null)
 
+  // Use a ref to track if we've already processed this OAuth callback
+  // This prevents the effect from adding duplicate accounts
+  const oauthProcessedRef = useRef(false)
+
+  // Handle OAuth callback
   useEffect(() => {
     const success = searchParams.get("success")
     const error = searchParams.get("error")
+    const data = searchParams.get("data")
     const message = searchParams.get("message")
 
-    if (success === "true") {
-      refresh().then(() => {
-        setNotification({ type: "success", message: "Account connected successfully!" })
-        setTimeout(() => setNotification(null), 5000)
-      })
-      window.history.replaceState({}, "", "/dashboard/accounts")
-    } else if (error) {
-      setNotification({ type: "error", message: message || `Failed to connect: ${error}` })
-      window.history.replaceState({}, "", "/dashboard/accounts")
-      setTimeout(() => setNotification(null), 5000)
+    // Only process if we have callback parameters AND haven't processed them yet
+    if (!success && !error) {
+      return
     }
-  }, [searchParams, refresh])
+
+    // **CRITICAL**: Prevent processing the same OAuth callback twice
+    // This flag ensures the effect body only runs once per redirect
+    if (oauthProcessedRef.current) {
+      return
+    }
+    oauthProcessedRef.current = true
+
+    if (success === "true" && data) {
+      try {
+        const accountData = JSON.parse(decodeURIComponent(data))
+        
+        // Handle Facebook Pages - add each page as a separate account
+        if (accountData.platform === "facebook" && accountData.pages) {
+          accountData.pages.forEach((page: any) => {
+            const newAccount: SocialAccount = {
+              id: `fb_page_${page.id}`,
+              accountId: `facebook_${page.id}`,
+              platform: "facebook",
+              username: `@${page.name.toLowerCase().replace(/\s+/g, "")}`,
+              displayName: page.name,
+              avatarUrl: page.picture?.data?.url,
+              followersCount: page.followers_count || 0,
+              connectionStatus: "connected",
+              accessToken: page.access_token,
+              connectedAt: new Date(),
+              lastSyncedAt: new Date(),
+            }
+            addAccount(newAccount)
+          })
+          
+          setNotification({
+            type: "success",
+            message: `Successfully connected ${accountData.pages.length} Facebook Page${accountData.pages.length > 1 ? "s" : ""}!`,
+          })
+        }
+
+        // Handle YouTube channel
+        if (accountData.platform === "youtube" && accountData.channelId) {
+          const newAccount: SocialAccount = {
+            id: `yt_channel_${accountData.channelId}`,
+            accountId: `youtube_${accountData.channelId}`,
+            platform: "youtube",
+            username: accountData.channelHandle || `@${accountData.channelId}`,
+            displayName: accountData.channelTitle,
+            avatarUrl: accountData.avatarUrl || undefined,
+            followersCount: accountData.subscriberCount || 0,
+            connectionStatus: "connected",
+            accessToken: accountData.accessToken,
+            refreshToken: accountData.refreshToken || undefined,
+            tokenExpiresAt: accountData.tokenExpiresAt ? new Date(accountData.tokenExpiresAt) : undefined,
+            connectedAt: new Date(),
+            lastSyncedAt: new Date(),
+          }
+          addAccount(newAccount)
+
+          setNotification({
+            type: "success",
+            message: `Successfully connected YouTube channel: ${accountData.channelTitle}!`,
+          })
+        }
+        
+        // Clear notification after 5 seconds
+        const notificationTimer = setTimeout(() => setNotification(null), 5000)
+        return () => clearTimeout(notificationTimer)
+      } catch (err) {
+        console.error("Failed to parse account data:", err)
+        setNotification({
+          type: "error",
+          message: "Failed to process account data",
+        })
+        
+        const notificationTimer = setTimeout(() => setNotification(null), 5000)
+        return () => clearTimeout(notificationTimer)
+      }
+    } else if (error) {
+      setNotification({
+        type: "error",
+        message: message || `Failed to connect: ${error}`,
+      })
+      
+      const notificationTimer = setTimeout(() => setNotification(null), 5000)
+      return () => clearTimeout(notificationTimer)
+    }
+
+    // Clean up URL parameters after processing
+    window.history.replaceState({}, "", "/dashboard/accounts")
+  }, [searchParams, addAccount])
 
   const handleConnectClick = (platform?: Platform) => {
     setSelectedPlatform(platform)
@@ -53,49 +153,59 @@ function AccountsContent() {
   }
 
   const handleDisconnect = async (accountId: string) => {
-    if (!confirm("Are you sure you want to disconnect this account?")) return
-    setRemovingAccountId(accountId)
+    if (!confirm("Are you sure you want to disconnect this account?")) {
+      return
+    }
+
     try {
-      await removeAccount(accountId)
-    } catch {
-      setNotification({ type: "error", message: "Failed to disconnect account. Please try again." })
-    } finally {
-      setRemovingAccountId(null)
+      await disconnectSocialAccount(accountId)
+      removeAccount(accountId)
+    } catch (error) {
+      console.error("Failed to disconnect account:", error)
+      alert("Failed to disconnect account. Please try again.")
     }
   }
 
   const handleSync = async (accountId: string) => {
     setSyncingAccountId(accountId)
-    await refresh()
-    setSyncingAccountId(null)
+    try {
+      // TODO: Implement actual sync logic
+      await new Promise(resolve => setTimeout(resolve, 1000))
+      console.log(`Synced account ${accountId}`)
+    } catch (error) {
+      console.error("Failed to sync account:", error)
+      alert("Failed to sync account. Please try again.")
+    } finally {
+      setSyncingAccountId(null)
+    }
   }
 
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "connected":
         return (
-          <Badge variant="outline" className="border-primary/40 text-primary bg-primary/10">
+          <Badge variant="outline" className="bg-green-500/10 text-green-600">
             <CheckCircle2 className="mr-1 h-3 w-3" />
             Connected
           </Badge>
         )
       case "error":
         return (
-          <Badge variant="outline" className="border-destructive/40 text-destructive bg-destructive/10">
+          <Badge variant="outline" className="bg-red-500/10 text-red-600">
             <XCircle className="mr-1 h-3 w-3" />
             Error
           </Badge>
         )
       case "testing":
         return (
-          <Badge variant="outline" className="border-border text-muted-foreground bg-muted/50">
+          <Badge variant="outline" className="bg-yellow-500/10 text-yellow-600">
             <AlertCircle className="mr-1 h-3 w-3" />
             Testing
           </Badge>
         )
       default:
         return (
-          <Badge variant="secondary">
+          <Badge variant="outline" className="bg-gray-500/10 text-gray-600">
             Disconnected
           </Badge>
         )
@@ -103,20 +213,21 @@ function AccountsContent() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6">
+      {/* Notification */}
       {notification && (
         <div
           className={`rounded-lg border p-4 ${
             notification.type === "success"
-              ? "border-primary/30 bg-primary/10"
-              : "border-destructive/30 bg-destructive/10"
+              ? "border-green-500 bg-green-500/10"
+              : "border-red-500 bg-red-500/10"
           }`}
         >
           <div className="flex items-start gap-3">
             {notification.type === "success" ? (
-              <CheckCircle2 className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+              <CheckCircle2 className="h-5 w-5 text-green-500 shrink-0 mt-0.5" />
             ) : (
-              <XCircle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+              <XCircle className="h-5 w-5 text-red-500 shrink-0 mt-0.5" />
             )}
             <div className="flex-1">
               <p className="text-sm font-medium">
@@ -126,7 +237,7 @@ function AccountsContent() {
             </div>
             <button
               onClick={() => setNotification(null)}
-              className="text-muted-foreground hover:text-foreground transition-colors"
+              className="text-muted-foreground hover:text-foreground"
             >
               <XCircle className="h-4 w-4" />
             </button>
@@ -137,72 +248,80 @@ function AccountsContent() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold">Connected Accounts</h1>
-          <p className="text-muted-foreground mt-1">Manage your social media account connections</p>
+          <p className="text-muted-foreground mt-1">
+            Manage your social media account connections
+          </p>
         </div>
+        
         <Button onClick={() => handleConnectClick()}>
           <Plus className="mr-2 h-4 w-4" />
           Connect Account
         </Button>
       </div>
 
+      {/* Connected Accounts */}
       {accounts.length > 0 ? (
         <div className="grid gap-4">
-          {accounts.map((account: SocialAccount) => (
+          {accounts.map((account) => (
             <Card key={account.id}>
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-4">
-                    <PlatformIcon platform={account.platform} size={56} className="rounded-xl" />
+                    <div className={`h-16 w-16 rounded-xl ${platformInfo[account.platform].color} flex items-center justify-center`}>
+                      <span className="text-white text-xl font-bold uppercase">
+                        {account.platform.slice(0, 2)}
+                      </span>
+                    </div>
+                    
                     <div>
                       <CardTitle>{account.displayName}</CardTitle>
-                      <CardDescription className="capitalize">
-                        {platformInfo[account.platform]?.name ?? account.platform} · {account.username}
-                      </CardDescription>
+                      <CardDescription>{account.username}</CardDescription>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2">
                     {getStatusBadge(account.connectionStatus)}
+                    
                     <Button
                       variant="outline"
                       size="icon"
                       onClick={() => handleSync(account.accountId)}
                       disabled={syncingAccountId === account.accountId}
-                      title="Sync account"
                     >
-                      <RefreshCw
-                        className={`h-4 w-4 ${syncingAccountId === account.accountId ? "animate-spin" : ""}`}
-                      />
+                      <RefreshCw className={`h-4 w-4 ${syncingAccountId === account.accountId ? 'animate-spin' : ''}`} />
                     </Button>
+                    
                     <Button
                       variant="outline"
                       size="icon"
                       onClick={() => handleDisconnect(account.accountId)}
-                      disabled={removingAccountId === account.accountId}
-                      title="Disconnect account"
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
               </CardHeader>
-
+              
               <CardContent>
                 <div className="grid grid-cols-3 gap-4">
                   <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Platform</p>
-                    <p className="font-semibold capitalize">{platformInfo[account.platform]?.name ?? account.platform}</p>
+                    <p className="text-sm text-muted-foreground">Platform</p>
+                    <p className="text-lg font-semibold capitalize">
+                      {platformInfo[account.platform].name}
+                    </p>
                   </div>
+                  
                   <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Followers</p>
-                    <p className="font-semibold">{formatCompactNumber(account.followersCount)}</p>
+                    <p className="text-sm text-muted-foreground">Followers</p>
+                    <p className="text-lg font-semibold">
+                      {formatCompactNumber(account.followersCount)}
+                    </p>
                   </div>
+                  
                   <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Last Synced</p>
-                    <p className="font-semibold">
-                      {account.lastSyncedAt
-                        ? new Date(account.lastSyncedAt).toLocaleDateString()
-                        : "Never"}
+                    <p className="text-sm text-muted-foreground">Last Synced</p>
+                    <p className="text-lg font-semibold">
+                      {account.lastSyncedAt ? new Date(account.lastSyncedAt).toLocaleTimeString() : 'Never'}
                     </p>
                   </div>
                 </div>
@@ -212,14 +331,8 @@ function AccountsContent() {
         </div>
       ) : (
         <Card>
-          <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="h-14 w-14 rounded-full bg-muted flex items-center justify-center mb-4">
-              <Plus className="h-7 w-7 text-muted-foreground" />
-            </div>
-            <p className="font-medium mb-1">No accounts connected yet</p>
-            <p className="text-sm text-muted-foreground mb-5">
-              Connect a social account to start scheduling posts
-            </p>
+          <CardContent className="flex flex-col items-center justify-center py-12">
+            <p className="text-muted-foreground mb-4">No accounts connected yet</p>
             <Button onClick={() => handleConnectClick()}>
               <Plus className="mr-2 h-4 w-4" />
               Connect Your First Account
@@ -228,6 +341,7 @@ function AccountsContent() {
         </Card>
       )}
 
+      {/* Available Platforms */}
       <Card>
         <CardHeader>
           <CardTitle>Available Platforms</CardTitle>
@@ -236,36 +350,37 @@ function AccountsContent() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-4 md:grid-cols-4">
-            {(Object.entries(platformInfo) as [Platform, { name: string }][]).map(([platform, info]) => {
-              const connectedCount = accounts.filter((acc) => acc.platform === platform).length
-              const isActive = platform === "facebook" || platform === "instagram" || platform === "tiktok"
-
+          <div className="grid gap-4 md:grid-cols-3">
+            {Object.entries(platformInfo).map(([platform, info]) => {
+              const platformAccounts = accounts.filter(acc => acc.platform === platform)
+              const connectedCount = platformAccounts.length
+              
               return (
                 <div
                   key={platform}
                   className="flex flex-col items-center gap-3 rounded-lg border p-6 text-center"
                 >
-                  <PlatformIcon platform={platform} size={56} className="rounded-xl" />
+                  <div className={`h-16 w-16 rounded-xl ${info.color} flex items-center justify-center`}>
+                    <span className="text-white text-xl font-bold uppercase">
+                      {platform.slice(0, 2)}
+                    </span>
+                  </div>
+                  
                   <div>
                     <p className="font-semibold">{info.name}</p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      {!isActive
-                        ? "Coming soon"
-                        : connectedCount > 0
-                        ? `${connectedCount} account${connectedCount > 1 ? "s" : ""} connected`
-                        : "Not connected"}
+                      {connectedCount > 0 ? `${connectedCount} account${connectedCount > 1 ? 's' : ''} connected` : "Not connected"}
                     </p>
                   </div>
+                  
                   <Button
                     variant="default"
                     size="sm"
-                    onClick={() => handleConnectClick(platform)}
+                    onClick={() => handleConnectClick(platform as Platform)}
                     className="w-full"
-                    disabled={!isActive}
                   >
                     <Plus className="mr-2 h-3 w-3" />
-                    {!isActive ? "Coming Soon" : connectedCount > 0 ? "Add Another" : "Connect"}
+                    {connectedCount > 0 ? "Add Another" : "Connect"}
                   </Button>
                 </div>
               )
@@ -285,7 +400,7 @@ function AccountsContent() {
 
 export default function AccountsPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-muted-foreground">Loading...</div>}>
+    <Suspense fallback={<div className="p-8">Loading...</div>}>
       <AccountsContent />
     </Suspense>
   )

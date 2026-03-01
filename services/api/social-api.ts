@@ -115,12 +115,18 @@ export async function publishPost(postData: PostData): Promise<PostResponse[]> {
     body: JSON.stringify(postData),
   })
 
+  const body = await response.json()
+
+  // When all accounts fail the API returns 500 with { message, results }.
+  // Return the per-account results array so the caller can surface granular errors.
   if (!response.ok) {
-    const error = await response.json()
-    throw new Error(error.message || "Failed to publish post")
+    if (body.results && Array.isArray(body.results)) {
+      return body.results as PostResponse[]
+    }
+    throw new Error(body.message || "Failed to publish post")
   }
 
-  return response.json()
+  return body as PostResponse[]
 }
 
 /**
