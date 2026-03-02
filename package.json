@@ -11,7 +11,8 @@
     "migrate:clean": "npx tsx --env-file=.env scripts/migrate.ts clean",
     "migrate:status": "npx tsx --env-file=.env scripts/migrate.ts status",
     "test:api": "npx tsx --env-file=.env testing/api.test.ts",
-    "seed": "npx tsx --env-file=.env scripts/seed-demo-user.ts"
+    "seed": "npx tsx --env-file=.env scripts/seed-demo-user.ts",
+    "cron": "npx tsx --env-file=.env scripts/run-cron.ts"
   },
   "dependencies": {
     "@azure/storage-blob": "^12.31.0",
