@@ -12,9 +12,11 @@ function makeAuth(accessToken: string) {
 
 export class YouTubeAdapter implements ISocialPlatformAdapter {
   private accessToken: string
+  private accountId: string
 
-  constructor(accessToken: string) {
+  constructor(accessToken: string, accountId = "") {
     this.accessToken = accessToken
+    this.accountId = accountId
   }
 
   async fetchProfile(): Promise<Profile> {
@@ -200,6 +202,7 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
     return [
       {
         id: "yt_comment_1",
+        accountId: this.accountId,
         platform: "youtube",
         postId: _postId || "yt_video_1",
         author: "Alex Rivera",

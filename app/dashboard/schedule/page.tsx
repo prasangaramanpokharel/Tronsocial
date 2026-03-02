@@ -49,7 +49,7 @@ export default function SchedulePage() {
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch("/api/posts")
+      const res = await fetch("/api/posts", { credentials: "include" })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const data = await res.json()
       setPosts(data.posts as PostRecord[])

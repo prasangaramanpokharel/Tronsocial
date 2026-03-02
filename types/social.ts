@@ -105,6 +105,7 @@ export interface AnalyticsData {
 
 export interface Comment {
   id: string
+  accountId: string
   platform: Platform
   postId: string
   author: string
@@ -116,6 +117,7 @@ export interface Comment {
 
 export interface Message {
   id: string
+  accountId: string
   platform: Platform
   sender: string
   senderAvatar?: string

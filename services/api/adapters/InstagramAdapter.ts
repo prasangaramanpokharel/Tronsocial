@@ -245,6 +245,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
 
     return (data.data || []).map((c: any) => ({
       id: c.id,
+      accountId: this.accountId,
       platform: "instagram" as const,
       postId: postId,
       author: c.username || "Unknown",

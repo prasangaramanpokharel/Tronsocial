@@ -70,12 +70,7 @@ export default function InboxPage() {
 
     const isComment = "postId" in selectedItem
     const body = {
-      // account_id is embedded in the comment/message id as "accountId_externalId" or just use platform
-      // The reply API needs accountId — Comments from the adapter have id as the external comment id
-      // We need to find the account. Since we don't have accountId on the item, pass the platform
-      // and postId to find it. For now we pass a best-effort accountId.
-      // The Comment/Message types don't include accountId, so we patch the type.
-      accountId: (selectedItem as any).accountId ?? "",
+      accountId: selectedItem.accountId,
       type: isComment ? "comment" : "message",
       targetId: selectedItem.id,
       content: replyText,

@@ -200,6 +200,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
 
       return (data.data || []).map((comment: { id: string; from: { id: string; name: string }; message: string; created_time: string }) => ({
         id: comment.id,
+        accountId: this.accountId,
         platform: "facebook" as const,
         postId: postId,
         author: comment.from.name,
@@ -228,6 +229,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         conversation.messages?.data?.forEach((msg) => {
           messages.push({
             id: msg.id,
+            accountId: this.accountId,
             platform: "facebook" as const,
             sender: msg.from?.name || "Unknown",
             senderAvatar: msg.from?.id ? `https://graph.facebook.com/${msg.from.id}/picture?type=square` : undefined,
