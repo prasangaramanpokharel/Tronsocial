@@ -1,6 +1,8 @@
 import { ISocialPlatformAdapter } from "./ISocialPlatformAdapter"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message } from "@/types/social"
 import { createHmac } from "crypto"
+import { readFile } from "fs/promises"
+import { join } from "path"
 import type { FacebookPagePost } from "./FacebookAdapter"
 
 const GRAPH_API_VERSION = "v18.0"
@@ -61,45 +63,94 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
 
     const mediaUrl = post.mediaUrls?.[0]
     const isVideo = mediaUrl && /\.(mp4|mov|avi|mkv|webm)$/i.test(mediaUrl)
+    const isImage = mediaUrl && /\.(jpg|jpeg|png|gif|webp)$/i.test(mediaUrl)
     const isScheduled = post.scheduledAt && new Date(post.scheduledAt) > new Date()
     const scheduledUnix = isScheduled
       ? Math.floor(new Date(post.scheduledAt!).getTime() / 1000)
       : undefined
 
     const proof = this.appSecretProof()
-    const containerParams: Record<string, string> = {
-      caption: post.content,
-      access_token: this.accessToken,
-      ...(proof ? { appsecret_proof: proof } : {}),
-    }
 
-    if (isVideo) {
-      containerParams.media_type = "REELS"
-      containerParams.video_url = mediaUrl
-      containerParams.share_to_feed = "true"
-    } else if (mediaUrl) {
-      containerParams.image_url = mediaUrl
-    }
+    let creationId: string
 
-    if (isScheduled) {
-      containerParams.published = "false"
-      containerParams.scheduled_publish_time = String(scheduledUnix)
-    }
+    if (isImage) {
+      const filename = mediaUrl.split("/").pop()!
+      const filePath = join(process.cwd(), "public", "uploads", filename)
+      const imgBuffer = await readFile(filePath)
+      const imgBlob = new Blob([imgBuffer])
 
-    const containerRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(containerParams),
-    })
-    const containerData = await containerRes.json()
-    if (containerData.error) {
-      throw new Error(`Instagram API error (create container): ${containerData.error.message}`)
-    }
+      const form = new FormData()
+      form.append("source", imgBlob, filename)
+      form.append("caption", post.content)
+      form.append("access_token", this.accessToken)
+      if (proof) form.append("appsecret_proof", proof)
+      if (isScheduled) {
+        form.append("published", "false")
+        form.append("scheduled_publish_time", String(scheduledUnix))
+      }
 
-    const creationId: string = containerData.id
+      const containerRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
+        method: "POST",
+        body: form,
+      })
+      const containerData = await containerRes.json()
+      if (containerData.error) {
+        throw new Error(`Instagram API error (create container): ${containerData.error.message}`)
+      }
+      creationId = containerData.id
 
-    if (isVideo) {
+    } else if (isVideo) {
+      if (/localhost|127\.0\.0\.1/.test(mediaUrl)) {
+        throw new Error(
+          "Instagram video upload requires a publicly accessible URL. " +
+          "Set NEXT_PUBLIC_APP_URL to your production or tunnel URL in .env."
+        )
+      }
+
+      const containerParams: Record<string, string> = {
+        caption: post.content,
+        media_type: "REELS",
+        video_url: mediaUrl,
+        share_to_feed: "true",
+        access_token: this.accessToken,
+        ...(proof ? { appsecret_proof: proof } : {}),
+        ...(isScheduled
+          ? { published: "false", scheduled_publish_time: String(scheduledUnix) }
+          : {}),
+      }
+
+      const containerRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(containerParams),
+      })
+      const containerData = await containerRes.json()
+      if (containerData.error) {
+        throw new Error(`Instagram API error (create container): ${containerData.error.message}`)
+      }
+      creationId = containerData.id
       await this.waitForContainerReady(creationId)
+
+    } else {
+      const containerParams: Record<string, string> = {
+        caption: post.content,
+        access_token: this.accessToken,
+        ...(proof ? { appsecret_proof: proof } : {}),
+        ...(isScheduled
+          ? { published: "false", scheduled_publish_time: String(scheduledUnix) }
+          : {}),
+      }
+
+      const containerRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(containerParams),
+      })
+      const containerData = await containerRes.json()
+      if (containerData.error) {
+        throw new Error(`Instagram API error (create container): ${containerData.error.message}`)
+      }
+      creationId = containerData.id
     }
 
     if (isScheduled) {
