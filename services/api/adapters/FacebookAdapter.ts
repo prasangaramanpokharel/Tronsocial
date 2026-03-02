@@ -349,25 +349,43 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     try {
       if (!this.pageId) throw new Error("Page ID required for messages")
 
-      const endpoint = `${GRAPH_API_BASE}/${this.pageId}/conversations?fields=messages{message,from,created_time}&${this.authParams()}`
+      // Fetch conversations with participants + the latest few messages per thread
+      // Using `participants` to identify the customer (non-page) PSID
+      const endpoint =
+        `${GRAPH_API_BASE}/${this.pageId}/conversations` +
+        `?fields=id,updated_time,participants,messages{id,message,from,created_time}` +
+        `&limit=25&${this.authParams()}`
       const response = await fetch(endpoint)
-      const data = await response.json()
+      const data: any = await response.json()
+
+      if (data.error) throw new Error(`Facebook conversations error: ${data.error.message}`)
 
       const messages: Message[] = []
 
-      ;(data.data || []).forEach((conversation: { messages?: { data?: { id: string; from?: { id: string; name: string }; message: string; created_time: string }[] } }) => {
-        conversation.messages?.data?.forEach((msg) => {
-          messages.push({
-            id: msg.id,
-            platform: "facebook" as const,
-            sender: msg.from?.name || "Unknown",
-            senderAvatar: msg.from?.id ? `https://graph.facebook.com/${msg.from.id}/picture?type=square` : undefined,
-            content: msg.message,
-            timestamp: new Date(msg.created_time),
-            isRead: false,
-          })
+      for (const conversation of (data.data ?? []) as any[]) {
+        // Find the non-page participant — their ID is the PSID we send to
+        const participants: { id: string; name: string }[] =
+          conversation.participants?.data ?? []
+        const customer = participants.find((p) => p.id !== this.pageId)
+        if (!customer) continue
+
+        // Take the most-recent customer message as the inbox item
+        const allMsgs: { id: string; from?: { id: string; name: string }; message: string; created_time: string }[] =
+          conversation.messages?.data ?? []
+        const customerMsg = allMsgs.find((m) => m.from?.id !== this.pageId)
+        if (!customerMsg) continue
+
+        messages.push({
+          id: customerMsg.id,
+          platform: "facebook" as const,
+          senderId: customer.id,
+          sender: customer.name,
+          senderAvatar: `https://graph.facebook.com/${customer.id}/picture?type=square`,
+          content: customerMsg.message,
+          timestamp: new Date(customerMsg.created_time),
+          isRead: false,
         })
-      })
+      }
 
       return messages
     } catch (error) {

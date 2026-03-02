@@ -106,6 +106,7 @@ export interface AnalyticsData {
 export interface Comment {
   id: string
   platform: Platform
+  accountId?: string
   postId: string
   author: string
   authorAvatar?: string
@@ -117,6 +118,9 @@ export interface Comment {
 export interface Message {
   id: string
   platform: Platform
+  accountId?: string
+  /** PSID or channel-specific user ID needed to send a reply to this person */
+  senderId?: string
   sender: string
   senderAvatar?: string
   content: string

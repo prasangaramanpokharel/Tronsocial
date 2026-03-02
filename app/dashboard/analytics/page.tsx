@@ -692,6 +692,7 @@ export default function AnalyticsPage() {
                 .map((post) => {
                   const totalReactions = post.likes + post.comments + (post.platform !== "youtube" ? post.shares : 0)
                   const isYouTube = post.platform === "youtube"
+                  const isInstagram = post.platform === "instagram"
                   const hasMedia = post.mediaUrls?.length > 0
                   const pubDate = post.publishedAt
                     ? new Date(post.publishedAt).toLocaleDateString("en-US", {
@@ -743,7 +744,9 @@ export default function AnalyticsPage() {
                           <div className="flex items-center gap-1 rounded-md bg-pink-500/10 px-2 py-1">
                             <ThumbsUp className="h-3 w-3 text-pink-500" />
                             <span className="text-xs font-semibold text-pink-600 dark:text-pink-400">{formatCompactNumber(post.likes)}</span>
-                            <span className="text-[10px] text-muted-foreground">{isYouTube ? "likes" : "reactions"}</span>
+                            <span className="text-[10px] text-muted-foreground">
+                              {isYouTube || isInstagram ? "likes" : "reactions"}
+                            </span>
                           </div>
                           {/* Comments */}
                           <div className="flex items-center gap-1 rounded-md bg-blue-500/10 px-2 py-1">
@@ -751,21 +754,21 @@ export default function AnalyticsPage() {
                             <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">{formatCompactNumber(post.comments)}</span>
                             <span className="text-[10px] text-muted-foreground">comments</span>
                           </div>
-                          {/* Shares — hidden for YouTube (not available via basic API) */}
+                          {/* Shares (Facebook) / Saves (Instagram) / hidden for YouTube */}
                           {!isYouTube && (
                             <div className="flex items-center gap-1 rounded-md bg-green-500/10 px-2 py-1">
                               <Share2 className="h-3 w-3 text-green-500" />
                               <span className="text-xs font-semibold text-green-600 dark:text-green-400">{formatCompactNumber(post.shares)}</span>
-                              <span className="text-[10px] text-muted-foreground">shares</span>
+                              <span className="text-[10px] text-muted-foreground">{isInstagram ? "saves" : "shares"}</span>
                             </div>
                           )}
-                          {/* Views (YouTube) or Reach (others) */}
+                          {/* Views (YouTube) / Reach (Instagram + Facebook) */}
                           <div className="flex items-center gap-1 rounded-md bg-orange-500/10 px-2 py-1">
                             <Eye className="h-3 w-3 text-orange-500" />
                             <span className="text-xs font-semibold text-orange-600 dark:text-orange-400">{formatCompactNumber(isYouTube ? post.impressions : post.reach)}</span>
                             <span className="text-[10px] text-muted-foreground">{isYouTube ? "views" : "reach"}</span>
                           </div>
-                          {/* Impressions — Facebook only (for YouTube views = impressions, no need to duplicate) */}
+                          {/* Impressions — Facebook + Instagram (meaningful); hidden for YouTube since views=impressions */}
                           {!isYouTube && (
                             <div className="flex items-center gap-1 rounded-md bg-cyan-500/10 px-2 py-1">
                               <BarChart2 className="h-3 w-3 text-cyan-500" />
