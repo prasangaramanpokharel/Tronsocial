@@ -416,18 +416,22 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     }
   }
 
-  async sendMessage(recipientId: string, content: string): Promise<void> {
+  async sendMessage(recipientId: string, content: string, imageUrl?: string): Promise<void> {
     try {
       if (!this.pageId) throw new Error("Page ID required to send messages")
 
       const endpoint = `${GRAPH_API_BASE}/${this.pageId}/messages`
+
+      const messagePayload = imageUrl
+        ? { attachment: { type: "image", payload: { url: imageUrl, is_reusable: true } } }
+        : { text: content }
 
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           recipient: { id: recipientId },
-          message: { text: content },
+          message: messagePayload,
           access_token: this.accessToken,
           appsecret_proof: this.appSecretProof,
         }),
@@ -435,6 +439,21 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
 
       const data = await response.json()
       if (data.error) throw new Error(data.error.message)
+
+      if (imageUrl && content.trim()) {
+        const textResponse = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            recipient: { id: recipientId },
+            message: { text: content },
+            access_token: this.accessToken,
+            appsecret_proof: this.appSecretProof,
+          }),
+        })
+        const textData = await textResponse.json()
+        if (textData.error) throw new Error(textData.error.message)
+      }
     } catch (error) {
       console.error("Facebook sendMessage error:", error)
       throw error

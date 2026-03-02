@@ -1,11 +1,11 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
-import { MessageSquare, Send, Check, CheckCheck, RefreshCw, AlertCircle, Clock } from "lucide-react"
+import { MessageSquare, Send, Check, CheckCheck, RefreshCw, AlertCircle, Clock, Paperclip, X, Image } from "lucide-react"
 import { formatRelativeTime } from "@/utils/formatting"
 import { Comment, Message } from "@/types/social"
 import { PlatformIcon } from "@/components/icons/platform-icons"
@@ -33,6 +33,9 @@ export default function InboxPage() {
   const [error, setError] = useState<string | null>(null)
   const [replyError, setReplyError] = useState<string | null>(null)
   const [replySuccess, setReplySuccess] = useState(false)
+  const [attachedFile, setAttachedFile] = useState<File | null>(null)
+  const [isUploading, setIsUploading] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const fetchInbox = useCallback(async () => {
     setIsLoading(true)
@@ -63,21 +66,55 @@ export default function InboxPage() {
   }, [fetchInbox])
 
   const handleReply = async () => {
-    if (!replyText.trim() || !selectedItem) return
+    if (!replyText.trim() && !attachedFile) return
+    if (!selectedItem) return
     setIsSending(true)
     setReplyError(null)
     setReplySuccess(false)
 
     const isComment = "postId" in selectedItem
+    let imageUrl: string | undefined
+
+    if (attachedFile && !isComment && selectedItem.platform === "facebook") {
+      setIsUploading(true)
+      try {
+        const keyRes = await fetch("/api/v1/storage/upload", { credentials: "include" })
+        if (!keyRes.ok) throw new Error("Could not retrieve storage key")
+        const { storageKey } = await keyRes.json()
+
+        const form = new FormData()
+        form.append("file", attachedFile)
+        form.append("platform", "facebook")
+
+        const uploadRes = await fetch("/api/v1/storage/upload", {
+          method: "POST",
+          credentials: "include",
+          headers: { "X-Storage-Key": storageKey },
+          body: form,
+        })
+        if (!uploadRes.ok) {
+          const uploadBody = await uploadRes.json().catch(() => ({}))
+          throw new Error(uploadBody.message || "File upload failed")
+        }
+        const uploadData = await uploadRes.json()
+        imageUrl = uploadData.url
+      } catch (err: any) {
+        setReplyError(err.message ?? "File upload failed")
+        setIsSending(false)
+        setIsUploading(false)
+        return
+      }
+      setIsUploading(false)
+    }
+
     const body = {
       accountId: selectedItem.accountId,
       type: isComment ? "comment" : "message",
-      // For messages: use senderId (PSID) so the platform knows who to reply to;
-      // fall back to id only if senderId is not set (shouldn't happen).
       targetId: isComment
         ? selectedItem.id
         : ((selectedItem as Message).senderId ?? selectedItem.id),
       content: replyText,
+      ...(imageUrl ? { imageUrl } : {}),
     }
 
     try {
@@ -90,13 +127,11 @@ export default function InboxPage() {
       if (!res.ok) {
         const resBody = await res.json().catch(() => ({}))
         let msg: string = resBody.message || `Failed to send reply (${res.status})`
-        // Translate the Facebook 24-hour window error into plain English
         if (msg.includes("outside the allowed window") || msg.includes("policy-overview")) {
           msg = "Facebook only allows replies within 24 hours of the customer's last message. This conversation has expired."
         }
         throw new Error(msg)
       }
-      // Mark as read locally
       if (isComment) {
         setComments((prev) =>
           prev.map((c) => (c.id === selectedItem.id ? { ...c, isRead: true } : c))
@@ -107,6 +142,7 @@ export default function InboxPage() {
         )
       }
       setReplyText("")
+      setAttachedFile(null)
       setReplySuccess(true)
       setTimeout(() => setReplySuccess(false), 3000)
     } catch (err: any) {
@@ -141,6 +177,12 @@ export default function InboxPage() {
     !("postId" in selectedItem) &&
     selectedItem.platform === "facebook" &&
     Date.now() - new Date(selectedItem.timestamp).getTime() > 24 * 60 * 60 * 1000
+
+  const canAttachImage =
+    selectedItem !== null &&
+    !("postId" in selectedItem) &&
+    selectedItem.platform === "facebook" &&
+    !isFbMessageWindowExpired
 
   return (
     <div className="space-y-6">
@@ -232,6 +274,7 @@ export default function InboxPage() {
                           setReplyError(null)
                           setReplySuccess(false)
                           setReplyText("")
+                          setAttachedFile(null)
                         }}
                         className={`flex items-start gap-3 p-4 rounded-lg border cursor-pointer transition-all ${
                           isSelected
@@ -396,20 +439,58 @@ export default function InboxPage() {
                     />
                   </div>
 
+                  {canAttachImage && (
+                    <div>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/gif,image/webp"
+                        className="hidden"
+                        onChange={(e) => setAttachedFile(e.target.files?.[0] ?? null)}
+                      />
+                      {attachedFile ? (
+                        <div className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                          <Image className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          <span className="flex-1 truncate text-muted-foreground">{attachedFile.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => { setAttachedFile(null); if (fileInputRef.current) fileInputRef.current.value = "" }}
+                            className="shrink-0 text-muted-foreground hover:text-foreground"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="gap-2"
+                        >
+                          <Paperclip className="h-4 w-4" />
+                          Attach image
+                        </Button>
+                      )}
+                    </div>
+                  )}
+
                   <div className="space-y-2">
                     <Button
                       onClick={handleReply}
-                      disabled={!replyText.trim() || isSending || isFbMessageWindowExpired}
+                      disabled={(!replyText.trim() && !attachedFile) || isSending || isUploading || isFbMessageWindowExpired}
                       className="w-full"
                     >
-                      {isSending ? (
+                      {isUploading ? (
+                        <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                      ) : isSending ? (
                         <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
                       ) : isFbMessageWindowExpired ? (
                         <Clock className="mr-2 h-4 w-4" />
                       ) : (
                         <Send className="mr-2 h-4 w-4" />
                       )}
-                      {isSending ? "Sending..." : isFbMessageWindowExpired ? "Window Expired" : "Send Reply"}
+                      {isUploading ? "Uploading..." : isSending ? "Sending..." : isFbMessageWindowExpired ? "Window Expired" : "Send Reply"}
                     </Button>
 
                     {!selectedItem.isRead && (
