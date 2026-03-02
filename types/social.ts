@@ -119,6 +119,7 @@ export interface Message {
   id: string
   accountId: string
   platform: Platform
+  senderId?: string
   sender: string
   senderAvatar?: string
   content: string

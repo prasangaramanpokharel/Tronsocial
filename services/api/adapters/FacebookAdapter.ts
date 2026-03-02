@@ -5,6 +5,18 @@ import { createHmac } from "crypto"
 const GRAPH_API_VERSION = "v18.0"
 const GRAPH_API_BASE = `https://graph.facebook.com/${GRAPH_API_VERSION}`
 
+export interface FacebookPagePost {
+  externalId: string
+  message: string
+  createdTime: string
+  fullPicture?: string
+  reactions: number
+  comments: number
+  shares: number
+  impressions: number
+  reach: number
+}
+
 export class FacebookAdapter implements ISocialPlatformAdapter {
   private accessToken: string
   private pageId?: string
@@ -156,31 +168,69 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     try {
       if (!this.pageId) throw new Error("Page ID required for analytics")
 
-      const metrics = "page_impressions,page_engaged_users,page_post_engagements,page_fans"
-      const endpoint = `${GRAPH_API_BASE}/${this.pageId}/insights?metric=${metrics}&${this.authParams()}`
+      const since = Math.floor(params.startDate.getTime() / 1000)
+      const until = Math.floor(params.endDate.getTime() / 1000)
 
-      const response = await fetch(endpoint)
-      const data = await response.json()
-      if (data.error) throw new Error(data.error.message)
+      // Only use metrics that are valid for period=day and accept since/until.
+      // page_fans / page_fan_adds / page_views_total / page_actions_post_reactions_total
+      // are either deprecated or lifetime-only — do NOT include them here.
+      const DAY_METRICS = [
+        "page_impressions",
+        "page_impressions_unique",
+        "page_engaged_users",
+        "page_post_engagements",
+      ]
 
-      const insights = data.data || []
-      const metricsData: Record<string, number> = {}
+      const insightsUrl =
+        `${GRAPH_API_BASE}/${this.pageId}/insights` +
+        `?metric=${DAY_METRICS.join(",")}&period=day&since=${since}&until=${until}` +
+        `&${this.authParams()}`
 
-      insights.forEach((insight: { name: string; values?: { value: number }[] }) => {
-        const latestValue = insight.values?.[insight.values.length - 1]?.value || 0
-        metricsData[insight.name] = latestValue
-      })
+      let metricsData: Record<string, number> = {}
+      try {
+        const insightsRes = await fetch(insightsUrl)
+        const insightsData = await insightsRes.json()
+        if (!insightsData.error) {
+          for (const insight of (insightsData.data || []) as { name: string; values?: { value: number }[] }[]) {
+            metricsData[insight.name] = (insight.values ?? []).reduce(
+              (s: number, v) => s + (Number(v.value) || 0),
+              0
+            )
+          }
+        }
+      } catch {
+        // non-fatal — fall back to post-level totals
+      }
+
+      // Get fan / follower count directly from the page object (not via insights)
+      let fanCount = 0
+      try {
+        const pageRes = await fetch(
+          `${GRAPH_API_BASE}/${this.pageId}?fields=fan_count,followers_count&${this.authParams()}`
+        )
+        const pageData = await pageRes.json()
+        fanCount = pageData.fan_count || pageData.followers_count || 0
+      } catch { /* non-fatal */ }
+
+      // Fetch all page posts with reactions / comments / shares
+      const posts = await this._fetchPagePostsRaw()
+      const totalReactions    = posts.reduce((s, p) => s + p.reactions, 0)
+      const totalComments     = posts.reduce((s, p) => s + p.comments, 0)
+      const totalShares       = posts.reduce((s, p) => s + p.shares, 0)
+      const totalImpressions  = posts.reduce((s, p) => s + p.impressions, 0)
+      const totalReach        = posts.reduce((s, p) => s + p.reach, 0)
 
       return {
         platform: "facebook",
         period: { start: params.startDate, end: params.endDate },
         metrics: {
-          likes: metricsData.page_fans || 0,
-          comments: 0,
-          shares: 0,
-          reach: metricsData.page_engaged_users || 0,
-          impressions: metricsData.page_impressions || 0,
-          engagement: metricsData.page_post_engagements || 0,
+          likes:       totalReactions,
+          comments:    totalComments,
+          shares:      totalShares,
+          reach:       totalReach   || metricsData.page_impressions_unique || 0,
+          impressions: totalImpressions || metricsData.page_impressions    || 0,
+          engagement:  metricsData.page_post_engagements || 0,
+          views:       0,
         },
         trends: [],
       }
@@ -188,6 +238,87 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       console.error("Facebook getAnalytics error:", error)
       throw error
     }
+  }
+
+  /**
+   * Fetch all page posts with reactions / comments / shares.
+   * Per-post impression/reach are fetched via a separate insights call per post
+   * only when the total number of posts is small (≤50) to avoid rate limits.
+   */
+  private async _fetchPagePostsRaw(): Promise<FacebookPagePost[]> {
+    if (!this.pageId) return []
+
+    // Fetch feed with basic engagement fields — no nested insights (unreliable)
+    const fields = [
+      "id",
+      "message",
+      "story",
+      "created_time",
+      "full_picture",
+      "reactions.summary(true)",
+      "comments.summary(true)",
+      "shares",
+    ].join(",")
+
+    const allPosts: FacebookPagePost[] = []
+    let url: string | null =
+      `${GRAPH_API_BASE}/${this.pageId}/feed?fields=${fields}&limit=100&${this.authParams()}`
+
+    while (url) {
+      const res: Response = await fetch(url)
+      const data: any = await res.json()
+      if (data.error) {
+        console.error("Facebook fetchPagePosts feed error:", data.error.message)
+        break
+      }
+
+      for (const post of (data.data ?? []) as any[]) {
+        allPosts.push({
+          externalId:  post.id,
+          message:     post.message || post.story || "",
+          createdTime: post.created_time,
+          fullPicture: post.full_picture,
+          reactions:   post.reactions?.summary?.total_count ?? 0,
+          comments:    post.comments?.summary?.total_count ?? 0,
+          shares:      post.shares?.count ?? 0,
+          impressions: 0,   // populated below for small pages
+          reach:       0,
+        })
+      }
+
+      url = data.paging?.next ?? null
+    }
+
+    // For pages with ≤50 posts, enrich with per-post impressions & reach
+    // to avoid excessive API calls on large pages
+    if (allPosts.length > 0 && allPosts.length <= 50) {
+      await Promise.all(
+        allPosts.map(async (post) => {
+          try {
+            const insightsUrl =
+              `${GRAPH_API_BASE}/${post.externalId}/insights` +
+              `?metric=post_impressions,post_impressions_unique` +
+              `&${this.authParams()}`
+            const res = await fetch(insightsUrl)
+            const data = await res.json()
+            if (!data.error) {
+              for (const insight of (data.data ?? []) as { name: string; values?: { value: number }[] }[]) {
+                const val = insight.values?.[0]?.value ?? 0
+                if (insight.name === "post_impressions") post.impressions = Number(val)
+                if (insight.name === "post_impressions_unique") post.reach = Number(val)
+              }
+            }
+          } catch { /* non-fatal */ }
+        })
+      )
+    }
+
+    return allPosts
+  }
+
+  /** Public method — returns all Facebook Page posts with per-post stats */
+  async fetchPagePosts(): Promise<FacebookPagePost[]> {
+    return this._fetchPagePostsRaw()
   }
 
   async fetchComments(postId?: string): Promise<Comment[]> {
@@ -219,26 +350,42 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     try {
       if (!this.pageId) throw new Error("Page ID required for messages")
 
-      const endpoint = `${GRAPH_API_BASE}/${this.pageId}/conversations?fields=messages{message,from,created_time}&${this.authParams()}`
+      // Fetch conversations with participants + the latest few messages per thread
+      // Using `participants` to identify the customer (non-page) PSID
+      const endpoint =
+        `${GRAPH_API_BASE}/${this.pageId}/conversations` +
+        `?fields=id,updated_time,participants,messages{id,message,from,created_time}` +
+        `&limit=25&${this.authParams()}`
       const response = await fetch(endpoint)
-      const data = await response.json()
+      const data: any = await response.json()
+
+      if (data.error) throw new Error(`Facebook conversations error: ${data.error.message}`)
 
       const messages: Message[] = []
 
-      ;(data.data || []).forEach((conversation: { messages?: { data?: { id: string; from?: { id: string; name: string }; message: string; created_time: string }[] } }) => {
-        conversation.messages?.data?.forEach((msg) => {
-          messages.push({
-            id: msg.id,
-            accountId: this.accountId,
-            platform: "facebook" as const,
-            sender: msg.from?.name || "Unknown",
-            senderAvatar: msg.from?.id ? `https://graph.facebook.com/${msg.from.id}/picture?type=square` : undefined,
-            content: msg.message,
-            timestamp: new Date(msg.created_time),
-            isRead: false,
-          })
+      for (const conversation of (data.data ?? []) as any[]) {
+        const participants: { id: string; name: string }[] =
+          conversation.participants?.data ?? []
+        const customer = participants.find((p) => p.id !== this.pageId)
+        if (!customer) continue
+
+        const allMsgs: { id: string; from?: { id: string; name: string }; message: string; created_time: string }[] =
+          conversation.messages?.data ?? []
+        const customerMsg = allMsgs.find((m) => m.from?.id !== this.pageId)
+        if (!customerMsg) continue
+
+        messages.push({
+          id: customerMsg.id,
+          accountId: this.accountId,
+          platform: "facebook" as const,
+          senderId: customer.id,
+          sender: customer.name,
+          senderAvatar: `https://graph.facebook.com/${customer.id}/picture?type=square`,
+          content: customerMsg.message,
+          timestamp: new Date(customerMsg.created_time),
+          isRead: false,
         })
-      })
+      }
 
       return messages
     } catch (error) {

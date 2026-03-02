@@ -51,12 +51,16 @@ export async function GET(request: NextRequest) {
 
         const commentResults = await Promise.all(
           externalIds.map((postId) =>
-            adapter.fetchComments(postId).catch(() => [] as Comment[])
+            adapter.fetchComments(postId)
+              .then((cs) => cs.map((c) => ({ ...c, accountId: account.account_id })))
+              .catch(() => [] as Comment[])
           )
         )
         for (const batch of commentResults) allComments.push(...batch)
 
-        const messages = await adapter.fetchMessages().catch(() => [] as Message[])
+        const messages = await adapter.fetchMessages()
+          .then((ms) => ms.map((m) => ({ ...m, accountId: account.account_id })))
+          .catch(() => [] as Message[])
         allMessages.push(...messages)
       } catch {
         // skip accounts that fail entirely

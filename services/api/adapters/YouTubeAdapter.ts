@@ -1,12 +1,27 @@
 import { google } from "googleapis"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message } from "@/types/social"
 import { ISocialPlatformAdapter } from "./ISocialPlatformAdapter"
+import type { FacebookPagePost } from "./FacebookAdapter"
 
 const YOUTUBE_UPLOAD_BASE = "https://www.googleapis.com/upload/youtube/v3"
 
-function makeAuth(accessToken: string) {
-  const auth = new google.auth.OAuth2()
-  auth.setCredentials({ access_token: accessToken })
+/**
+ * Build an OAuth2 client that can work with either an access token or a
+ * refresh token.  When client credentials are available in env we set them so
+ * the googleapis library can auto-refresh if needed.
+ */
+function makeAuth(token: string) {
+  const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
+  const clientSecret = process.env.YOUTUBE_CLIENT_SECRET
+  const auth = clientId && clientSecret
+    ? new google.auth.OAuth2(clientId, clientSecret)
+    : new google.auth.OAuth2()
+  // Tokens starting with "1//" are refresh tokens; others are bearer tokens.
+  if (token.startsWith("1//")) {
+    auth.setCredentials({ refresh_token: token })
+  } else {
+    auth.setCredentials({ access_token: token })
+  }
   return auth
 }
 
@@ -196,6 +211,75 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
       },
       trends,
     }
+  }
+
+  /**
+   * Fetch up to 50 most recent channel videos with per-video stats.
+   * Maps into the shared FacebookPagePost shape so the generic sync/fallback
+   * logic can handle it without a separate interface.
+   *   reactions  → YouTube likes
+   *   comments   → YouTube comments
+   *   shares     → 0 (not available via basic API)
+   *   impressions → view count
+   *   reach       → view count
+   */
+  async fetchPagePosts(): Promise<FacebookPagePost[]> {
+    const auth = makeAuth(this.accessToken)
+    const youtube = google.youtube({ version: "v3", auth })
+
+    // 1. Get the uploads playlist ID for this channel
+    const channelRes = await youtube.channels.list({
+      part: ["contentDetails"],
+      mine: true,
+    })
+    const uploadsPlaylistId =
+      channelRes.data.items?.[0]?.contentDetails?.relatedPlaylists?.uploads
+    if (!uploadsPlaylistId) return []
+
+    // 2. Get the latest 50 video IDs from the uploads playlist
+    const playlistRes = await youtube.playlistItems.list({
+      part: ["snippet"],
+      playlistId: uploadsPlaylistId,
+      maxResults: 50,
+    })
+    const items = playlistRes.data.items ?? []
+    if (items.length === 0) return []
+
+    const videoIds = items
+      .map((item) => item.snippet?.resourceId?.videoId)
+      .filter((id): id is string => Boolean(id))
+
+    // 3. Batch-fetch statistics + snippet for all videos in one API call
+    const videosRes = await youtube.videos.list({
+      part: ["statistics", "snippet"],
+      id: videoIds,
+    })
+
+    const posts: FacebookPagePost[] = []
+    for (const video of videosRes.data.items ?? []) {
+      const stats = video.statistics ?? {}
+      const snippet = video.snippet ?? {}
+      posts.push({
+        externalId: video.id!,
+        message: snippet.title ?? "",
+        createdTime: snippet.publishedAt ?? new Date().toISOString(),
+        fullPicture:
+          snippet.thumbnails?.maxres?.url ??
+          snippet.thumbnails?.high?.url ??
+          snippet.thumbnails?.default?.url ??
+          undefined,
+        reactions: parseInt(stats.likeCount ?? "0", 10),
+        comments: parseInt(stats.commentCount ?? "0", 10),
+        shares: 0,
+        impressions: parseInt(stats.viewCount ?? "0", 10),
+        reach: parseInt(stats.viewCount ?? "0", 10),
+      })
+    }
+
+    // Return most-recent-first
+    return posts.sort(
+      (a, b) => new Date(b.createdTime).getTime() - new Date(a.createdTime).getTime()
+    )
   }
 
   async fetchComments(_postId?: string): Promise<Comment[]> {

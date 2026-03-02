@@ -67,6 +67,7 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
         } catch {
           // ignore
         }
+        setIsLoading(false)
         return
       }
     } catch {

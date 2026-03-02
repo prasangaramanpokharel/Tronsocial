@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
-import { MessageSquare, Send, Check, CheckCheck, RefreshCw, AlertCircle } from "lucide-react"
+import { MessageSquare, Send, Check, CheckCheck, RefreshCw, AlertCircle, Clock } from "lucide-react"
 import { formatRelativeTime } from "@/utils/formatting"
 import { Comment, Message } from "@/types/social"
 import { PlatformIcon } from "@/components/icons/platform-icons"
@@ -72,7 +72,11 @@ export default function InboxPage() {
     const body = {
       accountId: selectedItem.accountId,
       type: isComment ? "comment" : "message",
-      targetId: selectedItem.id,
+      // For messages: use senderId (PSID) so the platform knows who to reply to;
+      // fall back to id only if senderId is not set (shouldn't happen).
+      targetId: isComment
+        ? selectedItem.id
+        : ((selectedItem as Message).senderId ?? selectedItem.id),
       content: replyText,
     }
 
@@ -85,7 +89,12 @@ export default function InboxPage() {
       })
       if (!res.ok) {
         const resBody = await res.json().catch(() => ({}))
-        throw new Error(resBody.message || `Failed to send reply (${res.status})`)
+        let msg: string = resBody.message || `Failed to send reply (${res.status})`
+        // Translate the Facebook 24-hour window error into plain English
+        if (msg.includes("outside the allowed window") || msg.includes("policy-overview")) {
+          msg = "Facebook only allows replies within 24 hours of the customer's last message. This conversation has expired."
+        }
+        throw new Error(msg)
       }
       // Mark as read locally
       if (isComment) {
@@ -125,6 +134,13 @@ export default function InboxPage() {
   }
 
   const currentItems = activeTab === "comments" ? comments : messages
+
+  // Facebook Messenger 24-hour window check
+  const isFbMessageWindowExpired =
+    selectedItem !== null &&
+    !("postId" in selectedItem) &&
+    selectedItem.platform === "facebook" &&
+    Date.now() - new Date(selectedItem.timestamp).getTime() > 24 * 60 * 60 * 1000
 
   return (
     <div className="space-y-6">
@@ -356,6 +372,21 @@ export default function InboxPage() {
                     </div>
                   )}
 
+                  {/* 24-hour window warning for Facebook messages */}
+                  {isFbMessageWindowExpired && (
+                    <div className="rounded-md border border-amber-400/40 bg-amber-50 dark:bg-amber-950/30 p-3 text-sm text-amber-700 dark:text-amber-400 flex items-start gap-2">
+                      <Clock className="h-4 w-4 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-medium">24-hour reply window expired</p>
+                        <p className="text-xs mt-0.5 opacity-90">
+                          Facebook only allows replies within 24 hours of the customer&apos;s last
+                          message. You can still comment on posts, but Messenger replies to this
+                          thread are no longer possible.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
                   <div>
                     <Textarea
                       placeholder="Write your reply..."
@@ -368,15 +399,17 @@ export default function InboxPage() {
                   <div className="space-y-2">
                     <Button
                       onClick={handleReply}
-                      disabled={!replyText.trim() || isSending}
+                      disabled={!replyText.trim() || isSending || isFbMessageWindowExpired}
                       className="w-full"
                     >
                       {isSending ? (
                         <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                      ) : isFbMessageWindowExpired ? (
+                        <Clock className="mr-2 h-4 w-4" />
                       ) : (
                         <Send className="mr-2 h-4 w-4" />
                       )}
-                      {isSending ? "Sending..." : "Send Reply"}
+                      {isSending ? "Sending..." : isFbMessageWindowExpired ? "Window Expired" : "Send Reply"}
                     </Button>
 
                     {!selectedItem.isRead && (

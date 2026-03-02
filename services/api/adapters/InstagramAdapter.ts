@@ -1,6 +1,7 @@
 import { ISocialPlatformAdapter } from "./ISocialPlatformAdapter"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message } from "@/types/social"
 import { createHmac } from "crypto"
+import type { FacebookPagePost } from "./FacebookAdapter"
 
 const GRAPH_API_VERSION = "v18.0"
 const GRAPH_API_BASE = `https://graph.facebook.com/${GRAPH_API_VERSION}`
@@ -227,6 +228,94 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       },
       trends,
     }
+  }
+
+  /**
+   * Fetch up to 50 most-recent Instagram Business media posts with per-post stats.
+   * Maps into the shared FacebookPagePost shape:
+   *   reactions  → like_count
+   *   comments   → comments_count
+   *   shares     → saved count  (Instagram has no public "shares" metric)
+   *   impressions → post impressions
+   *   reach       → post reach
+   *
+   * Per-post insights are fetched as nested fields in the media list call,
+   * which the Graph API supports for Instagram Business/Creator accounts.
+   */
+  async fetchPagePosts(): Promise<FacebookPagePost[]> {
+    if (!this.igUserId) return []
+
+    const fields = [
+      "id",
+      "caption",
+      "timestamp",
+      "media_type",
+      "media_url",
+      "thumbnail_url",
+      "like_count",
+      "comments_count",
+    ].join(",")
+
+    const allPosts: FacebookPagePost[] = []
+    let url: string | null =
+      `${GRAPH_API_BASE}/${this.igUserId}/media?fields=${fields}&limit=50&${this.authParams()}`
+
+    while (url) {
+      const res: Response = await fetch(url)
+      const data: any = await res.json()
+      if (data.error) {
+        console.error("Instagram fetchPagePosts media error:", data.error.message)
+        break
+      }
+
+      const mediaBatch: FacebookPagePost[] = []
+      for (const item of (data.data ?? []) as any[]) {
+        mediaBatch.push({
+          externalId:  item.id,
+          message:     item.caption || "",
+          createdTime: item.timestamp,
+          fullPicture: item.thumbnail_url || item.media_url || undefined,
+          reactions:   item.like_count ?? 0,
+          comments:    item.comments_count ?? 0,
+          shares:      0,   // will be filled with saved count below
+          impressions: 0,
+          reach:       0,
+        })
+      }
+
+      // Enrich with per-post insights (impressions, reach, saved)
+      // Uses a separate call per post — Instagram Business API supports this.
+      await Promise.all(
+        mediaBatch.map(async (post) => {
+          try {
+            const insightsUrl =
+              `${GRAPH_API_BASE}/${post.externalId}/insights` +
+              `?metric=impressions,reach,saved&${this.authParams()}`
+            const iRes: Response = await fetch(insightsUrl)
+            const iData: any = await iRes.json()
+            if (!iData.error) {
+              for (const insight of (iData.data ?? []) as { name: string; values?: { value: number }[] }[]) {
+                const val = insight.values?.[0]?.value ?? 0
+                if (insight.name === "impressions") post.impressions = Number(val)
+                if (insight.name === "reach")       post.reach       = Number(val)
+                if (insight.name === "saved")       post.shares      = Number(val)
+              }
+            }
+          } catch {
+            // Non-fatal: leave zeros if insights fail
+          }
+        })
+      )
+
+      allPosts.push(...mediaBatch)
+
+      // Instagram paging uses `after` cursor — respect it but stop at 50 total
+      url = allPosts.length < 50 ? (data.paging?.next ?? null) : null
+    }
+
+    return allPosts.sort(
+      (a, b) => new Date(b.createdTime).getTime() - new Date(a.createdTime).getTime()
+    )
   }
 
   async fetchComments(postId?: string): Promise<Comment[]> {

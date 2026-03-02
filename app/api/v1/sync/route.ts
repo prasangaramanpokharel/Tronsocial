@@ -8,6 +8,7 @@ interface SocialAccountRow {
   platform: string
   access_token: string
   page_id: string | null
+  user_id: string
 }
 
 async function resolveYouTubeAccessToken(account: SocialAccountRow): Promise<string> {
@@ -94,6 +95,65 @@ async function syncAccountAnalytics(account: SocialAccountRow): Promise<void> {
       analytics.metrics.engagement,
     ]
   )
+
+  // Sync per-post stats when the adapter supports it (currently Facebook)
+  if (typeof adapter.fetchPagePosts === "function") {
+    try {
+      const pagePosts = await adapter.fetchPagePosts()
+      for (const post of pagePosts) {
+        // Upsert the post into our posts table (keyed on external_id)
+        const rows = await query<{ id: string }>(
+          `INSERT INTO posts
+             (user_id, platform, account_ids, content, status, external_id, published_at, created_at, updated_at)
+           VALUES ($1, $2, ARRAY[$3]::text[], $4, 'published', $5, $6, NOW(), NOW())
+           ON CONFLICT (external_id) DO UPDATE SET
+             content     = EXCLUDED.content,
+             published_at = EXCLUDED.published_at,
+             updated_at  = NOW()
+           WHERE posts.external_id IS NOT NULL
+           RETURNING id`,
+          [
+            account.user_id,
+            account.platform,
+            account.account_id,
+            post.message,
+            post.externalId,
+            new Date(post.createdTime),
+          ]
+        )
+
+        const postId = rows[0]?.id
+        if (!postId) continue
+
+        // Upsert post_stats (one row per account per post, refreshed each sync)
+        await query(
+          `INSERT INTO post_stats
+             (post_id, account_id, platform, likes, comments, shares, reach, impressions, fetched_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+           ON CONFLICT (post_id, account_id) DO UPDATE SET
+             likes       = EXCLUDED.likes,
+             comments    = EXCLUDED.comments,
+             shares      = EXCLUDED.shares,
+             reach       = EXCLUDED.reach,
+             impressions = EXCLUDED.impressions,
+             fetched_at  = NOW()`,
+          [
+            postId,
+            account.account_id,
+            account.platform,
+            post.reactions,
+            post.comments,
+            post.shares,
+            post.reach,
+            post.impressions,
+          ]
+        )
+      }
+    } catch (err) {
+      // Non-fatal: page post sync failure should not fail the whole sync
+      console.error(`[sync] fetchPagePosts failed for ${account.account_id}:`, err)
+    }
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -110,7 +170,7 @@ export async function POST(req: NextRequest) {
   const userId = payload.sub
 
   const accounts = await query<SocialAccountRow>(
-    `SELECT account_id, platform, access_token, page_id
+    `SELECT account_id, platform, access_token, page_id, user_id
      FROM social_accounts
      WHERE user_id = $1
        AND connection_status = 'connected'`,

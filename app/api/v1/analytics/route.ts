@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
+import { AdapterFactory } from "@/services/api/adapters"
+import type { Platform } from "@/types/social"
 
 function rangeToInterval(range: string): string {
   if (range === "30d") return "30 days"
@@ -148,40 +150,185 @@ export async function GET(request: NextRequest) {
     }
   })
 
-  const topPostsRows = await query<{
+  // All published posts with their latest aggregated stats (LEFT JOIN so posts with no stats still appear)
+  const allPostsRows = await query<{
     id: string
     content: string
     platform: string
+    published_at: string | null
+    created_at: string
+    media_urls: string[]
     likes: string
     comments: string
     shares: string
     reach: string
+    impressions: string
   }>(
     `SELECT p.id, p.content, p.platform,
-       COALESCE(SUM(ps.likes), 0) AS likes,
-       COALESCE(SUM(ps.comments), 0) AS comments,
-       COALESCE(SUM(ps.shares), 0) AS shares,
-       COALESCE(SUM(ps.reach), 0) AS reach
+       p.published_at, p.created_at, p.media_urls,
+       COALESCE(SUM(ps.likes), 0)       AS likes,
+       COALESCE(SUM(ps.comments), 0)    AS comments,
+       COALESCE(SUM(ps.shares), 0)      AS shares,
+       COALESCE(SUM(ps.reach), 0)       AS reach,
+       COALESCE(SUM(ps.impressions), 0) AS impressions
      FROM posts p
-     JOIN post_stats ps ON ps.post_id = p.id
+     LEFT JOIN post_stats ps ON ps.post_id = p.id
      WHERE p.user_id = $1
-       AND ps.fetched_at >= NOW() - INTERVAL '${interval}'
+       AND p.status = 'published'
        ${platformFilter !== "all" ? `AND p.platform = '${platformFilter}'` : ""}
      GROUP BY p.id
-     ORDER BY (SUM(ps.likes) + SUM(ps.comments) + SUM(ps.shares)) DESC
-     LIMIT 10`,
+     ORDER BY p.published_at DESC NULLS LAST, p.created_at DESC`,
     [payload.sub]
   )
 
-  const topPosts = topPostsRows.map((row) => ({
+  const allPosts: {
+    id: string
+    content: string
+    platform: string
+    publishedAt: string
+    mediaUrls: string[]
+    likes: number
+    comments: number
+    shares: number
+    reach: number
+    impressions: number
+  }[] = allPostsRows.map((row) => ({
     id: row.id,
     content: row.content,
     platform: row.platform,
+    publishedAt: row.published_at ?? row.created_at,
+    mediaUrls: row.media_urls ?? [],
     likes: parseInt(row.likes, 10),
     comments: parseInt(row.comments, 10),
     shares: parseInt(row.shares, 10),
     reach: parseInt(row.reach, 10),
+    impressions: parseInt(row.impressions, 10),
   }))
+
+  // Live fallback: if DB has no posts yet, fetch directly from platform adapters
+  if (allPosts.length === 0) {
+    const connectedAccounts = await query<{
+      account_id: string
+      platform: string
+      access_token: string
+      page_id: string | null
+    }>(
+      `SELECT account_id, platform, access_token, page_id
+       FROM social_accounts
+       WHERE user_id = $1 AND connection_status = 'connected'
+       ${platformFilter !== "all" ? `AND platform = '${platformFilter}'` : ""}`,
+      [payload.sub]
+    )
+
+    for (const account of connectedAccounts) {
+      try {
+        // YouTube stores a refresh token — exchange it for a short-lived access token
+        let effectiveToken = account.access_token
+        if (account.platform === "youtube") {
+          const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
+          const clientSecret = process.env.YOUTUBE_CLIENT_SECRET
+          if (clientId && clientSecret) {
+            const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: new URLSearchParams({
+                client_id: clientId,
+                client_secret: clientSecret,
+                refresh_token: account.access_token,
+                grant_type: "refresh_token",
+              }),
+            })
+            const tokenData = await tokenRes.json()
+            if (!tokenData.error) effectiveToken = tokenData.access_token as string
+          }
+        }
+
+        const adapter = AdapterFactory.getAdapter(
+          account.platform as Platform,
+          effectiveToken,
+          account.account_id,
+          account.page_id ?? undefined
+        )
+        if (adapter.fetchPagePosts) {
+          const livePosts = await adapter.fetchPagePosts()
+          for (const post of livePosts) {
+            allPosts.push({
+              id: post.externalId,
+              content: post.message,
+              platform: account.platform,
+              publishedAt: post.createdTime,
+              mediaUrls: post.fullPicture ? [post.fullPicture] : [],
+              likes: post.reactions,
+              comments: post.comments,
+              shares: post.shares,
+              reach: post.reach,
+              impressions: post.impressions,
+            })
+          }
+        }
+      } catch (err) {
+        console.error(`Live post fallback failed for ${account.account_id}:`, err)
+      }
+    }
+
+    // Sort live posts by date descending
+    allPosts.sort(
+      (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+    )
+  }
+
+  // Live metrics fallback: aggregate from live posts when DB analytics are empty
+  const metricsAreEmpty =
+    metrics.likes === 0 &&
+    metrics.comments === 0 &&
+    metrics.shares === 0 &&
+    metrics.reach === 0 &&
+    metrics.impressions === 0
+
+  if (metricsAreEmpty && allPosts.length > 0) {
+    for (const post of allPosts) {
+      metrics.likes += post.likes
+      metrics.comments += post.comments
+      metrics.shares += post.shares
+      metrics.reach += post.reach
+      metrics.impressions += post.impressions
+      // For YouTube, impressions = view count — surface it in the Views metric too
+      if (post.platform === "youtube") metrics.views += post.impressions
+    }
+  }
+
+  // Enrich platformStats reach/views/engagement from live posts when DB has no analytics
+  if (allPosts.length > 0) {
+    const liveStatsByPlatform: Record<string, { likes: number; comments: number; shares: number; reach: number; views: number }> = {}
+    for (const post of allPosts) {
+      if (!liveStatsByPlatform[post.platform]) {
+        liveStatsByPlatform[post.platform] = { likes: 0, comments: 0, shares: 0, reach: 0, views: 0 }
+      }
+      const s = liveStatsByPlatform[post.platform]
+      s.likes += post.likes
+      s.comments += post.comments
+      s.shares += post.shares
+      s.reach += post.reach
+      s.views += post.impressions // impressions = views for YouTube; for FB this is a good proxy
+    }
+
+    for (const stat of platformStats) {
+      const live = liveStatsByPlatform[stat.platform]
+      if (!live) continue
+      if (stat.reach === 0) stat.reach = live.reach
+      if (stat.views === 0) stat.views = live.views
+      if (stat.engagement === 0) {
+        const interactions = live.likes + live.comments + live.shares
+        const base = live.views > 0 ? live.views : live.reach
+        stat.engagement = base > 0 ? Math.round((interactions / base) * 100 * 10) / 10 : 0
+      }
+    }
+  }
+
+  // Top posts = top 5 by engagement from allPosts (no extra DB query needed)
+  const topPosts = [...allPosts]
+    .sort((a, b) => (b.likes + b.comments + b.shares) - (a.likes + a.comments + a.shares))
+    .slice(0, 5)
 
   const trendsRows = await query<{
     date: string
@@ -227,5 +374,5 @@ export async function GET(request: NextRequest) {
     youtube: vals.youtube || 0,
   }))
 
-  return NextResponse.json({ metrics, platformStats, topPosts, trends })
+  return NextResponse.json({ metrics, platformStats, topPosts, allPosts, trends })
 }

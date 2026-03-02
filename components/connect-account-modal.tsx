@@ -93,7 +93,7 @@ export function ConnectAccountModal({
       }
       const redirectUri = `${window.location.origin}/api/v1/auth/callback/facebook`
       const scope =
-        "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,pages_read_user_content"
+        "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,pages_read_user_content,read_insights"
       oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scope}&response_type=code`
     } else if (selectedPlatform === "instagram") {
       const appId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID
