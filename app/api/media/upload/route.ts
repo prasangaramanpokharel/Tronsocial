@@ -21,10 +21,16 @@ export async function POST(request: NextRequest) {
     }
 
     // Validate file type
-    const allowedTypes = ["image/jpeg", "image/png", "image/gif", "image/webp", "video/mp4", "video/quicktime"]
-    if (!allowedTypes.includes(file.type)) {
+    const allowedTypes = [
+      "image/jpeg", "image/png", "image/gif", "image/webp",
+      "video/mp4", "video/quicktime", "video/x-msvideo", "video/webm",
+      "video/x-matroska", "video/mpeg", "video/3gpp",
+    ]
+    const allowedExts = /\.(jpg|jpeg|png|gif|webp|mp4|mov|avi|webm|mkv|mpeg|3gp)$/i
+    const typeOk = allowedTypes.includes(file.type) || allowedExts.test(file.name)
+    if (!typeOk) {
       return NextResponse.json(
-        { message: "Invalid file type. Only images and videos are allowed." },
+        { message: "Invalid file type. Supported: JPG, PNG, GIF, WebP, MP4, MOV, AVI, WebM, MKV." },
         { status: 400 }
       )
     }

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useRef, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
@@ -28,6 +28,9 @@ import {
   MoreHorizontal,
   ThumbsUp,
   Bookmark,
+  Film,
+  Upload,
+  FileVideo,
 } from "lucide-react"
 import { Platform, MediaSource } from "@/types/social"
 import { useAccounts } from "@/contexts/AccountsContext"
@@ -42,8 +45,28 @@ const platformInfo = {
   youtube: { name: "YouTube", color: "bg-red-600", textColor: "text-red-600" },
 }
 
-// Simple emoji picker subset
 const EMOJIS = ["😀","😂","😍","🔥","👍","🎉","💯","✨","🙌","❤️","😎","🚀","💡","🌟","👀","😮","🤔","💪","🎯","📱"]
+
+const ACCEPTED_TYPES = [
+  "image/jpeg", "image/png", "image/gif", "image/webp",
+  "video/mp4", "video/quicktime", "video/x-msvideo", "video/webm",
+  "video/x-matroska", "video/mpeg", "video/3gpp",
+]
+
+const ACCEPTED_ATTR = "image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/x-msvideo,video/webm,video/x-matroska,video/mpeg,video/3gpp,.jpg,.jpeg,.png,.gif,.webp,.mp4,.mov,.avi,.webm,.mkv,.mpeg,.3gp"
+
+function isVideo(file: File) {
+  return file.type.startsWith("video/") || /\.(mp4|mov|avi|webm|mkv|mpeg|3gp)$/i.test(file.name)
+}
+
+function isImage(file: File) {
+  return file.type.startsWith("image/") || /\.(jpg|jpeg|png|gif|webp)$/i.test(file.name)
+}
+
+function formatBytes(bytes: number) {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
 
 export default function ComposerPage() {
   const { accounts, updateAccount } = useAccounts()
@@ -61,6 +84,18 @@ export default function ComposerPage() {
   const [tagInput, setTagInput] = useState("")
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const [emojiOpen, setEmojiOpen] = useState(false)
+  const [isDragging, setIsDragging] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const dropZoneRef = useRef<HTMLDivElement>(null)
+  const previewObjectUrls = useRef<Map<string, string>>(new Map())
+
+  const getObjectUrl = useCallback((file: File) => {
+    const key = `${file.name}_${file.size}_${file.lastModified}`
+    if (!previewObjectUrls.current.has(key)) {
+      previewObjectUrls.current.set(key, URL.createObjectURL(file))
+    }
+    return previewObjectUrls.current.get(key)!
+  }, [])
 
   const showNotification = (type: "success" | "error", message: string) => {
     setNotification({ type, message })
@@ -68,6 +103,8 @@ export default function ComposerPage() {
   }
 
   const resetForm = () => {
+    previewObjectUrls.current.forEach((url) => URL.revokeObjectURL(url))
+    previewObjectUrls.current.clear()
     setContent("")
     setSelectedAccountId("")
     setMediaFiles([])
@@ -78,14 +115,53 @@ export default function ComposerPage() {
     setScheduleOpen(false)
   }
 
-  const handleMediaUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      setMediaFiles((prev) => [...prev, ...Array.from(e.target.files!)])
-    }
+  const addFiles = (incoming: File[]) => {
+    const valid = incoming.filter((f) => {
+      const ok = ACCEPTED_TYPES.includes(f.type) || isVideo(f) || isImage(f)
+      if (!ok) showNotification("error", `"${f.name}" is not a supported file type`)
+      return ok
+    })
+    if (valid.length === 0) return
+    setMediaFiles((prev) => {
+      const existing = new Set(prev.map((f) => `${f.name}_${f.size}`))
+      return [...prev, ...valid.filter((f) => !existing.has(`${f.name}_${f.size}`))]
+    })
+  }
+
+  const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) addFiles(Array.from(e.target.files))
+    e.target.value = ""
   }
 
   const handleRemoveMedia = (index: number) => {
-    setMediaFiles((prev) => prev.filter((_, i) => i !== index))
+    setMediaFiles((prev) => {
+      const file = prev[index]
+      const key = `${file.name}_${file.size}_${file.lastModified}`
+      const url = previewObjectUrls.current.get(key)
+      if (url) { URL.revokeObjectURL(url); previewObjectUrls.current.delete(key) }
+      return prev.filter((_, i) => i !== index)
+    })
+  }
+
+  const handleDragEnter = (e: React.DragEvent) => {
+    e.preventDefault(); e.stopPropagation()
+    setIsDragging(true)
+  }
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault(); e.stopPropagation()
+    setIsDragging(true)
+  }
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault(); e.stopPropagation()
+    if (dropZoneRef.current && !dropZoneRef.current.contains(e.relatedTarget as Node)) {
+      setIsDragging(false)
+    }
+  }
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault(); e.stopPropagation()
+    setIsDragging(false)
+    const dropped = Array.from(e.dataTransfer.files)
+    if (dropped.length > 0) addFiles(dropped)
   }
 
   const handleAddTag = () => {
@@ -97,24 +173,13 @@ export default function ComposerPage() {
   }
 
   const handleTagKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" || e.key === ",") {
-      e.preventDefault()
-      handleAddTag()
-    }
+    if (e.key === "Enter" || e.key === ",") { e.preventDefault(); handleAddTag() }
   }
 
-  const handleRemoveTag = (tag: string) => {
-    setTags((prev) => prev.filter((t) => t !== tag))
-  }
+  const handleRemoveTag = (tag: string) => setTags((prev) => prev.filter((t) => t !== tag))
 
-  const insertEmoji = (emoji: string) => {
-    setContent((prev) => prev + emoji)
-    setEmojiOpen(false)
-  }
-
-  const insertHashtag = () => {
-    setContent((prev) => prev + " #")
-  }
+  const insertEmoji = (emoji: string) => { setContent((prev) => prev + emoji); setEmojiOpen(false) }
+  const insertHashtag = () => setContent((prev) => prev + " #")
 
   const buildTokenMaps = (ids: string[]) => {
     const accountTokens: Record<string, string> = {}
@@ -140,34 +205,31 @@ export default function ComposerPage() {
     }
   }
 
+  const uploadAllMedia = async () => {
+    const urls: string[] = []
+    for (const file of mediaFiles) {
+      const { url } = await uploadMedia(file)
+      urls.push(url)
+    }
+    return urls
+  }
+
   const handleSchedule = async () => {
     if (!content || !selectedAccountId || !scheduledDate || !scheduledTime) return
-    setIsScheduling(true)
-    setScheduleOpen(false)
+    setIsScheduling(true); setScheduleOpen(false)
     try {
-      const mediaUrls: string[] = []
-      for (const file of mediaFiles) {
-        const { url } = await uploadMedia(file)
-        mediaUrls.push(url)
-      }
+      const mediaUrls = await uploadAllMedia()
       const firstAccount = accounts.find((acc) => acc.accountId === selectedAccountId)!
       const scheduledAt = new Date(`${scheduledDate}T${scheduledTime}`)
       const ids = [selectedAccountId]
       const { accountTokens, accountRefreshTokens, accountTokenExpiries } = buildTokenMaps(ids)
       const results = await publishPost({
-        accountIds: ids,
-        accountTokens,
-        accountRefreshTokens,
-        accountTokenExpiries,
-        platform: firstAccount.platform,
-        content,
+        accountIds: ids, accountTokens, accountRefreshTokens, accountTokenExpiries,
+        platform: firstAccount.platform, content,
         tags: tags.length > 0 ? tags : undefined,
         mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
-        mediaSource,
-        scheduledAt,
-        status: "scheduled",
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        mediaSource, scheduledAt, status: "scheduled",
+        createdAt: new Date(), updatedAt: new Date(),
       })
       persistRefreshedTokens(results)
       const failed = results.filter((r) => r.status === "failed")
@@ -182,36 +244,24 @@ export default function ComposerPage() {
       }
     } catch (error) {
       showNotification("error", error instanceof Error ? error.message : "Failed to schedule post")
-    } finally {
-      setIsScheduling(false)
-    }
+    } finally { setIsScheduling(false) }
   }
 
   const handlePublishNow = async () => {
     if (!content || !selectedAccountId) return
     setIsPublishing(true)
     try {
-      const mediaUrls: string[] = []
-      for (const file of mediaFiles) {
-        const { url } = await uploadMedia(file)
-        mediaUrls.push(url)
-      }
+      const mediaUrls = await uploadAllMedia()
       const firstAccount = accounts.find((acc) => acc.accountId === selectedAccountId)!
       const ids = [selectedAccountId]
       const { accountTokens, accountRefreshTokens, accountTokenExpiries } = buildTokenMaps(ids)
       const results = await publishPost({
-        accountIds: ids,
-        accountTokens,
-        accountRefreshTokens,
-        accountTokenExpiries,
-        platform: firstAccount.platform,
-        content,
+        accountIds: ids, accountTokens, accountRefreshTokens, accountTokenExpiries,
+        platform: firstAccount.platform, content,
         tags: tags.length > 0 ? tags : undefined,
         mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
-        mediaSource,
-        status: "published",
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        mediaSource, status: "published",
+        createdAt: new Date(), updatedAt: new Date(),
       })
       persistRefreshedTokens(results)
       const failed = results.filter((r) => r.status === "failed")
@@ -226,9 +276,7 @@ export default function ComposerPage() {
       }
     } catch (error) {
       showNotification("error", error instanceof Error ? error.message : "Failed to publish post")
-    } finally {
-      setIsPublishing(false)
-    }
+    } finally { setIsPublishing(false) }
   }
 
   const handleSaveDraft = async () => {
@@ -239,87 +287,65 @@ export default function ComposerPage() {
       const ids = [selectedAccountId]
       const { accountTokens, accountRefreshTokens, accountTokenExpiries } = buildTokenMaps(ids)
       const results = await publishPost({
-        accountIds: ids,
-        accountTokens,
-        accountRefreshTokens,
-        accountTokenExpiries,
-        platform: firstAccount.platform,
-        content,
+        accountIds: ids, accountTokens, accountRefreshTokens, accountTokenExpiries,
+        platform: firstAccount.platform, content,
         tags: tags.length > 0 ? tags : undefined,
-        mediaUrls: [],
-        mediaSource,
-        status: "draft",
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        mediaUrls: [], mediaSource, status: "draft",
+        createdAt: new Date(), updatedAt: new Date(),
       })
       persistRefreshedTokens(results)
       showNotification("success", "Saved as draft!")
       resetForm()
     } catch (error) {
       showNotification("error", error instanceof Error ? error.message : "Failed to save draft")
-    } finally {
-      setIsSavingDraft(false)
-    }
+    } finally { setIsSavingDraft(false) }
   }
 
   const charCount = content.length
   const maxChars = 2200
-
   const hasConnectedAccounts = accounts.length > 0
   const selectedAccount = accounts.find((acc) => acc.accountId === selectedAccountId)
   const hasYouTubeSelected = selectedAccount?.platform === "youtube"
   const canPublish = content.trim().length > 0 && !!selectedAccountId
   const canSchedule = canPublish && scheduledDate !== "" && scheduledTime !== ""
 
-  // Preview: get first media file object URL
-  const previewImageUrl = mediaFiles.length > 0 && mediaFiles[0].type.startsWith("image/")
-    ? URL.createObjectURL(mediaFiles[0])
-    : null
+  const firstImage = mediaFiles.find(isImage)
+  const firstVideo = mediaFiles.find(isVideo)
+  const previewImageUrl = firstImage ? getObjectUrl(firstImage) : null
+  const previewVideoUrl = firstVideo ? getObjectUrl(firstVideo) : null
 
   const now = new Date()
   const timeLabel = `Today at ${now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+  const videoCount = mediaFiles.filter(isVideo).length
+  const imageCount = mediaFiles.filter(isImage).length
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)]">
-      {/* Notification bar */}
       {notification && (
-        <div
-          className={`flex items-center gap-3 px-6 py-3 text-sm shrink-0 ${
-            notification.type === "success"
-              ? "bg-green-500/10 text-green-700 dark:text-green-400 border-b border-green-500/20"
-              : "bg-red-500/10 text-red-700 dark:text-red-400 border-b border-red-500/20"
-          }`}
-        >
-          {notification.type === "success" ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-          ) : (
-            <XCircle className="h-4 w-4 shrink-0" />
-          )}
+        <div className={`flex items-center gap-3 px-6 py-3 text-sm shrink-0 ${
+          notification.type === "success"
+            ? "bg-green-500/10 text-green-700 dark:text-green-400 border-b border-green-500/20"
+            : "bg-red-500/10 text-red-700 dark:text-red-400 border-b border-red-500/20"
+        }`}>
+          {notification.type === "success" ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <XCircle className="h-4 w-4 shrink-0" />}
           <span className="flex-1">{notification.message}</span>
-          <button onClick={() => setNotification(null)}>
-            <X className="h-3.5 w-3.5 opacity-60 hover:opacity-100" />
-          </button>
+          <button onClick={() => setNotification(null)}><X className="h-3.5 w-3.5 opacity-60 hover:opacity-100" /></button>
         </div>
       )}
 
-      {/* Main two-panel area */}
       <div className="flex flex-1 min-h-0 divide-x divide-border">
 
-        {/* LEFT PANEL — Compose */}
+        {/* LEFT PANEL */}
         <div className="flex flex-col flex-1 min-w-0">
-          {/* Panel header */}
           <div className="px-6 py-4 border-b shrink-0">
             <h1 className="text-lg font-semibold tracking-tight">Create a post</h1>
           </div>
 
-          {/* Scrollable compose body */}
           <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
 
-            {/* Publish to — account dropdown */}
+            {/* Account selector */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Publish to
-              </Label>
+              <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Publish to</Label>
               {!hasConnectedAccounts ? (
                 <div className="rounded-lg border-2 border-dashed border-border p-5 text-center">
                   <div className="flex justify-center gap-2 mb-3 opacity-40">
@@ -329,10 +355,7 @@ export default function ComposerPage() {
                   </div>
                   <p className="text-sm text-muted-foreground mb-3">No accounts connected yet</p>
                   <Link href="/dashboard/accounts">
-                    <Button size="sm" variant="outline">
-                      <Plus className="mr-1.5 h-3.5 w-3.5" />
-                      Connect Account
-                    </Button>
+                    <Button size="sm" variant="outline"><Plus className="mr-1.5 h-3.5 w-3.5" />Connect Account</Button>
                   </Link>
                 </div>
               ) : (
@@ -365,9 +388,7 @@ export default function ComposerPage() {
                             <SelectItem key={acc.accountId} value={acc.accountId}>
                               <div className="flex items-center gap-2">
                                 <span className="font-medium">{acc.displayName}</span>
-                                {acc.username && (
-                                  <span className="text-muted-foreground text-xs">@{acc.username}</span>
-                                )}
+                                {acc.username && <span className="text-muted-foreground text-xs">@{acc.username}</span>}
                               </div>
                             </SelectItem>
                           ))}
@@ -379,53 +400,109 @@ export default function ComposerPage() {
               )}
             </div>
 
-            {/* Post textarea */}
+            {/* Post textarea + drag-drop zone */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Your post
-              </Label>
-              <div className="rounded-lg border bg-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-0 transition-shadow">
+              <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Your post</Label>
+              <div
+                ref={dropZoneRef}
+                onDragEnter={handleDragEnter}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                className={`rounded-lg border bg-background transition-all focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-0 ${
+                  isDragging ? "border-primary border-dashed bg-primary/5 ring-2 ring-primary ring-offset-0" : ""
+                }`}
+              >
+                {isDragging && (
+                  <div className="absolute inset-0 z-10 flex flex-col items-center justify-center pointer-events-none rounded-lg">
+                    <Upload className="h-8 w-8 text-primary mb-2" />
+                    <p className="text-sm font-medium text-primary">Drop files to attach</p>
+                  </div>
+                )}
+
                 <Textarea
                   placeholder="What's on your mind? Write something engaging…"
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
-                  className="min-h-[180px] resize-none border-0 shadow-none focus-visible:ring-0 text-sm rounded-none rounded-t-lg bg-transparent"
+                  className="min-h-[160px] resize-none border-0 shadow-none focus-visible:ring-0 text-sm rounded-none rounded-t-lg bg-transparent"
                 />
 
-                {/* Media preview strip */}
+                {/* Media previews */}
                 {mediaFiles.length > 0 && (
-                  <div className="px-3 pb-2 flex gap-2 flex-wrap">
-                    {mediaFiles.map((file, index) => (
-                      <div key={index} className="relative group w-16 h-16 shrink-0">
-                        <div className="w-full h-full rounded-md bg-muted overflow-hidden border">
-                          {file.type.startsWith("image/") ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={URL.createObjectURL(file)}
-                              alt={file.name}
-                              className="w-full h-full object-cover"
-                            />
+                  <div className="px-3 pb-2">
+                    <div className="flex gap-2 flex-wrap">
+                      {mediaFiles.map((file, index) => (
+                        <div key={index} className="relative group shrink-0">
+                          {isImage(file) ? (
+                            <div className="w-20 h-20 rounded-md overflow-hidden border bg-muted">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={getObjectUrl(file)} alt={file.name} className="w-full h-full object-cover" />
+                            </div>
+                          ) : isVideo(file) ? (
+                            <div className="w-20 h-20 rounded-md overflow-hidden border bg-black relative">
+                              <video
+                                src={getObjectUrl(file)}
+                                className="w-full h-full object-cover opacity-80"
+                                muted
+                                preload="metadata"
+                              />
+                              <div className="absolute inset-0 flex items-center justify-center">
+                                <Film className="h-6 w-6 text-white drop-shadow" />
+                              </div>
+                            </div>
                           ) : (
-                            <div className="w-full h-full flex items-center justify-center">
-                              <ImageIcon className="h-5 w-5 text-muted-foreground" />
+                            <div className="w-20 h-20 rounded-md border bg-muted flex items-center justify-center">
+                              <FileVideo className="h-6 w-6 text-muted-foreground" />
                             </div>
                           )}
+                          <div className="absolute bottom-0 left-0 right-0 bg-black/60 rounded-b-md px-1 py-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <p className="text-[9px] text-white truncate">{formatBytes(file.size)}</p>
+                          </div>
+                          <button
+                            onClick={() => handleRemoveMedia(index)}
+                            className="absolute -top-1.5 -right-1.5 p-0.5 bg-destructive text-destructive-foreground rounded-full opacity-0 group-hover:opacity-100 transition-opacity shadow-sm z-10"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
                         </div>
-                        <button
-                          onClick={() => handleRemoveMedia(index)}
-                          className="absolute -top-1 -right-1 p-0.5 bg-destructive text-destructive-foreground rounded-full opacity-0 group-hover:opacity-100 transition-opacity shadow-sm"
-                        >
-                          <X className="h-2.5 w-2.5" />
-                        </button>
-                      </div>
-                    ))}
+                      ))}
+
+                      {/* Add more button */}
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="w-20 h-20 rounded-md border-2 border-dashed border-border hover:border-primary/60 hover:bg-accent/50 flex flex-col items-center justify-center gap-1 transition-colors shrink-0"
+                      >
+                        <Plus className="h-5 w-5 text-muted-foreground" />
+                        <span className="text-[10px] text-muted-foreground">Add</span>
+                      </button>
+                    </div>
+
+                    {/* Summary line */}
+                    <p className="text-[11px] text-muted-foreground mt-2">
+                      {imageCount > 0 && `${imageCount} image${imageCount > 1 ? "s" : ""}`}
+                      {imageCount > 0 && videoCount > 0 && " · "}
+                      {videoCount > 0 && `${videoCount} video${videoCount > 1 ? "s" : ""}`}
+                      {" attached"}
+                    </p>
                   </div>
                 )}
 
-                {/* Toolbar row */}
+                {/* Drag hint when no files */}
+                {mediaFiles.length === 0 && (
+                  <div
+                    onClick={() => fileInputRef.current?.click()}
+                    className="mx-3 mb-2 rounded-md border-2 border-dashed border-border/60 hover:border-primary/40 hover:bg-accent/30 transition-colors cursor-pointer py-4 flex flex-col items-center gap-1.5"
+                  >
+                    <Upload className="h-5 w-5 text-muted-foreground/60" />
+                    <p className="text-xs text-muted-foreground">Drag & drop or click to add photos/videos</p>
+                    <p className="text-[10px] text-muted-foreground/60">JPG, PNG, GIF, WebP, MP4, MOV, AVI, WebM, MKV</p>
+                  </div>
+                )}
+
+                {/* Toolbar */}
                 <div className="flex items-center justify-between px-3 py-2 border-t">
                   <div className="flex items-center gap-0.5">
-                    {/* Emoji */}
                     <Popover open={emojiOpen} onOpenChange={setEmojiOpen}>
                       <PopoverTrigger asChild>
                         <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground" title="Insert emoji">
@@ -447,61 +524,52 @@ export default function ComposerPage() {
                       </PopoverContent>
                     </Popover>
 
-                    {/* Hashtag */}
                     <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground" title="Insert hashtag" onClick={insertHashtag}>
                       <Hash className="h-4 w-4" />
                     </Button>
 
-                    {/* Media upload */}
-                    <label title="Upload media">
-                      <input
-                        type="file"
-                        multiple
-                        accept="image/*,video/*"
-                        onChange={handleMediaUpload}
-                        className="hidden"
-                      />
-                      <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground cursor-pointer" asChild>
-                        <span>
-                          <ImageIcon className="h-4 w-4" />
-                        </span>
-                      </Button>
-                    </label>
+                    <Button
+                      variant="ghost" size="sm"
+                      className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
+                      title="Attach media"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <ImageIcon className="h-4 w-4" />
+                    </Button>
 
-                    {/* Cloud media source */}
                     <Select value={mediaSource} onValueChange={(v) => setMediaSource(v as MediaSource)}>
                       <SelectTrigger className="h-8 w-8 border-0 shadow-none p-0 text-muted-foreground hover:text-foreground [&>svg]:hidden focus:ring-0" title="Media source">
                         <Cloud className="h-4 w-4" />
                       </SelectTrigger>
                       <SelectContent align="start">
                         <SelectItem value="local">
-                          <div className="flex items-center gap-2 text-xs">
-                            <HardDrive className="h-3.5 w-3.5" />
-                            Local Upload
-                          </div>
+                          <div className="flex items-center gap-2 text-xs"><HardDrive className="h-3.5 w-3.5" />Local Upload</div>
                         </SelectItem>
                         <SelectItem value="google-drive">
-                          <div className="flex items-center gap-2 text-xs">
-                            <Cloud className="h-3.5 w-3.5" />
-                            Google Drive
-                          </div>
+                          <div className="flex items-center gap-2 text-xs"><Cloud className="h-3.5 w-3.5" />Google Drive</div>
                         </SelectItem>
                         <SelectItem value="dropbox">
-                          <div className="flex items-center gap-2 text-xs">
-                            <Cloud className="h-3.5 w-3.5" />
-                            Dropbox
-                          </div>
+                          <div className="flex items-center gap-2 text-xs"><Cloud className="h-3.5 w-3.5" />Dropbox</div>
                         </SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
 
-                  {/* Char count */}
                   <span className={`text-xs tabular-nums ${charCount > maxChars ? "text-destructive font-medium" : "text-muted-foreground"}`}>
                     {charCount} / {maxChars}
                   </span>
                 </div>
               </div>
+
+              {/* Hidden file input */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept={ACCEPTED_ATTR}
+                onChange={handleFileInput}
+                className="hidden"
+              />
             </div>
 
             {/* YouTube tags */}
@@ -512,10 +580,7 @@ export default function ComposerPage() {
                   <span className="text-sm font-semibold text-red-600 dark:text-red-400">YouTube Options</span>
                 </div>
                 <div>
-                  <Label className="text-xs font-medium flex items-center gap-1 mb-2">
-                    <Tag className="h-3 w-3" />
-                    Tags
-                  </Label>
+                  <Label className="text-xs font-medium flex items-center gap-1 mb-2"><Tag className="h-3 w-3" />Tags</Label>
                   <div className="flex gap-2">
                     <Input
                       value={tagInput}
@@ -525,9 +590,7 @@ export default function ComposerPage() {
                       placeholder="Add a tag and press Enter"
                       className="flex-1 h-8 text-sm"
                     />
-                    <Button type="button" variant="outline" size="sm" className="h-8" onClick={handleAddTag}>
-                      Add
-                    </Button>
+                    <Button type="button" variant="outline" size="sm" className="h-8" onClick={handleAddTag}>Add</Button>
                   </div>
                   {tags.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mt-2">
@@ -541,18 +604,15 @@ export default function ComposerPage() {
                       ))}
                     </div>
                   )}
-                  <p className="text-xs text-muted-foreground mt-1.5">
-                    Up to 500 characters total. Separate with Enter or comma.
-                  </p>
+                  <p className="text-xs text-muted-foreground mt-1.5">Up to 500 characters total. Separate with Enter or comma.</p>
                 </div>
-                <p className="text-xs text-muted-foreground">YouTube requires a video file. Use the media button above to attach one.</p>
+                <p className="text-xs text-muted-foreground">YouTube requires a video file. Use the media area above to attach one.</p>
               </div>
             )}
           </div>
 
-          {/* BOTTOM ACTION BAR */}
+          {/* BOTTOM BAR */}
           <div className="shrink-0 border-t bg-background px-6 py-3 flex items-center justify-between gap-3">
-            {/* Save as draft */}
             <button
               onClick={handleSaveDraft}
               disabled={isSavingDraft || !canPublish}
@@ -562,19 +622,11 @@ export default function ComposerPage() {
             </button>
 
             <div className="flex items-center gap-2">
-              {/* Schedule for later — opens popover */}
               <Popover open={scheduleOpen} onOpenChange={setScheduleOpen}>
                 <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="gap-1.5 h-9"
-                    disabled={!canPublish || isPublishing || isScheduling}
-                  >
+                  <Button variant="outline" size="sm" className="gap-1.5 h-9" disabled={!canPublish || isPublishing || isScheduling}>
                     <Calendar className="h-3.5 w-3.5" />
-                    {scheduledDate && scheduledTime
-                      ? `${scheduledDate} ${scheduledTime}`
-                      : "Schedule for later"}
+                    {scheduledDate && scheduledTime ? `${scheduledDate} ${scheduledTime}` : "Schedule for later"}
                     <ChevronDown className="h-3.5 w-3.5 opacity-60" />
                   </Button>
                 </PopoverTrigger>
@@ -585,32 +637,17 @@ export default function ComposerPage() {
                       <Label className="text-xs font-medium mb-1.5 block">Date</Label>
                       <div className="relative">
                         <Calendar className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-                        <Input
-                          type="date"
-                          value={scheduledDate}
-                          onChange={(e) => setScheduledDate(e.target.value)}
-                          className="pl-8 h-9 text-sm"
-                        />
+                        <Input type="date" value={scheduledDate} onChange={(e) => setScheduledDate(e.target.value)} className="pl-8 h-9 text-sm" />
                       </div>
                     </div>
                     <div>
                       <Label className="text-xs font-medium mb-1.5 block">Time</Label>
                       <div className="relative">
                         <Clock className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-                        <Input
-                          type="time"
-                          value={scheduledTime}
-                          onChange={(e) => setScheduledTime(e.target.value)}
-                          className="pl-8 h-9 text-sm"
-                        />
+                        <Input type="time" value={scheduledTime} onChange={(e) => setScheduledTime(e.target.value)} className="pl-8 h-9 text-sm" />
                       </div>
                     </div>
-                    <Button
-                      onClick={handleSchedule}
-                      disabled={isScheduling || isPublishing || !canSchedule}
-                      className="w-full gap-2"
-                      size="sm"
-                    >
+                    <Button onClick={handleSchedule} disabled={isScheduling || isPublishing || !canSchedule} className="w-full gap-2" size="sm">
                       <Calendar className="h-3.5 w-3.5" />
                       {isScheduling ? "Scheduling…" : "Confirm Schedule"}
                     </Button>
@@ -618,7 +655,6 @@ export default function ComposerPage() {
                 </PopoverContent>
               </Popover>
 
-              {/* Post now */}
               <Button
                 onClick={handlePublishNow}
                 disabled={isPublishing || isScheduling || !canPublish}
@@ -631,7 +667,7 @@ export default function ComposerPage() {
           </div>
         </div>
 
-        {/* RIGHT PANEL — Live preview */}
+        {/* RIGHT PANEL — Preview */}
         <div className="w-[380px] shrink-0 flex flex-col bg-muted/20">
           <div className="px-6 py-4 border-b shrink-0">
             <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Preview</h2>
@@ -648,24 +684,16 @@ export default function ComposerPage() {
               </div>
             ) : (
               <div className="w-full max-w-[320px]">
-                {/* Platform label */}
                 <div className="flex items-center gap-2 mb-3">
                   <PlatformIcon platform={selectedAccount.platform} size={15} />
                   <span className="text-xs font-semibold text-muted-foreground capitalize">{selectedAccount.platform} Preview</span>
                 </div>
 
-                {/* Post card */}
                 <div className="rounded-xl border bg-background shadow-sm overflow-hidden">
-                  {/* Card header */}
                   <div className="flex items-start gap-2.5 p-3.5">
-                    {/* Avatar */}
                     {selectedAccount.avatarUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={selectedAccount.avatarUrl}
-                        alt={selectedAccount.displayName ?? ""}
-                        className="w-9 h-9 rounded-full shrink-0 object-cover"
-                      />
+                      <img src={selectedAccount.avatarUrl} alt={selectedAccount.displayName ?? ""} className="w-9 h-9 rounded-full shrink-0 object-cover" />
                     ) : (
                       <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary/40 to-primary/80 shrink-0 flex items-center justify-center text-xs font-bold text-primary-foreground">
                         {selectedAccount.displayName?.[0]?.toUpperCase() ?? "?"}
@@ -678,32 +706,34 @@ export default function ComposerPage() {
                     <MoreHorizontal className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
                   </div>
 
-                  {/* Post content */}
                   <div className="px-3.5 pb-3">
                     <p className="text-sm leading-relaxed whitespace-pre-wrap break-words text-foreground">
-                      {content || (
-                        <span className="text-muted-foreground/50 italic">Your post content will appear here…</span>
-                      )}
+                      {content || <span className="text-muted-foreground/50 italic">Your post content will appear here…</span>}
                     </p>
                   </div>
 
-                  {/* Media preview */}
-                  {previewImageUrl && (
-                    <div className="aspect-video w-full bg-muted overflow-hidden">
+                  {/* Media preview in card */}
+                  {previewVideoUrl ? (
+                    <div className="aspect-video w-full bg-black overflow-hidden relative">
+                      <video src={previewVideoUrl} className="w-full h-full object-contain" muted controls preload="metadata" />
+                      {mediaFiles.length > 1 && (
+                        <div className="absolute top-2 right-2 bg-black/70 text-white text-[10px] font-medium px-1.5 py-0.5 rounded-full">
+                          +{mediaFiles.length - 1} more
+                        </div>
+                      )}
+                    </div>
+                  ) : previewImageUrl ? (
+                    <div className="aspect-video w-full bg-muted overflow-hidden relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={previewImageUrl} alt="Media preview" className="w-full h-full object-cover" />
+                      {mediaFiles.length > 1 && (
+                        <div className="absolute top-2 right-2 bg-black/70 text-white text-[10px] font-medium px-1.5 py-0.5 rounded-full">
+                          +{mediaFiles.length - 1} more
+                        </div>
+                      )}
                     </div>
-                  )}
-                  {mediaFiles.length > 0 && !previewImageUrl && (
-                    <div className="aspect-video w-full bg-muted flex items-center justify-center">
-                      <div className="text-center">
-                        <ImageIcon className="h-8 w-8 text-muted-foreground mx-auto mb-1" />
-                        <p className="text-xs text-muted-foreground">{mediaFiles.length} file{mediaFiles.length > 1 ? "s" : ""} attached</p>
-                      </div>
-                    </div>
-                  )}
+                  ) : null}
 
-                  {/* Action bar — platform-specific */}
                   <div className="px-3.5 py-2.5 border-t">
                     {selectedAccount.platform === "facebook" && (
                       <div className="flex items-center justify-around text-muted-foreground">
@@ -744,12 +774,9 @@ export default function ComposerPage() {
                   </div>
                 </div>
 
-                {/* Tags preview for YouTube */}
                 {hasYouTubeSelected && tags.length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-1.5">
-                    {tags.map((tag) => (
-                      <Badge key={tag} variant="secondary" className="text-xs">{tag}</Badge>
-                    ))}
+                    {tags.map((tag) => <Badge key={tag} variant="secondary" className="text-xs">{tag}</Badge>)}
                   </div>
                 )}
               </div>
