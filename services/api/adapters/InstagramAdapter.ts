@@ -14,34 +14,33 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
 
   constructor(accessToken: string, accountId: string, igUserId?: string) {
     this.accessToken = accessToken
-    this.accountId = accountId || `ig_${Date.now()}`
-    this.igUserId = accountId?.startsWith("instagram_")
-      ? accountId.replace("instagram_", "")
-      : accountId || ""
+    this.accountId = accountId
     this.appSecret = process.env.FACEBOOK_APP_SECRET || ""
+    this.igUserId = igUserId || (
+      accountId.startsWith("instagram_")
+        ? accountId.replace("instagram_", "")
+        : accountId
+    )
   }
 
-  private get appSecretProof(): string {
+  private appSecretProof(): string {
     if (!this.appSecret) return ""
     return createHmac("sha256", this.appSecret).update(this.accessToken).digest("hex")
   }
 
-  private authParams(extra = ""): string {
-    const proof = this.appSecretProof
-    return `access_token=${this.accessToken}${proof ? `&appsecret_proof=${proof}` : ""}${extra}`
+  private authParams(): string {
+    const proof = this.appSecretProof()
+    return `access_token=${this.accessToken}${proof ? `&appsecret_proof=${proof}` : ""}`
   }
 
   async fetchProfile(): Promise<Profile> {
     const res = await fetch(
       `${GRAPH_API_BASE}/${this.igUserId}` +
-        `?fields=id,name,username,profile_picture_url,followers_count` +
-        `&${this.authParams()}`
+      `?fields=id,name,username,profile_picture_url,followers_count` +
+      `&${this.authParams()}`
     )
     const data = await res.json()
-
-    if (data.error) {
-      throw new Error(`Instagram API error (fetchProfile): ${data.error.message}`)
-    }
+    if (data.error) throw new Error(`Instagram API error (fetchProfile): ${data.error.message}`)
 
     return {
       id: data.id,
@@ -67,10 +66,11 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       ? Math.floor(new Date(post.scheduledAt!).getTime() / 1000)
       : undefined
 
+    const proof = this.appSecretProof()
     const containerParams: Record<string, string> = {
       caption: post.content,
       access_token: this.accessToken,
-      ...(this.appSecretProof ? { appsecret_proof: this.appSecretProof } : {}),
+      ...(proof ? { appsecret_proof: proof } : {}),
     }
 
     if (isVideo) {
@@ -92,7 +92,6 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       body: JSON.stringify(containerParams),
     })
     const containerData = await containerRes.json()
-
     if (containerData.error) {
       throw new Error(`Instagram API error (create container): ${containerData.error.message}`)
     }
@@ -119,11 +118,10 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       body: JSON.stringify({
         creation_id: creationId,
         access_token: this.accessToken,
-        ...(this.appSecretProof ? { appsecret_proof: this.appSecretProof } : {}),
+        ...(proof ? { appsecret_proof: proof } : {}),
       }),
     })
     const publishData = await publishRes.json()
-
     if (publishData.error) {
       throw new Error(`Instagram API error (publish container): ${publishData.error.message}`)
     }
@@ -144,7 +142,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
   ): Promise<void> {
     const deadline = Date.now() + maxWaitMs
     while (Date.now() < deadline) {
-      await new Promise(r => setTimeout(r, intervalMs))
+      await new Promise((r) => setTimeout(r, intervalMs))
       const res = await fetch(
         `${GRAPH_API_BASE}/${creationId}?fields=status_code&${this.authParams()}`
       )
@@ -159,15 +157,13 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
   async getAnalytics(params: AnalyticsParams): Promise<AnalyticsData> {
     const since = Math.floor(params.startDate.getTime() / 1000)
     const until = Math.floor(params.endDate.getTime() / 1000)
-    const insightMetrics = "impressions,reach,profile_views,follower_count"
 
     const insightsRes = await fetch(
       `${GRAPH_API_BASE}/${this.igUserId}/insights` +
-        `?metric=${insightMetrics}&period=day&since=${since}&until=${until}` +
-        `&${this.authParams()}`
+      `?metric=impressions,reach,profile_views,follower_count&period=day&since=${since}&until=${until}` +
+      `&${this.authParams()}`
     )
     const insightsData = await insightsRes.json()
-
     if (insightsData.error) {
       throw new Error(`Instagram API error (analytics/insights): ${insightsData.error.message}`)
     }
@@ -191,12 +187,10 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     try {
       const mediaRes = await fetch(
         `${GRAPH_API_BASE}/${this.igUserId}/media` +
-          `?fields=id,like_count,comments_count,timestamp` +
-          `&limit=100` +
-          `&${this.authParams()}`
+        `?fields=id,like_count,comments_count,timestamp&limit=100` +
+        `&${this.authParams()}`
       )
       const mediaData = await mediaRes.json()
-
       if (!mediaData.error) {
         for (const post of mediaData.data || []) {
           const postTime = post.timestamp ? new Date(post.timestamp).getTime() / 1000 : 0
@@ -206,14 +200,12 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
           }
         }
       }
-    } catch {
-    }
+    } catch { }
 
     const reach = metricsMap.reach || 0
     const impressions = metricsMap.impressions || 0
-    const totalInteractions = totalLikes + totalComments
     const engagement =
-      reach > 0 ? Math.round((totalInteractions / reach) * 100 * 10) / 10 : 0
+      reach > 0 ? Math.round(((totalLikes + totalComments) / reach) * 100 * 10) / 10 : 0
 
     return {
       platform: "instagram",
@@ -230,18 +222,6 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     }
   }
 
-  /**
-   * Fetch up to 50 most-recent Instagram Business media posts with per-post stats.
-   * Maps into the shared FacebookPagePost shape:
-   *   reactions  → like_count
-   *   comments   → comments_count
-   *   shares     → saved count  (Instagram has no public "shares" metric)
-   *   impressions → post impressions
-   *   reach       → post reach
-   *
-   * Per-post insights are fetched as nested fields in the media list call,
-   * which the Graph API supports for Instagram Business/Creator accounts.
-   */
   async fetchPagePosts(): Promise<FacebookPagePost[]> {
     if (!this.igUserId) return []
 
@@ -264,52 +244,43 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       const res: Response = await fetch(url)
       const data: any = await res.json()
       if (data.error) {
-        console.error("Instagram fetchPagePosts media error:", data.error.message)
+        console.error("Instagram fetchPagePosts error:", data.error.message)
         break
       }
 
-      const mediaBatch: FacebookPagePost[] = []
-      for (const item of (data.data ?? []) as any[]) {
-        mediaBatch.push({
-          externalId:  item.id,
-          message:     item.caption || "",
-          createdTime: item.timestamp,
-          fullPicture: item.thumbnail_url || item.media_url || undefined,
-          reactions:   item.like_count ?? 0,
-          comments:    item.comments_count ?? 0,
-          shares:      0,   // will be filled with saved count below
-          impressions: 0,
-          reach:       0,
-        })
-      }
+      const mediaBatch: FacebookPagePost[] = (data.data ?? []).map((item: any) => ({
+        externalId: item.id,
+        message: item.caption || "",
+        createdTime: item.timestamp,
+        fullPicture: item.thumbnail_url || item.media_url || undefined,
+        reactions: item.like_count ?? 0,
+        comments: item.comments_count ?? 0,
+        shares: 0,
+        impressions: 0,
+        reach: 0,
+      }))
 
-      // Enrich with per-post insights (impressions, reach, saved)
-      // Uses a separate call per post — Instagram Business API supports this.
       await Promise.all(
         mediaBatch.map(async (post) => {
           try {
-            const insightsUrl =
+            const iRes: Response = await fetch(
               `${GRAPH_API_BASE}/${post.externalId}/insights` +
               `?metric=impressions,reach,saved&${this.authParams()}`
-            const iRes: Response = await fetch(insightsUrl)
+            )
             const iData: any = await iRes.json()
             if (!iData.error) {
               for (const insight of (iData.data ?? []) as { name: string; values?: { value: number }[] }[]) {
                 const val = insight.values?.[0]?.value ?? 0
                 if (insight.name === "impressions") post.impressions = Number(val)
-                if (insight.name === "reach")       post.reach       = Number(val)
-                if (insight.name === "saved")       post.shares      = Number(val)
+                if (insight.name === "reach") post.reach = Number(val)
+                if (insight.name === "saved") post.shares = Number(val)
               }
             }
-          } catch {
-            // Non-fatal: leave zeros if insights fail
-          }
+          } catch { }
         })
       )
 
       allPosts.push(...mediaBatch)
-
-      // Instagram paging uses `after` cursor — respect it but stop at 50 total
       url = allPosts.length < 50 ? (data.paging?.next ?? null) : null
     }
 
@@ -323,14 +294,11 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
 
     const res = await fetch(
       `${GRAPH_API_BASE}/${postId}/comments` +
-        `?fields=id,username,text,timestamp` +
-        `&${this.authParams()}`
+      `?fields=id,username,text,timestamp` +
+      `&${this.authParams()}`
     )
     const data = await res.json()
-
-    if (data.error) {
-      throw new Error(`Instagram API error (fetchComments): ${data.error.message}`)
-    }
+    if (data.error) throw new Error(`Instagram API error (fetchComments): ${data.error.message}`)
 
     return (data.data || []).map((c: any) => ({
       id: c.id,
@@ -350,25 +318,24 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
   }
 
   async replyToComment(commentId: string, content: string): Promise<void> {
+    const proof = this.appSecretProof()
     const res = await fetch(`${GRAPH_API_BASE}/${commentId}/replies`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         message: content,
         access_token: this.accessToken,
-        ...(this.appSecretProof ? { appsecret_proof: this.appSecretProof } : {}),
+        ...(proof ? { appsecret_proof: proof } : {}),
       }),
     })
     const data = await res.json()
-    if (data.error) {
-      throw new Error(`Instagram API error (replyToComment): ${data.error.message}`)
-    }
+    if (data.error) throw new Error(`Instagram API error (replyToComment): ${data.error.message}`)
   }
 
   async sendMessage(_recipientId: string, _content: string): Promise<void> {
     throw new Error(
       "Instagram direct messaging requires instagram_manage_messages (advanced access). " +
-        "Apply for it in the Meta App Dashboard."
+      "Apply for it in the Meta App Dashboard."
     )
   }
 

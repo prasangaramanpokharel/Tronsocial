@@ -2,18 +2,12 @@ import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 import { exchangeFacebookCode } from "@/lib/passport-facebook"
+import { createHmac } from "crypto"
 
-/**
- * Instagram Business OAuth callback
- *
- * Instagram Business accounts are connected via Facebook's OAuth (same App ID/Secret).
- * The user authorises via Facebook Login with instagram_basic + instagram_content_publish
- * scopes. Facebook returns a user access token which we then use to discover linked
- * Instagram Business accounts through /me/accounts → instagram_business_account.
- *
- * For personal Instagram accounts (Basic Display API via passport-instagram),
- * see lib/passport-instagram.ts — a separate flow if needed in future.
- */
+function appSecretProof(token: string, secret: string): string {
+  return createHmac("sha256", secret).update(token).digest("hex")
+}
+
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const code = searchParams.get("code")
@@ -55,8 +49,9 @@ export async function GET(request: NextRequest) {
     const { accessToken: userAccessToken } = await exchangeFacebookCode(code, redirectUri)
 
     // Discover Instagram Business accounts linked to Facebook Pages
+    const proof = appSecretProof(userAccessToken, appSecret)
     const pagesRes = await fetch(
-      `https://graph.facebook.com/v18.0/me/accounts?fields=id,name,access_token,instagram_business_account&access_token=${userAccessToken}`
+      `https://graph.facebook.com/v18.0/me/accounts?fields=id,name,access_token,instagram_business_account&access_token=${userAccessToken}&appsecret_proof=${proof}`
     )
     const pagesData = await pagesRes.json()
     if (pagesData.error) throw new Error(pagesData.error.message)
@@ -90,8 +85,9 @@ export async function GET(request: NextRequest) {
     }
 
     for (const igAccount of igAccounts) {
+      const pageProof = appSecretProof(igAccount.pageAccessToken, appSecret)
       const igProfileRes = await fetch(
-        `https://graph.facebook.com/v18.0/${igAccount.igUserId}?fields=id,name,username,profile_picture_url,followers_count&access_token=${igAccount.pageAccessToken}`
+        `https://graph.facebook.com/v18.0/${igAccount.igUserId}?fields=id,name,username,profile_picture_url,followers_count&access_token=${igAccount.pageAccessToken}&appsecret_proof=${pageProof}`
       )
       const igProfile = await igProfileRes.json()
       if (igProfile.error) continue
