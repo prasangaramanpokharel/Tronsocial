@@ -1,4 +1,5 @@
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message } from "@/types/social"
+import type { FacebookPagePost } from "./FacebookAdapter"
 
 /**
  * Unified interface for social media platform adapters
@@ -19,6 +20,12 @@ export interface ISocialPlatformAdapter {
    * Get analytics data for a specific time period
    */
   getAnalytics(params: AnalyticsParams): Promise<AnalyticsData>
+
+  /**
+   * (Optional) Fetch all page/channel posts with per-post stats.
+   * Only platforms that support this (e.g. Facebook) implement it.
+   */
+  fetchPagePosts?(): Promise<FacebookPagePost[]>
 
   /**
    * Fetch comments from posts

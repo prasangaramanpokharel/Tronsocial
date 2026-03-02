@@ -172,3 +172,23 @@ BEGIN
   ALTER TABLE social_accounts ALTER COLUMN avatar_url TYPE TEXT;
 EXCEPTION WHEN others THEN NULL;
 END $$;
+
+-- Partial unique index on posts.external_id so we can ON CONFLICT upsert
+-- external posts fetched from Facebook / other platforms.
+-- NULL external_ids (drafts) are excluded from the constraint.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_posts_external_id
+  ON posts(external_id)
+  WHERE external_id IS NOT NULL;
+
+-- Unique constraint on post_stats(post_id, account_id) for upsert support
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'post_stats_post_id_account_id_key'
+  ) THEN
+    ALTER TABLE post_stats
+      ADD CONSTRAINT post_stats_post_id_account_id_key
+      UNIQUE (post_id, account_id);
+  END IF;
+END $$;
