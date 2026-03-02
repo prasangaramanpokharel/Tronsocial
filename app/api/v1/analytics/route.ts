@@ -222,9 +222,30 @@ export async function GET(request: NextRequest) {
 
     for (const account of connectedAccounts) {
       try {
+        // YouTube stores a refresh token — exchange it for a short-lived access token
+        let effectiveToken = account.access_token
+        if (account.platform === "youtube") {
+          const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
+          const clientSecret = process.env.YOUTUBE_CLIENT_SECRET
+          if (clientId && clientSecret) {
+            const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: new URLSearchParams({
+                client_id: clientId,
+                client_secret: clientSecret,
+                refresh_token: account.access_token,
+                grant_type: "refresh_token",
+              }),
+            })
+            const tokenData = await tokenRes.json()
+            if (!tokenData.error) effectiveToken = tokenData.access_token as string
+          }
+        }
+
         const adapter = AdapterFactory.getAdapter(
           account.platform as Platform,
-          account.access_token,
+          effectiveToken,
           account.account_id,
           account.page_id ?? undefined
         )
@@ -271,6 +292,36 @@ export async function GET(request: NextRequest) {
       metrics.shares += post.shares
       metrics.reach += post.reach
       metrics.impressions += post.impressions
+      // For YouTube, impressions = view count — surface it in the Views metric too
+      if (post.platform === "youtube") metrics.views += post.impressions
+    }
+  }
+
+  // Enrich platformStats reach/views/engagement from live posts when DB has no analytics
+  if (allPosts.length > 0) {
+    const liveStatsByPlatform: Record<string, { likes: number; comments: number; shares: number; reach: number; views: number }> = {}
+    for (const post of allPosts) {
+      if (!liveStatsByPlatform[post.platform]) {
+        liveStatsByPlatform[post.platform] = { likes: 0, comments: 0, shares: 0, reach: 0, views: 0 }
+      }
+      const s = liveStatsByPlatform[post.platform]
+      s.likes += post.likes
+      s.comments += post.comments
+      s.shares += post.shares
+      s.reach += post.reach
+      s.views += post.impressions // impressions = views for YouTube; for FB this is a good proxy
+    }
+
+    for (const stat of platformStats) {
+      const live = liveStatsByPlatform[stat.platform]
+      if (!live) continue
+      if (stat.reach === 0) stat.reach = live.reach
+      if (stat.views === 0) stat.views = live.views
+      if (stat.engagement === 0) {
+        const interactions = live.likes + live.comments + live.shares
+        const base = live.views > 0 ? live.views : live.reach
+        stat.engagement = base > 0 ? Math.round((interactions / base) * 100 * 10) / 10 : 0
+      }
     }
   }
 
