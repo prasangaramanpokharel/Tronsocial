@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
-import { queryOne } from "@/lib/db"
+import { query, queryOne } from "@/lib/db"
 import { AdapterFactory } from "@/services/api/adapters"
 import type { Message, Platform } from "@/types/social"
 
@@ -39,7 +39,34 @@ export async function GET(request: NextRequest) {
 
   if (account.platform === "instagram") {
     const igAdapter = adapter as import("@/services/api/adapters/InstagramAdapter").InstagramAdapter
-    messages = await igAdapter.fetchMessages().catch(() => [])
+
+    const mentions = await igAdapter.fetchMessages().catch(() => [] as Message[])
+
+    if (mentions.length > 0) {
+      messages = mentions
+    } else {
+      const dbPostRows = await query<{ external_id: string }>(
+        `SELECT UNNEST(account_ids) AS account_id_unnested, external_id
+         FROM posts
+         WHERE user_id = $1 AND status = 'published' AND external_id IS NOT NULL
+         ORDER BY published_at DESC LIMIT 25`,
+        [payload.sub]
+      )
+      const dbPostIds = dbPostRows.map((r) => r.external_id)
+      const comments = await igAdapter.fetchAllComments(dbPostIds).catch(() => [])
+
+      messages = comments.map((c) => ({
+        id: c.id,
+        accountId: c.accountId,
+        platform: c.platform,
+        senderId: c.id,
+        sender: c.author,
+        senderAvatar: c.authorAvatar,
+        content: c.content,
+        timestamp: c.timestamp,
+        isRead: c.isRead,
+      }))
+    }
   } else {
     messages = await adapter.fetchMessages().catch(() => [])
   }

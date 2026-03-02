@@ -50,7 +50,9 @@ export default function DMPage() {
   const [attachedFile, setAttachedFile] = useState<File | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const connectedAccounts = accounts.filter((a) => a.connectionStatus === "connected")
+  const connectedAccounts = accounts.filter(
+    (a) => a.connectionStatus === "connected" && (a.platform === "facebook" || a.platform === "instagram")
+  )
 
   const fetchMessages = useCallback(async (account: SocialAccount) => {
     setIsLoading(true)
