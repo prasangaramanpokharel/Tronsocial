@@ -8,10 +8,10 @@ export async function POST(request: NextRequest) {
   const payload = token ? await verifyToken(token) : null
   if (!payload) return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
 
-  const body: { accountId: string; type: "comment" | "message"; targetId: string; content: string; imageUrl?: string } = await request.json()
+  const body: { accountId: string; type: "comment" | "message"; targetId: string; content: string; attachmentId?: string } = await request.json()
 
-  if (!body.accountId || !body.type || !body.targetId || (!body.content && !body.imageUrl)) {
-    return NextResponse.json({ message: "accountId, type, targetId, and content or imageUrl are required" }, { status: 400 })
+  if (!body.accountId || !body.type || !body.targetId || (!body.content && !body.attachmentId)) {
+    return NextResponse.json({ message: "accountId, type, targetId, and content or attachmentId are required" }, { status: 400 })
   }
 
   const account = await queryOne<{
@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
     }
   } else {
     try {
-      await adapter.sendMessage(body.targetId, body.content, body.imageUrl)
+      await adapter.sendMessage(body.targetId, body.content, body.attachmentId)
     } catch (err: any) {
       const msg = err?.message ?? String(err)
       console.error("[inbox/reply] sendMessage failed:", msg)

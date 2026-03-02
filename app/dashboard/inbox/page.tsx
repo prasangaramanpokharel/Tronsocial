@@ -73,23 +73,18 @@ export default function InboxPage() {
     setReplySuccess(false)
 
     const isComment = "postId" in selectedItem
-    let imageUrl: string | undefined
+    let attachmentId: string | undefined
 
     if (attachedFile && !isComment && selectedItem.platform === "facebook") {
       setIsUploading(true)
       try {
-        const keyRes = await fetch("/api/v1/storage/upload", { credentials: "include" })
-        if (!keyRes.ok) throw new Error("Could not retrieve storage key")
-        const { storageKey } = await keyRes.json()
-
         const form = new FormData()
         form.append("file", attachedFile)
-        form.append("platform", "facebook")
+        form.append("accountId", selectedItem.accountId)
 
-        const uploadRes = await fetch("/api/v1/storage/upload", {
+        const uploadRes = await fetch("/api/v1/inbox/upload-attachment", {
           method: "POST",
           credentials: "include",
-          headers: { "X-Storage-Key": storageKey },
           body: form,
         })
         if (!uploadRes.ok) {
@@ -97,7 +92,7 @@ export default function InboxPage() {
           throw new Error(uploadBody.message || "File upload failed")
         }
         const uploadData = await uploadRes.json()
-        imageUrl = uploadData.url
+        attachmentId = uploadData.attachmentId
       } catch (err: any) {
         setReplyError(err.message ?? "File upload failed")
         setIsSending(false)
@@ -114,7 +109,7 @@ export default function InboxPage() {
         ? selectedItem.id
         : ((selectedItem as Message).senderId ?? selectedItem.id),
       content: replyText,
-      ...(imageUrl ? { imageUrl } : {}),
+      ...(attachmentId ? { attachmentId } : {}),
     }
 
     try {

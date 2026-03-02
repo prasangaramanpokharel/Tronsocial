@@ -18,6 +18,7 @@ import {
   HelpCircle,
   LogOut,
   ChevronRight,
+  Inbox,
 } from "lucide-react"
 import { useAuth } from "@/contexts/AuthContext"
 import { useAccounts } from "@/contexts/AccountsContext"
@@ -38,6 +39,7 @@ const navGroups = [
       { name: "Create", href: "/dashboard/composer", icon: PenSquare },
       { name: "Schedule", href: "/dashboard/schedule", icon: Calendar },
       { name: "Inbox", href: "/dashboard/inbox", icon: MessageSquare },
+      { name: "DMs", href: "/dashboard/inbox/dm", icon: Inbox },
     ],
   },
   {
@@ -190,6 +192,8 @@ export function Sidebar() {
                   const isActive =
                     item.href === "/dashboard"
                       ? pathname === "/dashboard"
+                      : item.href === "/dashboard/inbox"
+                      ? pathname === "/dashboard/inbox"
                       : pathname?.startsWith(item.href)
                   return (
                     <NavItem

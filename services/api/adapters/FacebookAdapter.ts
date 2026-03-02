@@ -348,10 +348,8 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
 
   async fetchMessages(): Promise<Message[]> {
     try {
-      if (!this.pageId) throw new Error("Page ID required for messages")
+      if (!this.pageId) return []
 
-      // Fetch conversations with participants + the latest few messages per thread
-      // Using `participants` to identify the customer (non-page) PSID
       const endpoint =
         `${GRAPH_API_BASE}/${this.pageId}/conversations` +
         `?fields=id,updated_time,participants,messages{id,message,from,created_time}` +
@@ -359,7 +357,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       const response = await fetch(endpoint)
       const data: any = await response.json()
 
-      if (data.error) throw new Error(`Facebook conversations error: ${data.error.message}`)
+      if (data.error) return []
 
       const messages: Message[] = []
 
@@ -388,9 +386,8 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       }
 
       return messages
-    } catch (error) {
-      console.error("Facebook fetchMessages error:", error)
-      throw error
+    } catch {
+      return []
     }
   }
 
@@ -416,32 +413,29 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     }
   }
 
-  async sendMessage(recipientId: string, content: string, imageUrl?: string): Promise<void> {
+  async sendMessage(recipientId: string, content: string, attachmentId?: string): Promise<void> {
     try {
       if (!this.pageId) throw new Error("Page ID required to send messages")
 
       const endpoint = `${GRAPH_API_BASE}/${this.pageId}/messages`
 
-      const messagePayload = imageUrl
-        ? { attachment: { type: "image", payload: { url: imageUrl, is_reusable: true } } }
-        : { text: content }
+      if (attachmentId) {
+        const attachRes = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            recipient: { id: recipientId },
+            message: { attachment: { type: "image", payload: { attachment_id: attachmentId } } },
+            access_token: this.accessToken,
+            appsecret_proof: this.appSecretProof,
+          }),
+        })
+        const attachData = await attachRes.json()
+        if (attachData.error) throw new Error(attachData.error.message)
+      }
 
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          recipient: { id: recipientId },
-          message: messagePayload,
-          access_token: this.accessToken,
-          appsecret_proof: this.appSecretProof,
-        }),
-      })
-
-      const data = await response.json()
-      if (data.error) throw new Error(data.error.message)
-
-      if (imageUrl && content.trim()) {
-        const textResponse = await fetch(endpoint, {
+      if (content.trim()) {
+        const textRes = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -451,7 +445,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
             appsecret_proof: this.appSecretProof,
           }),
         })
-        const textData = await textResponse.json()
+        const textData = await textRes.json()
         if (textData.error) throw new Error(textData.error.message)
       }
     } catch (error) {
