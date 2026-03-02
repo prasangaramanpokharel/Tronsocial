@@ -14,6 +14,7 @@ interface PostRow {
   scheduled_at: string | null
   status: string
   external_id: string | null
+  error_message: string | null
   published_at: string | null
   created_at: string
   updated_at: string
@@ -38,6 +39,7 @@ export interface PostRecord {
   scheduledAt: string | null
   status: PostStatus
   externalId: string | null
+  errorMessage: string | null
   publishedAt: string | null
   createdAt: string
   updatedAt: string
@@ -71,7 +73,7 @@ export async function GET(request: NextRequest) {
 
   const rows = await query<PostRow>(
     `SELECT id, platform, account_ids, content, tags, media_urls, media_source,
-            scheduled_at, status, external_id, published_at, created_at, updated_at
+            scheduled_at, status, external_id, error_message, published_at, created_at, updated_at
      FROM posts
      WHERE user_id = $1 ${statusClause}
      ORDER BY COALESCE(scheduled_at, published_at, created_at) DESC
@@ -127,6 +129,7 @@ export async function GET(request: NextRequest) {
     scheduledAt: row.scheduled_at,
     status: row.status as PostStatus,
     externalId: row.external_id,
+    errorMessage: row.error_message,
     publishedAt: row.published_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

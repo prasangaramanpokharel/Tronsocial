@@ -44,6 +44,7 @@ export default function SchedulePage() {
   const [posts, setPosts] = useState<PostRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [retrying, setRetrying] = useState<string | null>(null)
 
   const fetchPosts = useCallback(async () => {
     setLoading(true)
@@ -59,6 +60,24 @@ export default function SchedulePage() {
       setLoading(false)
     }
   }, [])
+
+  const retryPost = useCallback(async (postId: string) => {
+    setRetrying(postId)
+    try {
+      const res = await fetch(`/api/v1/posts/${postId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ status: "scheduled" }),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      await fetchPosts()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to retry post")
+    } finally {
+      setRetrying(null)
+    }
+  }, [fetchPosts])
 
   useEffect(() => {
     fetchPosts()
@@ -260,6 +279,25 @@ export default function SchedulePage() {
                         {formatCompactNumber(post.stats.reach)}
                       </span>
                     )}
+                  </div>
+                )}
+                {post.status === "failed" && (
+                  <div className="mt-2 flex items-center gap-3">
+                    {post.errorMessage && (
+                      <p className="text-xs text-destructive truncate max-w-xs" title={post.errorMessage}>
+                        {post.errorMessage}
+                      </p>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-6 text-xs px-2.5 gap-1"
+                      disabled={retrying === post.id}
+                      onClick={() => retryPost(post.id)}
+                    >
+                      <RefreshCw className={`h-3 w-3 ${retrying === post.id ? "animate-spin" : ""}`} />
+                      Retry
+                    </Button>
                   </div>
                 )}
               </div>
