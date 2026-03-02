@@ -289,32 +289,79 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     )
   }
 
+  private async fetchRecentMediaIds(): Promise<string[]> {
+    const res = await fetch(
+      `${GRAPH_API_BASE}/${this.igUserId}/media?fields=id&limit=25&${this.authParams()}`
+    )
+    const data = await res.json()
+    if (data.error) return []
+    return (data.data ?? []).map((item: { id: string }) => item.id)
+  }
+
+  async fetchAllComments(extraPostIds: string[] = []): Promise<Comment[]> {
+    const recentIds = await this.fetchRecentMediaIds().catch(() => [] as string[])
+    const allIds = Array.from(new Set([...recentIds, ...extraPostIds]))
+
+    const results = await Promise.all(
+      allIds.map((postId) =>
+        this.fetchComments(postId).catch(() => [] as Comment[])
+      )
+    )
+
+    return results.flat().sort(
+      (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+    )
+  }
+
   async fetchComments(postId?: string): Promise<Comment[]> {
     if (!postId) return []
 
     const res = await fetch(
       `${GRAPH_API_BASE}/${postId}/comments` +
-      `?fields=id,username,text,timestamp` +
+      `?fields=id,username,text,timestamp,replies{id,username,text,timestamp}` +
       `&${this.authParams()}`
     )
     const data = await res.json()
     if (data.error) throw new Error(`Instagram API error (fetchComments): ${data.error.message}`)
 
-    return (data.data || []).map((c: any) => ({
-      id: c.id,
-      accountId: this.accountId,
-      platform: "instagram" as const,
-      postId: postId,
-      author: c.username || "Unknown",
-      authorAvatar: undefined,
-      content: c.text,
-      timestamp: new Date(c.timestamp),
-      isRead: false,
-    }))
+    const comments: Comment[] = []
+    for (const c of data.data || []) {
+      comments.push({
+        id: c.id,
+        accountId: this.accountId,
+        platform: "instagram",
+        postId,
+        author: c.username || "Unknown",
+        authorAvatar: undefined,
+        content: c.text,
+        timestamp: new Date(c.timestamp),
+        isRead: false,
+      })
+    }
+
+    return comments
   }
 
   async fetchMessages(): Promise<Message[]> {
-    return []
+    const res = await fetch(
+      `${GRAPH_API_BASE}/${this.igUserId}/tags` +
+      `?fields=id,caption,media_type,timestamp,username&limit=25` +
+      `&${this.authParams()}`
+    )
+    const data = await res.json()
+    if (data.error) return []
+
+    return (data.data ?? []).map((item: any) => ({
+      id: item.id,
+      accountId: this.accountId,
+      platform: "instagram" as const,
+      senderId: item.id,
+      sender: `@${item.username || "unknown"}`,
+      senderAvatar: undefined,
+      content: item.caption || `[${item.media_type || "media"} mention]`,
+      timestamp: new Date(item.timestamp),
+      isRead: false,
+    }))
   }
 
   async replyToComment(commentId: string, content: string): Promise<void> {
