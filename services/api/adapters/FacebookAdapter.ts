@@ -18,16 +18,11 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     this.appSecret = process.env.FACEBOOK_APP_SECRET || ""
   }
 
-  /**
-   * Generates appsecret_proof for server-side Graph API calls.
-   * Required when "Require App Secret" is enabled in the Facebook app settings.
-   */
   private get appSecretProof(): string {
     if (!this.appSecret) return ""
     return createHmac("sha256", this.appSecret).update(this.accessToken).digest("hex")
   }
 
-  /** Appends access_token and appsecret_proof to a query string */
   private authParams(extra = ""): string {
     const proof = this.appSecretProof
     return `access_token=${this.accessToken}${proof ? `&appsecret_proof=${proof}` : ""}${extra}`
@@ -70,7 +65,6 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       const isScheduled = post.scheduledAt && new Date(post.scheduledAt) > new Date()
       const scheduledUnix = isScheduled ? Math.floor(new Date(post.scheduledAt!).getTime() / 1000) : undefined
 
-      // Determine if we have media and what type
       const mediaUrl = post.mediaUrls?.[0]
       const isVideo = mediaUrl && /\.(mp4|mov|avi|mkv|webm)$/i.test(mediaUrl)
       const isImage = mediaUrl && /\.(jpg|jpeg|png|gif|webp)$/i.test(mediaUrl)
@@ -78,7 +72,6 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       let data: any
 
       if (isVideo) {
-        // ── Video post → POST /{page-id}/videos (multipart binary upload) ──
         const videoRes = await fetch(mediaUrl)
         if (!videoRes.ok) {
           throw new Error(`Failed to read video file for Facebook upload: ${videoRes.statusText}`)
@@ -103,7 +96,6 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         if (data.error) throw new Error(data.error.message)
 
       } else if (isImage) {
-        // ── Single image post → POST /{page-id}/photos (multipart binary upload) ──
         const imgRes = await fetch(mediaUrl)
         if (!imgRes.ok) {
           throw new Error(`Failed to read image file for Facebook upload: ${imgRes.statusText}`)
@@ -128,7 +120,6 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         if (data.error) throw new Error(data.error.message)
 
       } else {
-        // ── Text-only post → POST /{page-id}/feed ──
         const body: Record<string, any> = {
           message: post.content,
           access_token: this.accessToken,

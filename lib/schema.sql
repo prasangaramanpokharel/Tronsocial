@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS users (
   email VARCHAR(255) UNIQUE NOT NULL,
   name VARCHAR(255) NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
-  avatar_url VARCHAR(500),
+  avatar_url TEXT,
   role VARCHAR(20) NOT NULL DEFAULT 'owner' CHECK (role IN ('owner', 'admin', 'member')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS social_accounts (
   username VARCHAR(255) NOT NULL,
   display_name VARCHAR(255) NOT NULL,
   email VARCHAR(255),
-  avatar_url VARCHAR(500),
+  avatar_url TEXT,
   followers_count INTEGER NOT NULL DEFAULT 0,
   connection_status VARCHAR(20) NOT NULL DEFAULT 'connected' CHECK (connection_status IN ('connected', 'disconnected', 'testing', 'error')),
   access_token TEXT,
@@ -112,6 +112,17 @@ BEGIN
 EXCEPTION WHEN others THEN NULL;
 END $$;
 
+-- Add total_views column to account_analytics if it doesn't exist yet
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'account_analytics' AND column_name = 'total_views'
+  ) THEN
+    ALTER TABLE account_analytics ADD COLUMN total_views INTEGER NOT NULL DEFAULT 0;
+  END IF;
+END $$;
+
 -- ============================================================
 -- JWT TOKEN TRACKING
 -- Stores the latest active JWT token per user.
@@ -149,3 +160,15 @@ CREATE TABLE IF NOT EXISTS storage_keys (
 
 CREATE INDEX IF NOT EXISTS idx_storage_keys_user_id ON storage_keys(user_id);
 CREATE INDEX IF NOT EXISTS idx_storage_keys_key     ON storage_keys(key);
+
+DO $$
+BEGIN
+  ALTER TABLE users ALTER COLUMN avatar_url TYPE TEXT;
+EXCEPTION WHEN others THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+  ALTER TABLE social_accounts ALTER COLUMN avatar_url TYPE TEXT;
+EXCEPTION WHEN others THEN NULL;
+END $$;

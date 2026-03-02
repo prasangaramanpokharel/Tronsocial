@@ -18,119 +18,133 @@ export async function GET(request: NextRequest) {
   const platformFilter = searchParams.get("platform") || "all"
   const interval = rangeToInterval(range)
 
-  const platformWhere = platformFilter !== "all" ? `AND ps.platform = '${platformFilter}'` : ""
+  const platformWhere =
+    platformFilter !== "all" ? `AND sa.platform = '${platformFilter}'` : ""
 
-  const metricsRows = await query<{
-    likes: string
-    comments: string
-    shares: string
-    reach: string
-    impressions: string
+  const accountIds = await query<{ account_id: string }>(
+    `SELECT account_id FROM social_accounts
+     WHERE user_id = $1 AND connection_status = 'connected'
+     ${platformFilter !== "all" ? `AND platform = '${platformFilter}'` : ""}`,
+    [payload.sub]
+  )
+
+  const ids = accountIds.map((r) => r.account_id)
+
+  const aggRows = await query<{
+    total_likes: string
+    total_comments: string
+    total_shares: string
+    total_reach: string
+    total_impressions: string
+    total_views: string
+    followers_count: string
   }>(
     `SELECT
-       COALESCE(SUM(ps.likes), 0) AS likes,
-       COALESCE(SUM(ps.comments), 0) AS comments,
-       COALESCE(SUM(ps.shares), 0) AS shares,
-       COALESCE(SUM(ps.reach), 0) AS reach,
-       COALESCE(SUM(ps.impressions), 0) AS impressions
-     FROM post_stats ps
-     JOIN posts p ON ps.post_id = p.id
-     WHERE p.user_id = $1
-       AND ps.fetched_at >= NOW() - INTERVAL '${interval}'
-       ${platformWhere}`,
+       COALESCE(SUM(latest.total_likes), 0) AS total_likes,
+       COALESCE(SUM(latest.total_comments), 0) AS total_comments,
+       COALESCE(SUM(latest.total_shares), 0) AS total_shares,
+       COALESCE(SUM(latest.total_reach), 0) AS total_reach,
+       COALESCE(SUM(latest.total_impressions), 0) AS total_impressions,
+       COALESCE(SUM(latest.total_views), 0) AS total_views,
+       COALESCE(SUM(latest.followers_count), 0) AS followers_count
+     FROM (
+       SELECT DISTINCT ON (account_id) account_id,
+         total_likes, total_comments, total_shares, total_reach,
+         total_impressions, total_views, followers_count
+       FROM account_analytics
+       WHERE account_id IN (
+         SELECT sa.account_id FROM social_accounts sa
+         WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
+         ${platformFilter !== "all" ? `AND sa.platform = '${platformFilter}'` : ""}
+       )
+       AND date >= CURRENT_DATE - INTERVAL '${interval}'
+       ORDER BY account_id, date DESC
+     ) latest`,
     [payload.sub]
   )
 
-  const prevMetricsRows = await query<{
-    likes: string
-    comments: string
-    shares: string
-    reach: string
-    impressions: string
-  }>(
-    `SELECT
-       COALESCE(SUM(ps.likes), 0) AS likes,
-       COALESCE(SUM(ps.comments), 0) AS comments,
-       COALESCE(SUM(ps.shares), 0) AS shares,
-       COALESCE(SUM(ps.reach), 0) AS reach,
-       COALESCE(SUM(ps.impressions), 0) AS impressions
-     FROM post_stats ps
-     JOIN posts p ON ps.post_id = p.id
-     WHERE p.user_id = $1
-       AND ps.fetched_at >= NOW() - INTERVAL '${interval}' * 2
-       AND ps.fetched_at < NOW() - INTERVAL '${interval}'
-       ${platformWhere}`,
-    [payload.sub]
-  )
+  const agg = aggRows[0]
+  let totalFollowers = parseInt(agg?.followers_count ?? "0", 10)
 
-  const followersRows = await query<{ followers_count: string }>(
-    `SELECT COALESCE(SUM(aa.followers_count), 0) AS followers_count
-     FROM account_analytics aa
-     WHERE aa.account_id IN (
-       SELECT sa.account_id FROM social_accounts sa WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
-       ${platformFilter !== "all" ? `AND sa.platform = '${platformFilter}'` : ""}
-     )
-       AND aa.date >= CURRENT_DATE - INTERVAL '${interval}'
-     ORDER BY aa.date DESC
-     LIMIT 1`,
-    [payload.sub]
-  )
-
-  const cur = metricsRows[0]
-  const prev = prevMetricsRows[0]
-
-  function pctChange(c: string, p: string): number {
-    const cv = parseInt(c, 10)
-    const pv = parseInt(p, 10)
-    if (pv === 0) return cv > 0 ? 100 : 0
-    return Math.round(((cv - pv) / pv) * 100 * 10) / 10
+  if (totalFollowers === 0) {
+    const fallback = await query<{ followers_count: string }>(
+      `SELECT COALESCE(SUM(followers_count), 0) AS followers_count
+       FROM social_accounts
+       WHERE user_id = $1 AND connection_status = 'connected'
+       ${platformFilter !== "all" ? `AND platform = '${platformFilter}'` : ""}`,
+      [payload.sub]
+    )
+    totalFollowers = parseInt(fallback[0]?.followers_count ?? "0", 10)
   }
 
   const metrics = {
-    likes: parseInt(cur.likes, 10),
-    comments: parseInt(cur.comments, 10),
-    shares: parseInt(cur.shares, 10),
-    reach: parseInt(cur.reach, 10),
-    impressions: parseInt(cur.impressions, 10),
-    followers: parseInt(followersRows[0]?.followers_count ?? "0", 10),
-    likesChange: pctChange(cur.likes, prev.likes),
-    commentsChange: pctChange(cur.comments, prev.comments),
-    sharesChange: pctChange(cur.shares, prev.shares),
+    likes: parseInt(agg?.total_likes ?? "0", 10),
+    comments: parseInt(agg?.total_comments ?? "0", 10),
+    shares: parseInt(agg?.total_shares ?? "0", 10),
+    reach: parseInt(agg?.total_reach ?? "0", 10),
+    impressions: parseInt(agg?.total_impressions ?? "0", 10),
+    followers: totalFollowers,
+    views: parseInt(agg?.total_views ?? "0", 10),
+    likesChange: 0,
+    commentsChange: 0,
+    sharesChange: 0,
     followersChange: 0,
   }
 
   const platformStatsRows = await query<{
     platform: string
     followers: string
+    sa_followers: string
     total_likes: string
     total_comments: string
     total_shares: string
     total_reach: string
+    total_views: string
   }>(
     `SELECT
         sa.platform,
-        COALESCE(AVG(aa.followers_count), 0) AS followers,
-        COALESCE(SUM(aa.total_likes), 0) AS total_likes,
-        COALESCE(SUM(aa.total_comments), 0) AS total_comments,
-        COALESCE(SUM(aa.total_shares), 0) AS total_shares,
-        COALESCE(SUM(aa.total_reach), 0) AS total_reach
+        COALESCE(SUM(latest.followers_count), 0) AS followers,
+        COALESCE(SUM(sa.followers_count), 0) AS sa_followers,
+        COALESCE(SUM(latest.total_likes), 0) AS total_likes,
+        COALESCE(SUM(latest.total_comments), 0) AS total_comments,
+        COALESCE(SUM(latest.total_shares), 0) AS total_shares,
+        COALESCE(SUM(latest.total_reach), 0) AS total_reach,
+        COALESCE(SUM(latest.total_views), 0) AS total_views
       FROM social_accounts sa
-      LEFT JOIN account_analytics aa ON aa.account_id = sa.account_id
-        AND aa.date >= CURRENT_DATE - INTERVAL '${interval}'
+      LEFT JOIN LATERAL (
+        SELECT account_id, followers_count, total_likes, total_comments,
+               total_shares, total_reach, total_views
+        FROM account_analytics
+        WHERE account_id = sa.account_id
+          AND date >= CURRENT_DATE - INTERVAL '${interval}'
+        ORDER BY date DESC
+        LIMIT 1
+      ) latest ON true
       WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
+      ${platformFilter !== "all" ? `AND sa.platform = '${platformFilter}'` : ""}
       GROUP BY sa.platform`,
     [payload.sub]
   )
 
   const platformStats = platformStatsRows.map((row) => {
-    const totalInteractions = parseInt(row.total_likes, 10) + parseInt(row.total_comments, 10) + parseInt(row.total_shares, 10)
+    const analyticsFollowers = parseInt(row.followers, 10)
+    const followers =
+      analyticsFollowers > 0 ? analyticsFollowers : parseInt(row.sa_followers, 10)
+    const totalInteractions =
+      parseInt(row.total_likes, 10) +
+      parseInt(row.total_comments, 10) +
+      parseInt(row.total_shares, 10)
+    const views = parseInt(row.total_views, 10)
     const reach = parseInt(row.total_reach, 10)
-    const engagement = reach > 0 ? Math.round((totalInteractions / reach) * 100 * 10) / 10 : 0
+    const base = views > 0 ? views : reach
+    const engagement =
+      base > 0 ? Math.round((totalInteractions / base) * 100 * 10) / 10 : 0
     return {
       platform: row.platform,
-      followers: parseInt(row.followers, 10),
+      followers,
       engagement,
       reach,
+      views,
     }
   })
 
@@ -169,31 +183,48 @@ export async function GET(request: NextRequest) {
     reach: parseInt(row.reach, 10),
   }))
 
-  const trendsRows = await query<{ date: string; platform: string; total: string }>(
+  const trendsRows = await query<{
+    date: string
+    platform: string
+    total_views: string
+    total_likes: string
+    total_comments: string
+    total_shares: string
+  }>(
     `SELECT
-       DATE(ps.fetched_at) AS date,
-       p.platform,
-       COALESCE(SUM(ps.likes + ps.comments + ps.shares), 0) AS total
-     FROM post_stats ps
-     JOIN posts p ON ps.post_id = p.id
-     WHERE p.user_id = $1
-       AND ps.fetched_at >= NOW() - INTERVAL '${interval}'
-     GROUP BY DATE(ps.fetched_at), p.platform
-     ORDER BY date ASC`,
+       aa.date::text AS date,
+       sa.platform,
+       COALESCE(SUM(aa.total_views), 0) AS total_views,
+       COALESCE(SUM(aa.total_likes), 0) AS total_likes,
+       COALESCE(SUM(aa.total_comments), 0) AS total_comments,
+       COALESCE(SUM(aa.total_shares), 0) AS total_shares
+     FROM account_analytics aa
+     JOIN social_accounts sa ON sa.account_id = aa.account_id
+     WHERE sa.user_id = $1
+       AND aa.date >= CURRENT_DATE - INTERVAL '${interval}'
+       ${platformFilter !== "all" ? `AND sa.platform = '${platformFilter}'` : ""}
+     GROUP BY aa.date, sa.platform
+     ORDER BY aa.date ASC`,
     [payload.sub]
   )
 
   const trendsMap: Record<string, Record<string, number>> = {}
   for (const row of trendsRows) {
     if (!trendsMap[row.date]) trendsMap[row.date] = {}
-    trendsMap[row.date][row.platform] = parseInt(row.total, 10)
+    const engagement =
+      parseInt(row.total_likes, 10) +
+      parseInt(row.total_comments, 10) +
+      parseInt(row.total_shares, 10)
+    const views = parseInt(row.total_views, 10)
+    trendsMap[row.date][row.platform] = views > 0 ? views : engagement
   }
+
   const trends = Object.entries(trendsMap).map(([date, vals]) => ({
     date,
     facebook: vals.facebook || 0,
     instagram: vals.instagram || 0,
     tiktok: vals.tiktok || 0,
-    whatsapp: vals.whatsapp || 0,
+    youtube: vals.youtube || 0,
   }))
 
   return NextResponse.json({ metrics, platformStats, topPosts, trends })

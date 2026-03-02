@@ -1,19 +1,5 @@
-/**
- * passport-facebook strategy helper
- *
- * Wraps FacebookStrategy so it can be called directly inside Next.js App
- * Router route handlers without Express or a session store.
- *
- * Two functions are exported:
- *
- *   exchangeFacebookCode(code, redirectUri)
- *     → trades the OAuth code for { accessToken, refreshToken, profile }
- *
- *   getFacebookPages(accessToken)
- *     → fetches the user's Facebook Pages via Graph API
- */
-
 import { Strategy as FacebookStrategy } from "passport-facebook"
+import { createHmac } from "crypto"
 
 export interface FacebookProfile {
   id: string
@@ -36,10 +22,6 @@ export interface FacebookAuthResult {
   profile: FacebookProfile
 }
 
-/**
- * Exchange an OAuth authorization code for tokens + profile using
- * passport-facebook's built-in OAuth2 machinery.
- */
 export function exchangeFacebookCode(
   code: string,
   redirectUri: string
@@ -65,8 +47,6 @@ export function exchangeFacebookCode(
       }
     )
 
-    // Directly use the OAuth2 client embedded in the strategy to exchange the code
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const oauth2 = (strategy as any)._oauth2
 
     oauth2.getOAuthAccessToken(
@@ -75,7 +55,6 @@ export function exchangeFacebookCode(
       (err: Error | null, accessToken: string, refreshToken: string) => {
         if (err) return reject(new Error(err.message || "Token exchange failed"))
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         strategy.userProfile(accessToken, (profileErr: unknown, profile: any) => {
           if (profileErr) return reject(profileErr)
 
@@ -100,13 +79,18 @@ export function exchangeFacebookCode(
   })
 }
 
-/**
- * Fetch Facebook Pages owned by the authenticated user.
- */
 export async function getFacebookPages(accessToken: string): Promise<FacebookPage[]> {
-  const res = await fetch(
-    `https://graph.facebook.com/v18.0/me/accounts?fields=id,name,access_token,followers_count,picture.type(large)&access_token=${accessToken}`
-  )
+  const appSecret = process.env.FACEBOOK_APP_SECRET
+  if (!appSecret) throw new Error("FACEBOOK_APP_SECRET not configured")
+
+  const appsecretProof = createHmac("sha256", appSecret).update(accessToken).digest("hex")
+
+  const url = new URL("https://graph.facebook.com/v18.0/me/accounts")
+  url.searchParams.set("fields", "id,name,access_token,followers_count,picture.type(large)")
+  url.searchParams.set("access_token", accessToken)
+  url.searchParams.set("appsecret_proof", appsecretProof)
+
+  const res = await fetch(url.toString())
   const data = await res.json()
   if (data.error) throw new Error(data.error.message || "Failed to fetch Facebook pages")
 

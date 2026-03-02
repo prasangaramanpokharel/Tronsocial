@@ -34,10 +34,8 @@ export async function GET(request: NextRequest) {
   try {
     const redirectUri = `${appUrl}/api/v1/auth/callback/facebook`
 
-    // Exchange code for tokens + profile via passport-facebook strategy
     const { accessToken, profile } = await exchangeFacebookCode(code, redirectUri)
 
-    // Fetch Facebook Pages and store each as a social account
     const pages = await getFacebookPages(accessToken)
 
     if (pages.length === 0) {

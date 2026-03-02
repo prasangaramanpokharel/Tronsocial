@@ -160,6 +160,25 @@ export async function POST(request: NextRequest) {
               isScheduled ? null : new Date().toISOString(),
             ]
           )
+
+          // Fire-and-forget: trigger stats + analytics sync after an immediate publish
+          if (!isScheduled && process.env.CRON_SECRET) {
+            const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
+            const cronHeaders = {
+              "x-cron-secret": process.env.CRON_SECRET,
+            }
+            fetch(`${appUrl}/api/v1/cron/sync-stats`, {
+              method: "POST",
+              headers: cronHeaders,
+            })
+              .then(() =>
+                fetch(`${appUrl}/api/v1/cron/sync-analytics`, {
+                  method: "POST",
+                  headers: cronHeaders,
+                })
+              )
+              .catch(() => undefined)
+          }
         } catch (dbErr) {
           // DB persistence failure should not fail the overall response
           console.error("[publish] Failed to persist post to DB:", dbErr)

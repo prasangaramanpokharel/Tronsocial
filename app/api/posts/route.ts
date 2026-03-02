@@ -19,6 +19,14 @@ interface PostRow {
   updated_at: string
 }
 
+export interface PostStats {
+  likes: number
+  comments: number
+  shares: number
+  reach: number
+  impressions: number
+}
+
 export interface PostRecord {
   id: string
   platform: Platform
@@ -33,6 +41,7 @@ export interface PostRecord {
   publishedAt: string | null
   createdAt: string
   updatedAt: string
+  stats?: PostStats
 }
 
 /**
@@ -70,7 +79,44 @@ export async function GET(request: NextRequest) {
     params
   )
 
-  const posts: PostRecord[] = rows.map(row => ({
+  // Fetch aggregated stats for published posts
+  const publishedIds = rows
+    .filter((r) => r.status === "published")
+    .map((r) => r.id)
+
+  const statsMap: Record<string, PostStats> = {}
+  if (publishedIds.length > 0) {
+    const statsRows = await query<{
+      post_id: string
+      likes: string
+      comments: string
+      shares: string
+      reach: string
+      impressions: string
+    }>(
+      `SELECT post_id,
+              COALESCE(SUM(likes), 0) AS likes,
+              COALESCE(SUM(comments), 0) AS comments,
+              COALESCE(SUM(shares), 0) AS shares,
+              COALESCE(SUM(reach), 0) AS reach,
+              COALESCE(SUM(impressions), 0) AS impressions
+       FROM post_stats
+       WHERE post_id = ANY($1)
+       GROUP BY post_id`,
+      [publishedIds]
+    )
+    for (const s of statsRows) {
+      statsMap[s.post_id] = {
+        likes: parseInt(s.likes, 10),
+        comments: parseInt(s.comments, 10),
+        shares: parseInt(s.shares, 10),
+        reach: parseInt(s.reach, 10),
+        impressions: parseInt(s.impressions, 10),
+      }
+    }
+  }
+
+  const posts: PostRecord[] = rows.map((row) => ({
     id: row.id,
     platform: row.platform as Platform,
     accountIds: row.account_ids ?? [],
@@ -84,6 +130,7 @@ export async function GET(request: NextRequest) {
     publishedAt: row.published_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    stats: statsMap[row.id],
   }))
 
   return NextResponse.json({ posts })

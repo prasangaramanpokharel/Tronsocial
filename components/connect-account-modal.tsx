@@ -1,12 +1,17 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Platform } from "@/types/social"
-import { AlertCircle } from "lucide-react"
+import { AlertCircle, ExternalLink, ShieldCheck } from "lucide-react"
+import { PlatformIcon } from "@/components/icons/platform-icons"
 
 interface ConnectAccountModalProps {
   isOpen: boolean
@@ -14,51 +19,68 @@ interface ConnectAccountModalProps {
   platform?: Platform
 }
 
-const platformConfig = {
+const platformConfig: Record<
+  Platform,
+  {
+    name: string
+    description: string
+    permissions: string[]
+    comingSoon: boolean
+    gradientFrom: string
+    gradientTo: string
+  }
+> = {
   facebook: {
     name: "Facebook",
-    color: "bg-blue-500",
-    icon: "FB",
-    description: "Connect your Facebook Pages to manage posts and analytics",
+    description: "Connect your Facebook Pages to manage posts, view insights, and reply to comments.",
+    permissions: ["Manage page posts", "View page analytics", "Read page comments"],
     comingSoon: false,
+    gradientFrom: "from-blue-500",
+    gradientTo: "to-blue-600",
   },
   instagram: {
     name: "Instagram",
-    color: "bg-pink-500",
-    icon: "IG",
-    description: "Connect Instagram Business accounts (requires Facebook Page)",
+    description: "Connect Instagram Business accounts to schedule content and track performance.",
+    permissions: ["Publish content", "View insights", "Manage comments"],
     comingSoon: false,
+    gradientFrom: "from-pink-500",
+    gradientTo: "to-purple-600",
   },
   tiktok: {
     name: "TikTok",
-    color: "bg-black dark:bg-white",
-    icon: "TT",
-    description: "Connect your TikTok account to schedule videos and view analytics",
+    description: "Connect your TikTok account to schedule videos and view analytics.",
+    permissions: ["Upload videos", "View analytics", "Manage account"],
     comingSoon: true,
+    gradientFrom: "from-gray-800",
+    gradientTo: "to-black",
   },
   youtube: {
     name: "YouTube",
-    color: "bg-red-600",
-    icon: "YT",
-    description: "Connect your YouTube channel to schedule video uploads",
+    description: "Connect your YouTube channel to upload videos and track channel performance.",
+    permissions: ["Upload videos", "View analytics", "Manage channel"],
     comingSoon: false,
+    gradientFrom: "from-red-500",
+    gradientTo: "to-red-700",
   },
 }
 
-export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform }: ConnectAccountModalProps) {
-  const [selectedPlatform, setSelectedPlatform] = useState<Platform>(initialPlatform || "facebook")
+const platforms: Platform[] = ["facebook", "instagram", "youtube", "tiktok"]
+
+export function ConnectAccountModal({
+  isOpen,
+  onClose,
+  platform: initialPlatform,
+}: ConnectAccountModalProps) {
+  const [selectedPlatform, setSelectedPlatform] = useState<Platform>(
+    initialPlatform || "facebook"
+  )
   const config = platformConfig[selectedPlatform]
 
-  // Sync selectedPlatform when the modal opens with a different platform
   useEffect(() => {
     if (isOpen && initialPlatform) {
       setSelectedPlatform(initialPlatform)
     }
   }, [isOpen, initialPlatform])
-
-  const handlePlatformChange = (platform: Platform) => {
-    setSelectedPlatform(platform)
-  }
 
   const handleOAuthFlow = () => {
     let oauthUrl = ""
@@ -70,7 +92,8 @@ export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform
         return
       }
       const redirectUri = `${window.location.origin}/api/v1/auth/callback/facebook`
-      const scope = "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,pages_read_user_content"
+      const scope =
+        "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,pages_read_user_content"
       oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scope}&response_type=code`
     } else if (selectedPlatform === "instagram") {
       const appId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID
@@ -79,8 +102,8 @@ export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform
         return
       }
       const redirectUri = `${window.location.origin}/api/v1/auth/callback/instagram`
-      // Instagram Business accounts are connected via Facebook OAuth with Instagram scopes
-      const scope = "pages_show_list,pages_read_engagement,instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights,business_management"
+      const scope =
+        "pages_show_list,pages_read_engagement,instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights,business_management"
       oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`
     } else if (selectedPlatform === "tiktok") {
       const clientKey = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_KEY
@@ -102,6 +125,7 @@ export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform
         "https://www.googleapis.com/auth/youtube",
         "https://www.googleapis.com/auth/youtube.upload",
         "https://www.googleapis.com/auth/youtube.readonly",
+        "https://www.googleapis.com/auth/yt-analytics.readonly",
       ].join(" ")
       oauthUrl =
         `https://accounts.google.com/o/oauth2/v2/auth` +
@@ -118,87 +142,94 @@ export function ConnectAccountModal({ isOpen, onClose, platform: initialPlatform
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[500px]">
-        <DialogHeader>
-          {!initialPlatform && (
-            <div className="space-y-2 mb-4">
-              <Label>Select Platform</Label>
-              <Select value={selectedPlatform} onValueChange={(value) => handlePlatformChange(value as Platform)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose a platform" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="facebook">
-                    Facebook {platformConfig.facebook.comingSoon && "(Coming Soon)"}
-                  </SelectItem>
-                  <SelectItem value="instagram">
-                    Instagram {platformConfig.instagram.comingSoon && "(Coming Soon)"}
-                  </SelectItem>
-                  <SelectItem value="tiktok">
-                    TikTok {platformConfig.tiktok.comingSoon && "(Coming Soon)"}
-                  </SelectItem>
-                  <SelectItem value="youtube">
-                    YouTube {platformConfig.youtube.comingSoon && "(Coming Soon)"}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-          
-          <div className="flex items-center gap-3 mb-2">
-            <div className={`h-12 w-12 rounded-xl ${config.color} flex items-center justify-center`}>
-              <span className="text-white text-lg font-bold">
-                {config.icon}
-              </span>
+      <DialogContent className="sm:max-w-[460px] p-0 overflow-hidden">
+        {/* Gradient header */}
+        <div className={`bg-gradient-to-br ${config.gradientFrom} ${config.gradientTo} p-6`}>
+          <div className="flex items-center gap-3 mb-3">
+            <div className="h-12 w-12 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
+              <PlatformIcon platform={selectedPlatform} size={28} />
             </div>
             <div>
-              <DialogTitle>Connect {config.name}</DialogTitle>
-              <DialogDescription className="mt-1">
-                {config.description}
+              <DialogTitle className="text-white text-lg font-bold">
+                Connect {config.name}
+              </DialogTitle>
+              <DialogDescription className="text-white/70 text-sm">
+                {config.comingSoon ? "Coming soon" : "OAuth 2.0 secure connection"}
               </DialogDescription>
             </div>
           </div>
-        </DialogHeader>
+          <p className="text-white/80 text-sm">{config.description}</p>
+        </div>
 
-        <div className="space-y-4 py-4">
-          {/* OAuth Connection Button */}
-          <Button 
-            className={`w-full h-12 text-base ${config.color} hover:opacity-90`}
+        <div className="p-5 space-y-4">
+          {/* Platform picker (only shown when not pre-selected) */}
+          {!initialPlatform && (
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+                Choose Platform
+              </p>
+              <div className="grid grid-cols-4 gap-2">
+                {platforms.map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => setSelectedPlatform(p)}
+                    className={`relative flex flex-col items-center gap-1.5 rounded-xl border-2 p-3 transition-all ${
+                      selectedPlatform === p
+                        ? "border-primary bg-primary/5"
+                        : "border-border hover:border-muted-foreground/30 hover:bg-accent/30"
+                    }`}
+                  >
+                    <PlatformIcon platform={p} size={24} />
+                    <span className="text-[10px] font-medium capitalize">{p}</span>
+                    {platformConfig[p].comingSoon && (
+                      <span className="absolute -top-1.5 -right-1.5 bg-amber-400 text-amber-900 text-[8px] font-bold px-1 rounded-full">
+                        Soon
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Permissions */}
+          <div>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+              Permissions Required
+            </p>
+            <div className="space-y-1.5">
+              {config.permissions.map((perm) => (
+                <div key={perm} className="flex items-center gap-2 text-sm">
+                  <ShieldCheck className="h-3.5 w-3.5 text-green-500 shrink-0" />
+                  <span className="text-muted-foreground">{perm}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Connect button */}
+          <Button
+            className="w-full gap-2"
             onClick={handleOAuthFlow}
-            size="lg"
             disabled={config.comingSoon}
+            size="lg"
           >
             {config.comingSoon ? (
-              `${config.name} - Coming Soon`
+              `${config.name} — Coming Soon`
             ) : (
               <>
-                <svg className="mr-2 h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm0 22C6.477 22 2 17.523 2 12S6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/>
-                  <path d="M12 7v5l4 2-4-2V7z"/>
-                </svg>
-                Connect with {config.name}
+                <ExternalLink className="h-4 w-4" />
+                Continue with {config.name}
               </>
             )}
           </Button>
-          
-          <p className="text-xs text-center text-muted-foreground">
-            {config.comingSoon ? (
-              `${config.name} integration is currently in development`
-            ) : (
-              `You'll be redirected to ${config.name} to authorize Vibe Social`
-            )}
-          </p>
 
-          {/* Security & Privacy Notice */}
-          <div className="flex items-start gap-2 text-sm text-muted-foreground bg-muted/50 rounded-lg p-3">
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-medium mb-1">Secure OAuth Connection</p>
-              <p className="text-xs">
-                Your credentials are never stored on our servers. We only receive an access token 
-                that allows us to post on your behalf. You can revoke access at any time from your {config.name} settings.
-              </p>
-            </div>
+          {/* Privacy note */}
+          <div className="flex items-start gap-2 text-xs text-muted-foreground bg-muted/50 rounded-lg p-3">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-muted-foreground" />
+            <p>
+              Your credentials are never stored. We only receive an access token to act on your behalf. You can revoke access anytime from your {config.name} settings.
+            </p>
           </div>
         </div>
       </DialogContent>

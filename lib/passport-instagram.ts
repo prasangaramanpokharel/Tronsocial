@@ -58,7 +58,6 @@ export function exchangeInstagramCode(
     )
 
     // Directly use the OAuth2 client embedded in the strategy to exchange the code
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const oauth2 = (strategy as any)._oauth2
 
     oauth2.getOAuthAccessToken(
@@ -67,7 +66,6 @@ export function exchangeInstagramCode(
       (err: Error | null, accessToken: string) => {
         if (err) return reject(new Error(err.message || "Token exchange failed"))
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const strategyAny = strategy as any
         strategyAny.userProfile(accessToken, (profileErr: unknown, profile: any) => {
           if (profileErr) return reject(profileErr)

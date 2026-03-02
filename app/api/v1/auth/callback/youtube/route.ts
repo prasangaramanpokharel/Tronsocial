@@ -2,17 +2,6 @@ import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 
-/**
- * YouTube OAuth callback — Connect Account (requires existing session)
- *
- * Flow:
- *  1. Google redirects here with ?code=...
- *  2. Verify the user's auth_token cookie (must be logged in)
- *  3. Exchange code for access + refresh tokens
- *  4. Fetch YouTube channel details
- *  5. Upsert into social_accounts table
- *  6. Redirect to /dashboard/accounts
- */
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const code = searchParams.get("code")
@@ -50,7 +39,6 @@ export async function GET(request: NextRequest) {
   try {
     const redirectUri = `${appUrl}/api/v1/auth/callback/youtube`
 
-    // Exchange code for tokens
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -69,7 +57,6 @@ export async function GET(request: NextRequest) {
 
     const { access_token, refresh_token } = tokenData
 
-    // Fetch YouTube channel
     const channelResponse = await fetch(
       "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true",
       { headers: { Authorization: `Bearer ${access_token}` } }
@@ -89,7 +76,6 @@ export async function GET(request: NextRequest) {
     const username: string = snippet.customUrl ? `@${snippet.customUrl.replace(/^@/, "")}` : `@${channelId}`
     const avatarUrl: string | null = snippet.thumbnails?.default?.url || null
     const subscriberCount: number = parseInt(statistics?.subscriberCount || "0", 10)
-    // Store refresh_token in access_token column; if no refresh_token reuse access_token
     const storedToken: string = refresh_token || access_token
 
     await query(

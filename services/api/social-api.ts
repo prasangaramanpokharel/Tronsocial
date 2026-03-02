@@ -70,8 +70,9 @@ export async function connectSocialAccount(credentials: ConnectionCredentials): 
  * Disconnect a social media account
  */
 export async function disconnectSocialAccount(accountId: string): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/social/disconnect/${accountId}`, {
+  const response = await fetch(`${API_BASE_URL}/v1/social/accounts/${accountId}`, {
     method: "DELETE",
+    credentials: "include",
   })
 
   if (!response.ok) {

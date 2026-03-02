@@ -17,21 +17,37 @@ import {
   Bell,
   HelpCircle,
   LogOut,
+  ChevronRight,
 } from "lucide-react"
 import { useAuth } from "@/contexts/AuthContext"
+import { useAccounts } from "@/contexts/AccountsContext"
 import { useSidebar } from "@/contexts/SidebarContext"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 
-const mainNav = [
-  { name: "Home", href: "/dashboard", icon: LayoutDashboard },
-  { name: "Plan", href: "/dashboard/schedule", icon: Calendar },
-  { name: "Create", href: "/dashboard/composer", icon: PenSquare },
-  { name: "Inbox", href: "/dashboard/inbox", icon: MessageSquare },
-  { name: "Analytics", href: "/dashboard/analytics", icon: BarChart3 },
-  { name: "Ads", href: "/dashboard/ads", icon: Megaphone },
-  { name: "Accounts", href: "/dashboard/accounts", icon: Users },
-  { name: "Listening", href: "/dashboard/listening", icon: Radio },
-  { name: "Settings", href: "/dashboard/settings", icon: Settings },
+const navGroups = [
+  {
+    label: "Overview",
+    items: [
+      { name: "Home", href: "/dashboard", icon: LayoutDashboard },
+      { name: "Analytics", href: "/dashboard/analytics", icon: BarChart3 },
+    ],
+  },
+  {
+    label: "Content",
+    items: [
+      { name: "Create", href: "/dashboard/composer", icon: PenSquare },
+      { name: "Schedule", href: "/dashboard/schedule", icon: Calendar },
+      { name: "Inbox", href: "/dashboard/inbox", icon: MessageSquare },
+    ],
+  },
+  {
+    label: "Growth",
+    items: [
+      { name: "Accounts", href: "/dashboard/accounts", icon: Users },
+      { name: "Ads", href: "/dashboard/ads", icon: Megaphone },
+      { name: "Listening", href: "/dashboard/listening", icon: Radio },
+    ],
+  },
 ]
 
 function NavItem({
@@ -51,15 +67,18 @@ function NavItem({
     <Link
       href={href}
       className={cn(
-        "flex h-10 items-center gap-3 rounded-lg px-3 transition-colors w-full",
+        "group relative flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm transition-all duration-150",
         isActive
-          ? "bg-primary text-primary-foreground"
-          : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          ? "bg-primary text-primary-foreground shadow-sm"
+          : "text-muted-foreground hover:bg-accent hover:text-foreground"
       )}
     >
-      <Icon className="h-5 w-5 shrink-0" />
+      <Icon className="h-4 w-4 shrink-0" />
       {expanded && (
-        <span className="text-sm font-medium truncate">{name}</span>
+        <>
+          <span className="font-medium truncate flex-1">{name}</span>
+          {isActive && <ChevronRight className="h-3 w-3 opacity-60 shrink-0" />}
+        </>
       )}
     </Link>
   )
@@ -80,6 +99,7 @@ export function Sidebar() {
   const pathname = usePathname()
   const router = useRouter()
   const { user, logout } = useAuth()
+  const { accounts } = useAccounts()
   const { expanded } = useSidebar()
 
   const handleLogout = async () => {
@@ -96,19 +116,20 @@ export function Sidebar() {
         .slice(0, 2)
     : "?"
 
-  const bottomButton = (
-    icon: React.ElementType,
-    label: string,
-    onClick?: () => void
-  ) => {
+  const profileAvatar =
+    user?.avatarUrl ||
+    accounts.find((a) => a.avatarUrl)?.avatarUrl ||
+    null
+
+  const bottomButton = (icon: React.ElementType, label: string, onClick?: () => void) => {
     const Icon = icon
     const btn = (
       <button
         onClick={onClick}
-        className="flex h-10 w-full items-center gap-3 rounded-lg px-3 text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+        className="flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-sm text-muted-foreground hover:bg-accent hover:text-foreground transition-all duration-150"
       >
-        <Icon className="h-5 w-5 shrink-0" />
-        {expanded && <span className="text-sm font-medium truncate">{label}</span>}
+        <Icon className="h-4 w-4 shrink-0" />
+        {expanded && <span className="font-medium truncate">{label}</span>}
       </button>
     )
 
@@ -117,7 +138,9 @@ export function Sidebar() {
     return (
       <Tooltip>
         <TooltipTrigger asChild>{btn}</TooltipTrigger>
-        <TooltipContent side="right" sideOffset={8}>{label}</TooltipContent>
+        <TooltipContent side="right" sideOffset={8}>
+          {label}
+        </TooltipContent>
       </Tooltip>
     )
   }
@@ -126,63 +149,100 @@ export function Sidebar() {
     <TooltipProvider delayDuration={0}>
       <div
         className={cn(
-          "flex h-full flex-col border-r bg-card py-3 transition-all duration-300 ease-in-out overflow-hidden shrink-0",
-          expanded ? "w-56" : "w-16"
+          "flex h-full flex-col border-r bg-card py-4 transition-all duration-300 ease-in-out overflow-hidden shrink-0",
+          expanded ? "w-56" : "w-[60px]"
         )}
       >
-        <div className={cn("flex items-center mb-4 px-3", expanded ? "gap-2" : "justify-center")}>
-          <Image
-            src="/images/logo/logo.png"
-            alt="Vibe Social"
-            width={32}
-            height={32}
-            className="dark:invert shrink-0"
-            priority
-          />
+        <div
+          className={cn(
+            "flex items-center mb-6 px-3",
+            expanded ? "gap-2.5" : "justify-center"
+          )}
+        >
+          <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center shrink-0 shadow-sm">
+            <Image
+              src="/images/logo/logo.png"
+              alt="Vibe Social"
+              width={20}
+              height={20}
+              className="dark:invert"
+              priority
+            />
+          </div>
           {expanded && (
-            <span className="text-sm font-semibold truncate">Vibe Social</span>
+            <div>
+              <span className="text-sm font-bold tracking-tight">Vibe Social</span>
+            </div>
           )}
         </div>
 
-        <nav className="flex flex-1 flex-col gap-1 px-2">
-          {mainNav.map((item) => {
-            const isActive =
-              item.href === "/dashboard"
-                ? pathname === "/dashboard"
-                : pathname?.startsWith(item.href)
-            return (
-              <NavItem
-                key={item.name}
-                name={item.name}
-                href={item.href}
-                icon={item.icon}
-                isActive={isActive}
-                expanded={expanded}
-              />
-            )
-          })}
+        <nav className="flex flex-1 flex-col gap-4 px-2 overflow-y-auto">
+          {navGroups.map((group) => (
+            <div key={group.label}>
+              {expanded && (
+                <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">
+                  {group.label}
+                </p>
+              )}
+              {!expanded && <div className="mb-1 border-t border-border/50 mx-1" />}
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const isActive =
+                    item.href === "/dashboard"
+                      ? pathname === "/dashboard"
+                      : pathname?.startsWith(item.href)
+                  return (
+                    <NavItem
+                      key={item.name}
+                      name={item.name}
+                      href={item.href}
+                      icon={item.icon}
+                      isActive={isActive}
+                      expanded={expanded}
+                    />
+                  )
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
-        <div className="flex flex-col gap-1 px-2 mt-auto">
+        <div className="flex flex-col gap-0.5 px-2 pt-3 border-t border-border/50 mt-2">
+          {expanded && (
+            <p className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">
+              Support
+            </p>
+          )}
+          {bottomButton(Settings, "Settings", () => router.push("/dashboard/settings"))}
           {bottomButton(Bell, "Notifications")}
           {bottomButton(HelpCircle, "Help")}
           {bottomButton(LogOut, "Log out", handleLogout)}
 
-          <div className={cn("flex h-10 items-center gap-3 px-3 rounded-lg", expanded && "hover:bg-accent cursor-pointer")}>
-            {user?.avatarUrl ? (
+          <div
+            className={cn(
+              "flex h-10 items-center gap-2.5 px-3 rounded-lg mt-2 border border-border/50 bg-accent/30",
+              expanded && "cursor-pointer hover:bg-accent transition-colors"
+            )}
+          >
+            {profileAvatar ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={user.avatarUrl}
-                alt={user.name}
-                className="h-7 w-7 rounded-full object-cover shrink-0"
+                src={profileAvatar}
+                alt={user?.name ?? "Profile"}
+                className="h-6 w-6 rounded-full object-cover shrink-0"
               />
             ) : (
-              <div className="h-7 w-7 rounded-full bg-primary flex items-center justify-center shrink-0">
-                <span className="text-xs font-bold text-primary-foreground">{initials}</span>
+              <div className="h-6 w-6 rounded-full bg-primary flex items-center justify-center shrink-0">
+                <span className="text-[10px] font-bold text-primary-foreground">{initials}</span>
               </div>
             )}
             {expanded && (
-              <span className="text-sm font-medium truncate text-foreground">{user?.name ?? "Profile"}</span>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold truncate text-foreground">
+                  {user?.name ?? "Profile"}
+                </p>
+                <p className="text-[10px] text-muted-foreground truncate">{user?.email ?? ""}</p>
+              </div>
             )}
           </div>
         </div>

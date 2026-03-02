@@ -95,6 +95,7 @@ export interface AnalyticsData {
     reach: number
     impressions: number
     engagement: number
+    views?: number
   }
   trends?: {
     date: string
