@@ -125,6 +125,7 @@ export interface Message {
   content: string
   timestamp: Date
   isRead: boolean
+  imageUrl?: string
 }
 
 export interface MediaFile {

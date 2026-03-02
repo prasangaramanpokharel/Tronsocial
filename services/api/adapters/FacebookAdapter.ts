@@ -347,48 +347,60 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
   }
 
   async fetchMessages(): Promise<Message[]> {
-    try {
-      if (!this.pageId) return []
+    if (!this.pageId) return []
 
-      const endpoint =
-        `${GRAPH_API_BASE}/${this.pageId}/conversations` +
-        `?fields=id,updated_time,participants,messages{id,message,from,created_time}` +
-        `&limit=25&${this.authParams()}`
-      const response = await fetch(endpoint)
-      const data: any = await response.json()
+    const endpoint =
+      `${GRAPH_API_BASE}/${this.pageId}/conversations` +
+      `?fields=id,updated_time,participants,messages{id,message,from,created_time,attachments}` +
+      `&limit=50&${this.authParams()}`
+    const response = await fetch(endpoint)
+    const data: any = await response.json()
 
-      if (data.error) return []
-
-      const messages: Message[] = []
-
-      for (const conversation of (data.data ?? []) as any[]) {
-        const participants: { id: string; name: string }[] =
-          conversation.participants?.data ?? []
-        const customer = participants.find((p) => p.id !== this.pageId)
-        if (!customer) continue
-
-        const allMsgs: { id: string; from?: { id: string; name: string }; message: string; created_time: string }[] =
-          conversation.messages?.data ?? []
-        const customerMsg = allMsgs.find((m) => m.from?.id !== this.pageId)
-        if (!customerMsg) continue
-
-        messages.push({
-          id: customerMsg.id,
-          accountId: this.accountId,
-          platform: "facebook" as const,
-          senderId: customer.id,
-          sender: customer.name,
-          senderAvatar: `https://graph.facebook.com/${customer.id}/picture?type=square`,
-          content: customerMsg.message,
-          timestamp: new Date(customerMsg.created_time),
-          isRead: false,
-        })
+    if (data.error) {
+      const err = data.error
+      if (err.code === 10 || err.code === 200 || (typeof err.message === "string" && err.message.toLowerCase().includes("permission"))) {
+        throw new Error("pages_messaging permission required. Re-connect this Facebook page with messaging permissions.")
       }
-
-      return messages
-    } catch {
-      return []
+      throw new Error(err.message || "Failed to fetch Facebook conversations")
     }
+
+    const messages: Message[] = []
+
+    for (const conversation of (data.data ?? []) as any[]) {
+      const participants: { id: string; name: string }[] =
+        conversation.participants?.data ?? []
+      const customer = participants.find((p) => p.id !== this.pageId)
+      if (!customer) continue
+
+      const allMsgs: {
+        id: string
+        from?: { id: string; name: string }
+        message: string
+        created_time: string
+        attachments?: { data: { image_data?: { url: string }; mime_type?: string; file_url?: string }[] }
+      }[] = conversation.messages?.data ?? []
+
+      const customerMsg = allMsgs.find((m) => m.from?.id !== this.pageId)
+      if (!customerMsg) continue
+
+      const attachment = customerMsg.attachments?.data?.[0]
+      const imageUrl = attachment?.image_data?.url || attachment?.file_url || undefined
+
+      messages.push({
+        id: customerMsg.id,
+        accountId: this.accountId,
+        platform: "facebook" as const,
+        senderId: customer.id,
+        sender: customer.name,
+        senderAvatar: `https://graph.facebook.com/${customer.id}/picture?type=square`,
+        content: customerMsg.message || (imageUrl ? "[Image]" : ""),
+        timestamp: new Date(customerMsg.created_time),
+        isRead: false,
+        imageUrl,
+      })
+    }
+
+    return messages
   }
 
   async replyToComment(commentId: string, content: string): Promise<void> {

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
-import { query, queryOne } from "@/lib/db"
+import { queryOne } from "@/lib/db"
 import { AdapterFactory } from "@/services/api/adapters"
 import type { Message, Platform } from "@/types/social"
 
@@ -28,6 +28,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ message: "Account not found" }, { status: 404 })
   }
 
+  if (account.platform === "instagram") {
+    return NextResponse.json({ messages: [], info: "Instagram direct messages require advanced API access which is not available." })
+  }
+
   const adapter = AdapterFactory.getAdapter(
     account.platform as Platform,
     account.access_token,
@@ -37,38 +41,10 @@ export async function GET(request: NextRequest) {
 
   let messages: Message[] = []
 
-  if (account.platform === "instagram") {
-    const igAdapter = adapter as import("@/services/api/adapters/InstagramAdapter").InstagramAdapter
-
-    const mentions = await igAdapter.fetchMessages().catch(() => [] as Message[])
-
-    if (mentions.length > 0) {
-      messages = mentions
-    } else {
-      const dbPostRows = await query<{ external_id: string }>(
-        `SELECT UNNEST(account_ids) AS account_id_unnested, external_id
-         FROM posts
-         WHERE user_id = $1 AND status = 'published' AND external_id IS NOT NULL
-         ORDER BY published_at DESC LIMIT 25`,
-        [payload.sub]
-      )
-      const dbPostIds = dbPostRows.map((r) => r.external_id)
-      const comments = await igAdapter.fetchAllComments(dbPostIds).catch(() => [])
-
-      messages = comments.map((c) => ({
-        id: c.id,
-        accountId: c.accountId,
-        platform: c.platform,
-        senderId: c.id,
-        sender: c.author,
-        senderAvatar: c.authorAvatar,
-        content: c.content,
-        timestamp: c.timestamp,
-        isRead: c.isRead,
-      }))
-    }
-  } else {
-    messages = await adapter.fetchMessages().catch(() => [])
+  try {
+    messages = await adapter.fetchMessages()
+  } catch (err: any) {
+    return NextResponse.json({ message: err.message || "Failed to fetch messages" }, { status: 502 })
   }
 
   messages = messages.map((m) => ({ ...m, accountId: account.account_id }))

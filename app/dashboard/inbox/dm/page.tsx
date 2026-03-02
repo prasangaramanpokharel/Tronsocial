@@ -15,6 +15,7 @@ import {
   Paperclip,
   X,
   Image as ImageIcon,
+  ArrowLeft,
 } from "lucide-react"
 import { formatRelativeTime } from "@/utils/formatting"
 import { Message, SocialAccount } from "@/types/social"
@@ -24,15 +25,6 @@ import { useAccounts } from "@/contexts/AccountsContext"
 const platformColors: Record<string, string> = {
   facebook: "bg-blue-500",
   instagram: "bg-pink-500",
-  tiktok: "bg-gray-900",
-  youtube: "bg-red-600",
-}
-
-const platformLabels: Record<string, string> = {
-  facebook: "Facebook",
-  instagram: "Instagram",
-  tiktok: "TikTok",
-  youtube: "YouTube",
 }
 
 export default function DMPage() {
@@ -59,18 +51,19 @@ export default function DMPage() {
     setError(null)
     setMessages([])
     setSelectedMessage(null)
+    setReplyText("")
+    setAttachedFile(null)
     try {
       const res = await fetch(
         `/api/v1/inbox/dm?accountId=${encodeURIComponent(account.accountId)}`,
         { credentials: "include" }
       )
+      const body = await res.json()
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}))
         throw new Error(body.message || `Request failed (${res.status})`)
       }
-      const data: { messages: Message[] } = await res.json()
       setMessages(
-        (data.messages ?? []).map((m) => ({ ...m, timestamp: new Date(m.timestamp) }))
+        (body.messages ?? []).map((m: Message) => ({ ...m, timestamp: new Date(m.timestamp) }))
       )
     } catch (err: any) {
       setError(err.message ?? "Failed to load messages")
@@ -180,14 +173,14 @@ export default function DMPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Direct Messages</h1>
         <p className="text-muted-foreground mt-1 text-sm">
-          Manage direct messages and mentions across all connected accounts
+          Facebook Messenger conversations across all connected pages
         </p>
       </div>
 
       {connectedAccounts.length === 0 && !accountsLoading && (
         <div className="flex items-center gap-2 rounded-lg border border-amber-400/40 bg-amber-50 dark:bg-amber-950/30 p-4 text-sm text-amber-700 dark:text-amber-400">
           <AlertCircle className="h-4 w-4 shrink-0" />
-          No connected accounts. Connect an account from the Accounts page to see messages here.
+          No Facebook or Instagram accounts connected. Connect an account from the Accounts page.
         </div>
       )}
 
@@ -197,13 +190,7 @@ export default function DMPage() {
           return (
             <button
               key={account.accountId}
-              onClick={() => {
-                setSelectedAccount(account)
-                setReplyText("")
-                setAttachedFile(null)
-                setReplyError(null)
-                setReplySuccess(false)
-              }}
+              onClick={() => setSelectedAccount(account)}
               className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium transition-all ${
                 isSelected
                   ? "border-primary bg-primary text-primary-foreground shadow-sm"
@@ -217,7 +204,7 @@ export default function DMPage() {
               <span
                 className={`text-xs ${isSelected ? "text-primary-foreground/70" : "text-muted-foreground"}`}
               >
-                {platformLabels[account.platform] ?? account.platform}
+                {account.platform === "facebook" ? "Facebook" : "Instagram"}
               </span>
             </button>
           )
@@ -225,192 +212,200 @@ export default function DMPage() {
       </div>
 
       {selectedAccount && (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-2">
-            <Card>
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <PlatformIcon platform={selectedAccount.platform} size={16} />
-                    {selectedAccount.displayName || selectedAccount.username}
-                    {unreadCount > 0 && (
-                      <Badge className="h-5 min-w-5 px-1 text-xs">{unreadCount}</Badge>
-                    )}
-                  </CardTitle>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => fetchMessages(selectedAccount)}
-                    disabled={isLoading}
-                    className="h-8 gap-1.5 text-xs"
-                  >
-                    <RefreshCw className={`h-3 w-3 ${isLoading ? "animate-spin" : ""}`} />
-                    Refresh
-                  </Button>
-                </div>
-                {error && (
-                  <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive mt-2">
-                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                    {error}
-                  </div>
+        <div className="grid gap-0 lg:grid-cols-3 rounded-xl border overflow-hidden">
+          <div className="border-r">
+            <div className="flex items-center justify-between px-4 py-3 border-b bg-muted/30">
+              <div className="flex items-center gap-2">
+                <PlatformIcon platform={selectedAccount.platform} size={15} />
+                <span className="font-semibold text-sm truncate max-w-[160px]">
+                  {selectedAccount.displayName || selectedAccount.username}
+                </span>
+                {unreadCount > 0 && (
+                  <Badge className="h-5 min-w-5 px-1 text-xs">{unreadCount}</Badge>
                 )}
-              </CardHeader>
-              <CardContent>
-                {isLoading ? (
-                  <div className="space-y-3">
-                    {Array.from({ length: 4 }).map((_, i) => (
-                      <div key={i} className="h-16 rounded-lg border bg-muted animate-pulse" />
-                    ))}
-                  </div>
-                ) : messages.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-16 text-center">
-                    <MessageSquare className="h-10 w-10 text-muted-foreground mb-3" />
-                    <p className="text-sm font-medium mb-1">No messages</p>
-                    <p className="text-xs text-muted-foreground">
-                      {selectedAccount.platform === "instagram"
-                        ? "Instagram mentions of this account will appear here"
-                        : "Facebook Messenger conversations will appear here"}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {messages.map((msg) => {
-                      const isSelected = selectedMessage?.id === msg.id
-                      return (
-                        <div
-                          key={msg.id}
-                          onClick={() => {
-                            setSelectedMessage(msg)
-                            setReplyError(null)
-                            setReplySuccess(false)
-                            setReplyText("")
-                            setAttachedFile(null)
-                          }}
-                          className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-all ${
-                            isSelected
-                              ? "border-primary bg-primary/5"
-                              : "border-border hover:border-primary/40"
-                          } ${!msg.isRead ? "bg-accent/40" : ""}`}
-                        >
-                          <div className="relative shrink-0">
-                            <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center overflow-hidden">
-                              {msg.senderAvatar ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  src={msg.senderAvatar}
-                                  alt="avatar"
-                                  className="h-full w-full object-cover"
-                                />
-                              ) : (
-                                <MessageSquare className="h-4 w-4 text-muted-foreground" />
-                              )}
-                            </div>
-                            <div
-                              className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-background ${
-                                platformColors[msg.platform] ?? "bg-gray-500"
-                              }`}
-                            />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-0.5">
-                              <p className="font-medium text-sm truncate">{msg.sender}</p>
-                              {!msg.isRead && (
-                                <Badge variant="secondary" className="h-4 text-[10px] px-1 shrink-0">
-                                  New
-                                </Badge>
-                              )}
-                              <span className="text-xs text-muted-foreground ml-auto shrink-0">
-                                {formatRelativeTime(msg.timestamp)}
-                              </span>
-                            </div>
-                            <p className="text-xs text-muted-foreground line-clamp-2">{msg.content}</p>
-                          </div>
-                          {msg.isRead && (
-                            <CheckCheck className="h-3.5 w-3.5 text-primary shrink-0 mt-1" />
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={() => fetchMessages(selectedAccount)}
+                disabled={isLoading}
+                title="Refresh"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
+              </Button>
+            </div>
+
+            {error && (
+              <div className="mx-3 mt-3 flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <div className="divide-y overflow-y-auto max-h-[600px]">
+              {isLoading ? (
+                <div className="p-4 space-y-3">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <div key={i} className="h-14 rounded-lg bg-muted animate-pulse" />
+                  ))}
+                </div>
+              ) : selectedAccount.platform === "instagram" ? (
+                <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
+                  <MessageSquare className="h-9 w-9 text-muted-foreground mb-3" />
+                  <p className="text-sm font-medium mb-1">Instagram DMs not available</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Instagram Direct Message API requires advanced access which is not available on standard app permissions.
+                  </p>
+                </div>
+              ) : messages.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
+                  <MessageSquare className="h-9 w-9 text-muted-foreground mb-3" />
+                  <p className="text-sm font-medium mb-1">No conversations</p>
+                  <p className="text-xs text-muted-foreground">
+                    Messenger conversations for this page will appear here
+                  </p>
+                </div>
+              ) : (
+                messages.map((msg) => {
+                  const isSelected = selectedMessage?.id === msg.id
+                  return (
+                    <div
+                      key={msg.id}
+                      onClick={() => {
+                        setSelectedMessage(msg)
+                        setReplyError(null)
+                        setReplySuccess(false)
+                        setReplyText("")
+                        setAttachedFile(null)
+                      }}
+                      className={`flex items-start gap-3 px-4 py-3 cursor-pointer transition-colors ${
+                        isSelected
+                          ? "bg-primary/8 border-l-2 border-l-primary"
+                          : "hover:bg-muted/50"
+                      } ${!msg.isRead ? "bg-accent/30" : ""}`}
+                    >
+                      <div className="relative shrink-0">
+                        <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center overflow-hidden">
+                          {msg.senderAvatar ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={msg.senderAvatar} alt="avatar" className="h-full w-full object-cover" />
+                          ) : (
+                            <MessageSquare className="h-4 w-4 text-muted-foreground" />
                           )}
                         </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                        <div
+                          className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-background ${
+                            platformColors[msg.platform] ?? "bg-gray-500"
+                          }`}
+                        />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 mb-0.5">
+                          <p className="font-medium text-sm truncate">{msg.sender}</p>
+                          {!msg.isRead && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
+                          )}
+                          <span className="text-[11px] text-muted-foreground ml-auto shrink-0">
+                            {formatRelativeTime(msg.timestamp)}
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground line-clamp-1">{msg.content}</p>
+                      </div>
+                    </div>
+                  )
+                })
+              )}
+            </div>
           </div>
 
-          <div>
-            <Card className="sticky top-6">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">Reply</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {selectedMessage ? (
-                  <div className="space-y-3">
-                    <div className="p-3 rounded-lg bg-muted text-sm">
-                      <div className="flex items-center gap-2 mb-1.5">
-                        <div className="h-7 w-7 rounded-full bg-primary/20 flex items-center justify-center overflow-hidden shrink-0">
-                          {selectedMessage.senderAvatar ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={selectedMessage.senderAvatar}
-                              alt="avatar"
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <MessageSquare className="h-3.5 w-3.5 text-muted-foreground" />
-                          )}
-                        </div>
-                        <div>
-                          <p className="font-medium text-sm leading-none">{selectedMessage.sender}</p>
-                          <p className="text-xs text-muted-foreground mt-0.5 capitalize">
-                            {selectedMessage.platform} · {formatRelativeTime(selectedMessage.timestamp)}
-                          </p>
-                        </div>
-                      </div>
-                      <p className="text-sm">{selectedMessage.content}</p>
+          <div className="lg:col-span-2 flex flex-col">
+            {selectedMessage ? (
+              <>
+                <div className="flex items-center gap-3 px-5 py-3 border-b bg-muted/30">
+                  <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center overflow-hidden shrink-0">
+                    {selectedMessage.senderAvatar ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={selectedMessage.senderAvatar} alt="avatar" className="h-full w-full object-cover" />
+                    ) : (
+                      <MessageSquare className="h-4 w-4 text-muted-foreground" />
+                    )}
+                  </div>
+                  <div>
+                    <p className="font-semibold text-sm leading-none">{selectedMessage.sender}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5 capitalize">
+                      {selectedMessage.platform} · {formatRelativeTime(selectedMessage.timestamp)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex-1 px-5 py-5 overflow-y-auto space-y-4">
+                  <div className="flex gap-3">
+                    <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center overflow-hidden shrink-0">
+                      {selectedMessage.senderAvatar ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={selectedMessage.senderAvatar} alt="avatar" className="h-full w-full object-cover" />
+                      ) : (
+                        <MessageSquare className="h-3.5 w-3.5 text-muted-foreground" />
+                      )}
                     </div>
-
-                    {replySuccess && (
-                      <div className="rounded-md bg-green-500/10 border border-green-500/20 p-2.5 text-xs text-green-600 flex items-center gap-2">
-                        <CheckCheck className="h-3.5 w-3.5" />
-                        Reply sent successfully
+                    <div className="flex-1">
+                      <div className="inline-block bg-muted rounded-2xl rounded-tl-sm px-4 py-2.5 max-w-[85%]">
+                        {selectedMessage.imageUrl && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={selectedMessage.imageUrl}
+                            alt="attachment"
+                            className="rounded-lg max-w-full mb-2 max-h-64 object-contain"
+                          />
+                        )}
+                        {selectedMessage.content && (
+                          <p className="text-sm leading-relaxed">{selectedMessage.content}</p>
+                        )}
                       </div>
-                    )}
+                      <p className="text-[11px] text-muted-foreground mt-1 ml-1">
+                        {formatRelativeTime(selectedMessage.timestamp)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
 
-                    {replyError && (
-                      <div className="rounded-md bg-destructive/10 border border-destructive/20 p-2.5 text-xs text-destructive flex items-center gap-2">
-                        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                        {replyError}
-                      </div>
-                    )}
+                <div className="px-5 py-4 border-t space-y-3">
+                  {isFbWindowExpired && (
+                    <div className="rounded-lg border border-amber-400/40 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-700 dark:text-amber-400 flex items-start gap-2">
+                      <Clock className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                      <span>24-hour window expired. Facebook only allows replies within 24 hours of the last message.</span>
+                    </div>
+                  )}
 
-                    {isFbWindowExpired && (
-                      <div className="rounded-md border border-amber-400/40 bg-amber-50 dark:bg-amber-950/30 p-2.5 text-xs text-amber-700 dark:text-amber-400 flex items-start gap-2">
-                        <Clock className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                        <div>
-                          <p className="font-medium">24-hour window expired</p>
-                          <p className="opacity-80 mt-0.5">
-                            Facebook only allows replies within 24 hours of the last message.
-                          </p>
-                        </div>
-                      </div>
-                    )}
+                  {replySuccess && (
+                    <div className="rounded-lg bg-green-500/10 border border-green-500/20 px-3 py-2 text-xs text-green-600 flex items-center gap-2">
+                      <CheckCheck className="h-3.5 w-3.5" />
+                      Reply sent successfully
+                    </div>
+                  )}
 
-                    {selectedMessage.platform === "instagram" && (
-                      <div className="rounded-md border border-blue-400/30 bg-blue-50 dark:bg-blue-950/30 p-2.5 text-xs text-blue-700 dark:text-blue-400">
-                        Instagram DMs require advanced API access. Replies are not available.
-                      </div>
-                    )}
+                  {replyError && (
+                    <div className="rounded-lg bg-destructive/10 border border-destructive/20 px-3 py-2 text-xs text-destructive flex items-start gap-2">
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                      {replyError}
+                    </div>
+                  )}
 
-                    <Textarea
-                      placeholder="Write your reply..."
-                      value={replyText}
-                      onChange={(e) => setReplyText(e.target.value)}
-                      className="min-h-[100px] resize-none text-sm"
-                      disabled={isFbWindowExpired || selectedMessage.platform === "instagram"}
-                    />
+                  <Textarea
+                    placeholder={isFbWindowExpired ? "Reply window expired" : "Write a reply…"}
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleReply()
+                    }}
+                    className="min-h-[80px] resize-none text-sm"
+                    disabled={isFbWindowExpired}
+                  />
 
+                  <div className="flex items-center gap-2">
                     {canAttachImage && (
-                      <div>
+                      <>
                         <input
                           ref={fileInputRef}
                           type="file"
@@ -419,7 +414,7 @@ export default function DMPage() {
                           onChange={(e) => setAttachedFile(e.target.files?.[0] ?? null)}
                         />
                         {attachedFile ? (
-                          <div className="flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs">
+                          <div className="flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs flex-1 min-w-0">
                             <ImageIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                             <span className="flex-1 truncate text-muted-foreground">{attachedFile.name}</span>
                             <button
@@ -442,48 +437,41 @@ export default function DMPage() {
                             className="gap-1.5 h-8 text-xs"
                           >
                             <Paperclip className="h-3.5 w-3.5" />
-                            Attach image
+                            Attach
                           </Button>
                         )}
-                      </div>
+                      </>
                     )}
-
                     <Button
                       onClick={handleReply}
                       disabled={
                         (!replyText.trim() && !attachedFile) ||
                         isSending ||
                         isUploading ||
-                        isFbWindowExpired ||
-                        selectedMessage.platform === "instagram"
+                        isFbWindowExpired
                       }
-                      className="w-full"
+                      className="ml-auto gap-1.5"
                       size="sm"
                     >
                       {isUploading || isSending ? (
-                        <RefreshCw className="mr-2 h-3.5 w-3.5 animate-spin" />
-                      ) : isFbWindowExpired ? (
-                        <Clock className="mr-2 h-3.5 w-3.5" />
+                        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
                       ) : (
-                        <Send className="mr-2 h-3.5 w-3.5" />
+                        <Send className="h-3.5 w-3.5" />
                       )}
-                      {isUploading
-                        ? "Uploading..."
-                        : isSending
-                        ? "Sending..."
-                        : isFbWindowExpired
-                        ? "Window Expired"
-                        : "Send Reply"}
+                      {isUploading ? "Uploading…" : isSending ? "Sending…" : "Send"}
                     </Button>
                   </div>
-                ) : (
-                  <div className="flex flex-col items-center justify-center py-12 text-center">
-                    <MessageSquare className="h-10 w-10 text-muted-foreground mb-3" />
-                    <p className="text-xs text-muted-foreground">Select a message to reply</p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-col items-center justify-center h-full py-20 text-center px-8">
+                <MessageSquare className="h-12 w-12 text-muted-foreground/40 mb-4" />
+                <p className="text-sm font-medium text-muted-foreground">Select a conversation</p>
+                <p className="text-xs text-muted-foreground/70 mt-1">
+                  Choose a message from the list to view and reply
+                </p>
+              </div>
+            )}
           </div>
         </div>
       )}
