@@ -1,6 +1,8 @@
 import { ISocialPlatformAdapter } from "./ISocialPlatformAdapter"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message, ThreadMessage } from "@/types/social"
 import { createHmac } from "crypto"
+import { readFile } from "fs/promises"
+import { join } from "path"
 
 const GRAPH_API_VERSION = "v18.0"
 const GRAPH_API_BASE = `https://graph.facebook.com/${GRAPH_API_VERSION}`
@@ -93,11 +95,10 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       let data: any
 
       if (isVideo) {
-        const videoRes = await fetch(mediaUrl)
-        if (!videoRes.ok) {
-          throw new Error(`Failed to read video file for Facebook upload: ${videoRes.statusText}`)
-        }
-        const videoBlob = await videoRes.blob()
+        const filename = mediaUrl.split("/").pop()!
+        const filePath = join(process.cwd(), "public", "uploads", filename)
+        const videoBuffer = await readFile(filePath)
+        const videoBlob = new Blob([videoBuffer])
 
         const form = new FormData()
         form.append("source", videoBlob, "video.mp4")
@@ -113,11 +114,10 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         if (data.error) throw new Error(data.error.message)
 
       } else if (isImage) {
-        const imgRes = await fetch(mediaUrl)
-        if (!imgRes.ok) {
-          throw new Error(`Failed to read image file for Facebook upload: ${imgRes.statusText}`)
-        }
-        const imgBlob = await imgRes.blob()
+        const filename = mediaUrl.split("/").pop()!
+        const filePath = join(process.cwd(), "public", "uploads", filename)
+        const imgBuffer = await readFile(filePath)
+        const imgBlob = new Blob([imgBuffer])
 
         const form = new FormData()
         form.append("source", imgBlob, "photo.jpg")
