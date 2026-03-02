@@ -1,5 +1,5 @@
 import { ISocialPlatformAdapter } from "./ISocialPlatformAdapter"
-import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message } from "@/types/social"
+import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message, ThreadMessage } from "@/types/social"
 import { createHmac } from "crypto"
 
 const GRAPH_API_VERSION = "v18.0"
@@ -74,8 +74,17 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         throw new Error("No Facebook Page ID found. Please reconnect your Facebook account.")
       }
 
-      const isScheduled = post.scheduledAt && new Date(post.scheduledAt) > new Date()
-      const scheduledUnix = isScheduled ? Math.floor(new Date(post.scheduledAt!).getTime() / 1000) : undefined
+      const isScheduledFuture = post.scheduledAt && new Date(post.scheduledAt) > new Date()
+
+      if (isScheduledFuture) {
+        return {
+          id: post.id || `fb_scheduled_${Date.now()}`,
+          platform: "facebook",
+          accountId: this.accountId,
+          status: "scheduled",
+          externalId: undefined,
+        }
+      }
 
       const mediaUrl = post.mediaUrls?.[0]
       const isVideo = mediaUrl && /\.(mp4|mov|avi|mkv|webm)$/i.test(mediaUrl)
@@ -95,10 +104,6 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         form.append("description", post.content)
         form.append("access_token", this.accessToken)
         form.append("appsecret_proof", this.appSecretProof)
-        if (isScheduled) {
-          form.append("published", "false")
-          form.append("scheduled_publish_time", String(scheduledUnix))
-        }
 
         const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/videos`, {
           method: "POST",
@@ -119,10 +124,6 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         form.append("caption", post.content)
         form.append("access_token", this.accessToken)
         form.append("appsecret_proof", this.appSecretProof)
-        if (isScheduled) {
-          form.append("published", "false")
-          form.append("scheduled_publish_time", String(scheduledUnix))
-        }
 
         const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/photos`, {
           method: "POST",
@@ -136,10 +137,6 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
           message: post.content,
           access_token: this.accessToken,
           appsecret_proof: this.appSecretProof,
-        }
-        if (isScheduled) {
-          body.published = false
-          body.scheduled_publish_time = scheduledUnix
         }
 
         const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/feed`, {
@@ -155,7 +152,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         id: post.id || `fb_post_${Date.now()}`,
         platform: "facebook",
         accountId: this.accountId,
-        status: isScheduled ? "scheduled" : "published",
+        status: "published",
         externalId: data.id,
       }
     } catch (error) {
@@ -414,6 +411,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
 
       messages.push({
         id: customerMsg.id,
+        conversationId: conversation.id,
         accountId: this.accountId,
         platform: "facebook" as const,
         senderId: customer.id,
@@ -427,6 +425,53 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     }
 
     return messages
+  }
+
+  async fetchConversationThread(conversationId: string): Promise<ThreadMessage[]> {
+    if (!this.pageId) return []
+
+    const endpoint =
+      `${GRAPH_API_BASE}/${conversationId}/messages` +
+      `?fields=id,message,from,created_time,attachments` +
+      `&limit=100&${this.authParams()}`
+    const res = await fetch(endpoint)
+    const data: any = await res.json()
+    if (data.error) throw new Error(data.error.message || "Failed to fetch thread")
+
+    const rawMsgs: {
+      id: string
+      from?: { id: string; name: string }
+      message: string
+      created_time: string
+      attachments?: { data: { image_data?: { url: string }; file_url?: string }[] }
+    }[] = (data.data ?? []).slice().reverse()
+
+    const senderIds = new Set<string>()
+    for (const m of rawMsgs) {
+      if (m.from && m.from.id !== this.pageId) senderIds.add(m.from.id)
+    }
+    const avatarCache = new Map<string, string | undefined>()
+    await Promise.all(
+      Array.from(senderIds).map(async (id) => {
+        avatarCache.set(id, await this.resolveAvatarUrl(id))
+      })
+    )
+
+    return rawMsgs.map((m) => {
+      const isPage = m.from?.id === this.pageId
+      const attachment = m.attachments?.data?.[0]
+      const imageUrl = attachment?.image_data?.url || attachment?.file_url || undefined
+      return {
+        id: m.id,
+        fromId: m.from?.id ?? "",
+        fromName: m.from?.name ?? (isPage ? "Page" : "Unknown"),
+        fromAvatar: isPage ? undefined : avatarCache.get(m.from?.id ?? ""),
+        isPage,
+        content: m.message || (imageUrl ? "" : ""),
+        timestamp: new Date(m.created_time),
+        imageUrl,
+      }
+    })
   }
 
   async replyToComment(commentId: string, content: string): Promise<void> {

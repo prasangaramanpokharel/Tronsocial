@@ -115,8 +115,20 @@ export interface Comment {
   isRead: boolean
 }
 
+export interface ThreadMessage {
+  id: string
+  fromId: string
+  fromName: string
+  fromAvatar?: string
+  isPage: boolean
+  content: string
+  timestamp: Date
+  imageUrl?: string
+}
+
 export interface Message {
   id: string
+  conversationId?: string
   accountId: string
   platform: Platform
   senderId?: string
