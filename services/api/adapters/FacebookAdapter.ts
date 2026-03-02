@@ -346,6 +346,17 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     }
   }
 
+  private async resolveAvatarUrl(userId: string): Promise<string | undefined> {
+    try {
+      const url = `${GRAPH_API_BASE}/${userId}/picture?type=square&redirect=false&${this.authParams()}`
+      const res = await fetch(url)
+      const data = await res.json()
+      return data?.data?.url || undefined
+    } catch {
+      return undefined
+    }
+  }
+
   async fetchMessages(): Promise<Message[]> {
     if (!this.pageId) return []
 
@@ -364,9 +375,24 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       throw new Error(err.message || "Failed to fetch Facebook conversations")
     }
 
+    const conversations = (data.data ?? []) as any[]
+
+    const avatarCache = new Map<string, string | undefined>()
+    const customerIds = new Set<string>()
+    for (const conv of conversations) {
+      const participants: { id: string; name: string }[] = conv.participants?.data ?? []
+      const customer = participants.find((p) => p.id !== this.pageId)
+      if (customer) customerIds.add(customer.id)
+    }
+    await Promise.all(
+      Array.from(customerIds).map(async (id) => {
+        avatarCache.set(id, await this.resolveAvatarUrl(id))
+      })
+    )
+
     const messages: Message[] = []
 
-    for (const conversation of (data.data ?? []) as any[]) {
+    for (const conversation of conversations) {
       const participants: { id: string; name: string }[] =
         conversation.participants?.data ?? []
       const customer = participants.find((p) => p.id !== this.pageId)
@@ -392,7 +418,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         platform: "facebook" as const,
         senderId: customer.id,
         sender: customer.name,
-        senderAvatar: `https://graph.facebook.com/${customer.id}/picture?type=square`,
+        senderAvatar: avatarCache.get(customer.id),
         content: customerMsg.message || (imageUrl ? "[Image]" : ""),
         timestamp: new Date(customerMsg.created_time),
         isRead: false,
