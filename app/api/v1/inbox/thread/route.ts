@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { queryOne } from "@/lib/db"
 import { FacebookAdapter } from "@/services/api/adapters/FacebookAdapter"
+import { InstagramAdapter } from "@/services/api/adapters/InstagramAdapter"
 import type { Platform } from "@/types/social"
 
 export async function GET(request: NextRequest) {
@@ -28,11 +29,19 @@ export async function GET(request: NextRequest) {
   )
 
   if (!account) return NextResponse.json({ message: "Account not found" }, { status: 404 })
-  if (account.platform !== "facebook") return NextResponse.json({ message: "Only Facebook conversations supported" }, { status: 400 })
 
-  const adapter = new FacebookAdapter(account.access_token, account.account_id, account.page_id ?? undefined)
+  if (account.platform !== "facebook" && account.platform !== "instagram") {
+    return NextResponse.json({ message: "Only Facebook and Instagram conversations supported" }, { status: 400 })
+  }
 
   try {
+    if (account.platform === "instagram") {
+      const adapter = new InstagramAdapter(account.access_token, account.account_id, account.page_id ?? undefined)
+      const thread = await adapter.fetchConversationThread(conversationId)
+      return NextResponse.json({ thread })
+    }
+
+    const adapter = new FacebookAdapter(account.access_token, account.account_id, account.page_id ?? undefined)
     const thread = await adapter.fetchConversationThread(conversationId)
     return NextResponse.json({ thread })
   } catch (err: any) {

@@ -395,24 +395,89 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
 
   async fetchMessages(): Promise<Message[]> {
     const res = await fetch(
-      `${GRAPH_API_BASE}/${this.igUserId}/tags` +
-      `?fields=id,caption,media_type,timestamp,username&limit=25` +
+      `${GRAPH_API_BASE}/${this.igUserId}/conversations` +
+      `?platform=instagram` +
+      `&fields=id,participants,messages{id,message,from,created_time,attachments},updated_time` +
+      `&limit=20` +
       `&${this.authParams()}`
     )
     const data = await res.json()
-    if (data.error) return []
+    if (data.error) throw new Error(`Instagram API error (fetchMessages): ${data.error.message}`)
 
-    return (data.data ?? []).map((item: any) => ({
-      id: item.id,
-      accountId: this.accountId,
-      platform: "instagram" as const,
-      senderId: item.id,
-      sender: `@${item.username || "unknown"}`,
-      senderAvatar: undefined,
-      content: item.caption || `[${item.media_type || "media"} mention]`,
-      timestamp: new Date(item.timestamp),
-      isRead: false,
-    }))
+    const messages: Message[] = []
+
+    for (const conversation of (data.data ?? [])) {
+      const participants: { id: string; name: string; username?: string }[] =
+        conversation.participants?.data ?? []
+      const customer = participants.find((p) => p.id !== this.igUserId)
+      if (!customer) continue
+
+      const allMsgs: {
+        id: string
+        from?: { id: string; name: string; username?: string }
+        message: string
+        created_time: string
+        attachments?: { data: { image_data?: { url: string }; mime_type?: string; file_url?: string }[] }
+      }[] = conversation.messages?.data ?? []
+
+      const latestCustomerMsg = allMsgs.find((m) => m.from?.id !== this.igUserId)
+      if (!latestCustomerMsg) continue
+
+      const attachment = latestCustomerMsg.attachments?.data?.[0]
+      const imageUrl = attachment?.image_data?.url || attachment?.file_url || undefined
+      const senderName = customer.username ? `@${customer.username}` : (customer.name || customer.id)
+
+      messages.push({
+        id: latestCustomerMsg.id,
+        conversationId: conversation.id,
+        accountId: this.accountId,
+        platform: "instagram" as const,
+        senderId: customer.id,
+        sender: senderName,
+        senderAvatar: undefined,
+        content: latestCustomerMsg.message || (imageUrl ? "[Image]" : ""),
+        timestamp: new Date(latestCustomerMsg.created_time),
+        isRead: false,
+        imageUrl,
+      })
+    }
+
+    return messages
+  }
+
+  async fetchConversationThread(conversationId: string): Promise<import("@/types/social").ThreadMessage[]> {
+    const res = await fetch(
+      `${GRAPH_API_BASE}/${conversationId}/messages` +
+      `?fields=id,message,from,created_time,attachments` +
+      `&limit=100&${this.authParams()}`
+    )
+    const data: any = await res.json()
+    if (data.error) throw new Error(data.error.message || "Failed to fetch Instagram thread")
+
+    const rawMsgs: {
+      id: string
+      from?: { id: string; name: string; username?: string }
+      message: string
+      created_time: string
+      attachments?: { data: { image_data?: { url: string }; file_url?: string }[] }
+    }[] = (data.data ?? []).slice().reverse()
+
+    return rawMsgs.map((m) => {
+      const isPage = m.from?.id === this.igUserId
+      const attachment = m.attachments?.data?.[0]
+      const imageUrl = attachment?.image_data?.url || attachment?.file_url || undefined
+      const name = m.from?.username ? `@${m.from.username}` : (m.from?.name ?? (isPage ? "You" : "Unknown"))
+      return {
+        id: m.id,
+        fromId: m.from?.id ?? "",
+        fromName: name,
+        fromAvatar: undefined,
+        isPage,
+        content: m.message || (imageUrl ? "" : ""),
+        timestamp: new Date(m.created_time),
+        imageUrl,
+      }
+    })
   }
 
   async replyToComment(commentId: string, content: string): Promise<void> {
@@ -430,11 +495,21 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     if (data.error) throw new Error(`Instagram API error (replyToComment): ${data.error.message}`)
   }
 
-  async sendMessage(_recipientId: string, _content: string): Promise<void> {
-    throw new Error(
-      "Instagram direct messaging requires instagram_manage_messages (advanced access). " +
-      "Apply for it in the Meta App Dashboard."
-    )
+  async sendMessage(recipientId: string, content: string): Promise<void> {
+    const proof = this.appSecretProof()
+    const body: Record<string, unknown> = {
+      recipient: { id: recipientId },
+      message: { text: content },
+      access_token: this.accessToken,
+      ...(proof ? { appsecret_proof: proof } : {}),
+    }
+    const res = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    })
+    const data = await res.json()
+    if (data.error) throw new Error(`Instagram API error (sendMessage): ${data.error.message}`)
   }
 
   async disconnect(): Promise<void> {

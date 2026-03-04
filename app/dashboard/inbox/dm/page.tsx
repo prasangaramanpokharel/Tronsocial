@@ -223,7 +223,7 @@ export default function DMPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Direct Messages</h1>
         <p className="text-muted-foreground mt-1 text-sm">
-          Facebook Messenger conversations across all connected pages
+          Messenger and Instagram DM conversations across all connected accounts
         </p>
       </div>
 
@@ -296,20 +296,14 @@ export default function DMPage() {
                     <div key={i} className="h-14 rounded-lg bg-muted animate-pulse" />
                   ))}
                 </div>
-              ) : selectedAccount.platform === "instagram" ? (
-                <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-                  <MessageSquare className="h-9 w-9 text-muted-foreground mb-3" />
-                  <p className="text-sm font-medium mb-1">Instagram DMs not available</p>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    Instagram DM API requires advanced access not available on standard permissions.
-                  </p>
-                </div>
               ) : messages.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
                   <MessageSquare className="h-9 w-9 text-muted-foreground mb-3" />
                   <p className="text-sm font-medium mb-1">No conversations</p>
                   <p className="text-xs text-muted-foreground">
-                    Messenger conversations for this page will appear here
+                    {selectedAccount.platform === "instagram"
+                      ? "Instagram DM conversations will appear here"
+                      : "Messenger conversations for this page will appear here"}
                   </p>
                 </div>
               ) : (
@@ -374,7 +368,7 @@ export default function DMPage() {
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-sm leading-none">{selectedMessage.sender}</p>
                     <p className="text-xs text-muted-foreground mt-0.5 capitalize">
-                      Facebook · {formatRelativeTime(selectedMessage.timestamp)}
+                      {selectedMessage.platform === "instagram" ? "Instagram" : "Facebook"} · {formatRelativeTime(selectedMessage.timestamp)}
                     </p>
                   </div>
                   <Button

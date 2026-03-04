@@ -28,10 +28,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ message: "Account not found" }, { status: 404 })
   }
 
-  if (account.platform === "instagram") {
-    return NextResponse.json({ messages: [], info: "Instagram direct messages require advanced API access which is not available." })
-  }
-
   const adapter = AdapterFactory.getAdapter(
     account.platform as Platform,
     account.access_token,
