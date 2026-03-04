@@ -1,9 +1,21 @@
-import { DashboardLayout } from "@/components/layout/dashboard-layout"
+import { AppSidebar } from "@/components/app-sidebar"
+import { DashboardShell } from "@/components/layout/dashboard-shell"
+import {
+  SidebarInset,
+  SidebarProvider,
+} from "@/components/ui/sidebar"
 
 export default function DashboardRootLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  return <DashboardLayout>{children}</DashboardLayout>
+  return (
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset>
+        <DashboardShell>{children}</DashboardShell>
+      </SidebarInset>
+    </SidebarProvider>
+  )
 }

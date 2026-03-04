@@ -7,7 +7,6 @@ import { TrendingUp, Users, MessageSquare, Calendar, Heart, Share2, Eye } from "
 import { formatCompactNumber } from "@/utils/formatting"
 import { useAccounts } from "@/contexts/AccountsContext"
 import { PlatformIcon } from "@/components/icons/platform-icons"
-import type { Platform, PostStatus } from "@/types/social"
 import type { PostRecord } from "@/app/api/posts/route"
 
 interface DashboardData {
@@ -41,7 +40,6 @@ export default function DashboardPage() {
 
   const isLoading = accountsLoading || postsLoading
 
-  // Compute stats from real data
   const totalFollowers = accounts.reduce((sum, acc) => sum + (acc.followersCount ?? 0), 0)
   const scheduledPosts = posts.filter((p) => p.status === "scheduled")
   const publishedPosts = posts.filter((p) => p.status === "published")
@@ -51,40 +49,35 @@ export default function DashboardPage() {
       name: "Total Followers",
       value: totalFollowers,
       change: `${accounts.length} account${accounts.length !== 1 ? "s" : ""} connected`,
-      trend: "neutral" as const,
       icon: Users,
     },
     {
       name: "Scheduled Posts",
       value: scheduledPosts.length,
       change: `${publishedPosts.length} published total`,
-      trend: "neutral" as const,
       icon: Calendar,
     },
     {
       name: "Total Posts",
       value: posts.length,
       change: `${publishedPosts.length} published`,
-      trend: "neutral" as const,
       icon: TrendingUp,
     },
     {
       name: "Connected Accounts",
       value: accounts.length,
       change: accounts.length > 0 ? "All active" : "None connected",
-      trend: "neutral" as const,
       icon: MessageSquare,
     },
   ]
 
-  // Show most recent 5 posts
   const recentPosts = posts.slice(0, 5)
 
   return (
-    <div className="space-y-6">
+    <div className="p-6 space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Dashboard</h1>
-        <p className="text-muted-foreground mt-1">
+        <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
+        <p className="text-sm text-muted-foreground mt-0.5">
           Welcome back! Here&apos;s what&apos;s happening with your social accounts.
         </p>
       </div>
@@ -95,7 +88,6 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Stats Grid */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat) => (
           <Card key={stat.name}>
@@ -122,7 +114,6 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      {/* Recent Posts */}
       <Card>
         <CardHeader>
           <CardTitle>Recent &amp; Scheduled Posts</CardTitle>
@@ -196,7 +187,6 @@ export default function DashboardPage() {
         </CardContent>
       </Card>
 
-      {/* Connected Accounts */}
       <Card>
         <CardHeader>
           <CardTitle>Connected Accounts</CardTitle>
