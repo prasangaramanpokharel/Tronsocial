@@ -402,7 +402,12 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       `&${this.authParams()}`
     )
     const data = await res.json()
-    if (data.error) throw new Error(`Instagram API error (fetchMessages): ${data.error.message}`)
+    if (data.error) {
+      if (data.error.code === 3 || data.error.code === 10 || data.error.code === 200) {
+        throw new Error("INSTAGRAM_MESSAGING_NOT_CONFIGURED")
+      }
+      throw new Error(`Instagram API error (fetchMessages): ${data.error.message}`)
+    }
 
     const messages: Message[] = []
 

@@ -40,6 +40,9 @@ export async function GET(request: NextRequest) {
   try {
     messages = await adapter.fetchMessages()
   } catch (err: any) {
+    if (err.message === "INSTAGRAM_MESSAGING_NOT_CONFIGURED") {
+      return NextResponse.json({ messages: [], igMessagingSetupRequired: true })
+    }
     return NextResponse.json({ message: err.message || "Failed to fetch messages" }, { status: 502 })
   }
 
