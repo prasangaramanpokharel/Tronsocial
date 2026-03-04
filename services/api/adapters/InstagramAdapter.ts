@@ -393,6 +393,16 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     return comments
   }
 
+  private isCapabilityError(error: { code?: number; error_subcode?: number }): boolean {
+    return (
+      error.code === 3 ||
+      error.code === 10 ||
+      error.code === 200 ||
+      error.error_subcode === 2069005 ||
+      error.error_subcode === 2069006
+    )
+  }
+
   async fetchMessages(): Promise<Message[]> {
     const res = await fetch(
       `${GRAPH_API_BASE}/${this.igUserId}/conversations` +
@@ -403,9 +413,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     )
     const data = await res.json()
     if (data.error) {
-      const code = data.error.code
-      const subcode = data.error.error_subcode
-      if (code === 3 || code === 10 || code === 200 || subcode === 2069005 || subcode === 2069006) {
+      if (this.isCapabilityError(data.error)) {
         throw new Error("INSTAGRAM_MESSAGING_NOT_CONFIGURED")
       }
       throw new Error(`Instagram API error (fetchMessages): ${data.error.message}`)
@@ -459,7 +467,10 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       `&limit=100&${this.authParams()}`
     )
     const data: any = await res.json()
-    if (data.error) throw new Error(data.error.message || "Failed to fetch Instagram thread")
+    if (data.error) {
+      if (this.isCapabilityError(data.error)) throw new Error("INSTAGRAM_MESSAGING_NOT_CONFIGURED")
+      throw new Error(data.error.message || "Failed to fetch Instagram thread")
+    }
 
     const rawMsgs: {
       id: string
@@ -516,7 +527,10 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       body: JSON.stringify(body),
     })
     const data = await res.json()
-    if (data.error) throw new Error(`Instagram API error (sendMessage): ${data.error.message}`)
+    if (data.error) {
+      if (this.isCapabilityError(data.error)) throw new Error("INSTAGRAM_MESSAGING_NOT_CONFIGURED")
+      throw new Error(`Instagram API error (sendMessage): ${data.error.message}`)
+    }
   }
 
   async disconnect(): Promise<void> {

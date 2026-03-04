@@ -93,7 +93,7 @@ export function ConnectAccountModal({
       }
       const redirectUri = `${window.location.origin}/api/v1/auth/callback/facebook`
       const scope =
-        "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,pages_read_user_content,read_insights,pages_messaging"
+        "pages_show_list,pages_read_engagement,pages_manage_metadata,pages_read_user_content,pages_manage_posts,pages_manage_engagement,read_insights,pages_messaging,business_management"
       oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scope}&response_type=code`
     } else if (selectedPlatform === "instagram") {
       const appId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID
@@ -103,7 +103,7 @@ export function ConnectAccountModal({
       }
       const redirectUri = `${window.location.origin}/api/v1/auth/callback/instagram`
       const scope =
-        "pages_show_list,pages_read_engagement,instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights,instagram_manage_messages,instagram_business_manage_messages,business_management"
+        "pages_show_list,pages_read_engagement,pages_manage_metadata,instagram_basic,instagram_business_basic,instagram_content_publish,instagram_business_content_publish,instagram_manage_comments,instagram_business_manage_comments,instagram_manage_insights,instagram_business_manage_insights,instagram_manage_messages,instagram_business_manage_messages,business_management"
       oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`
     } else if (selectedPlatform === "tiktok") {
       const clientKey = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_KEY
