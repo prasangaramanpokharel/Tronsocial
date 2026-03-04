@@ -14,7 +14,6 @@ import {
   Paperclip,
   X,
   Image as ImageIcon,
-  ExternalLink,
 } from "lucide-react"
 import { formatRelativeTime } from "@/utils/formatting"
 import { Message, ThreadMessage, SocialAccount } from "@/types/social"
@@ -306,29 +305,19 @@ export default function DMPage() {
                 <div className="mx-3 mt-4 rounded-lg border border-amber-400/40 bg-amber-50 dark:bg-amber-950/30 p-4 text-xs text-amber-800 dark:text-amber-300 space-y-2.5">
                   <div className="flex items-start gap-2">
                     <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                    <p className="font-semibold">Instagram Messaging setup required</p>
+                    <p className="font-semibold">Instagram Messaging permission required</p>
                   </div>
                   <p className="leading-relaxed">
-                    The Meta app needs the <strong>Messenger</strong> product enabled and the{" "}
-                    <code className="rounded bg-amber-100 dark:bg-amber-900/50 px-1 py-0.5">instagram_manage_messages</code>{" "}
-                    permission activated before DMs can be read.
+                    The{" "}
+                    <code className="rounded bg-amber-100 dark:bg-amber-900/50 px-1 py-0.5">instagram_business_manage_messages</code>{" "}
+                    permission must be enabled in your Meta app before Instagram DMs can be read.
                   </p>
                   <ol className="list-decimal list-inside space-y-1 leading-relaxed">
-                    <li>Open your app at <strong>developers.facebook.com</strong></li>
-                    <li>Go to <strong>Add a product</strong> → add <strong>Messenger</strong></li>
-                    <li>Under <strong>Messenger → Instagram settings</strong>, add your Instagram account</li>
-                    <li>Go to <strong>App Review → Permissions</strong>, enable <code className="rounded bg-amber-100 dark:bg-amber-900/50 px-1 py-0.5">instagram_manage_messages</code></li>
-                    <li>Reconnect your Instagram account from the Accounts page</li>
+                    <li>Go to <strong>developers.facebook.com</strong> → your app</li>
+                    <li>Open <strong>App Review → Permissions and Features</strong></li>
+                    <li>Find <code className="rounded bg-amber-100 dark:bg-amber-900/50 px-1 py-0.5">instagram_business_manage_messages</code> → click <strong>Get advanced access</strong> or confirm it is enabled for testing</li>
+                    <li>Reconnect your Instagram account from the <strong>Accounts</strong> page to get a fresh token with the new scope</li>
                   </ol>
-                  <a
-                    href="https://developers.facebook.com/docs/messenger-platform/instagram/get-started"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 font-medium underline underline-offset-2"
-                  >
-                    Meta docs: Instagram Messaging setup
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
                 </div>
               ) : messages.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 px-4 text-center">

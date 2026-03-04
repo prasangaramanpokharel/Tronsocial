@@ -403,7 +403,9 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     )
     const data = await res.json()
     if (data.error) {
-      if (data.error.code === 3 || data.error.code === 10 || data.error.code === 200) {
+      const code = data.error.code
+      const subcode = data.error.error_subcode
+      if (code === 3 || code === 10 || code === 200 || subcode === 2069005 || subcode === 2069006) {
         throw new Error("INSTAGRAM_MESSAGING_NOT_CONFIGURED")
       }
       throw new Error(`Instagram API error (fetchMessages): ${data.error.message}`)
