@@ -37,7 +37,7 @@ export function LoginForm() {
       return
     }
     const redirectUri = `${window.location.origin}/api/v1/auth/callback/facebook/login`
-    const scope = "public_profile,email,pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,pages_read_user_content"
+    const scope = "public_profile,pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,pages_read_user_content"
     window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`
   }
 
@@ -59,7 +59,7 @@ export function LoginForm() {
       return
     }
     const redirectUri = `${window.location.origin}/api/v1/auth/callback/instagram/login`
-    const scope = "public_profile,email,pages_show_list,pages_read_engagement,instagram_basic,instagram_content_publish,business_management"
+    const scope = "public_profile,pages_show_list,pages_read_engagement,instagram_basic,instagram_content_publish,business_management"
     window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`
   }
 

@@ -79,18 +79,64 @@ export async function GET(request: NextRequest) {
     totalFollowers = parseInt(fallback[0]?.followers_count ?? "0", 10)
   }
 
+  // Previous period (same duration, one period back) for change %
+  const prevAggRows = await query<{
+    total_likes: string
+    total_comments: string
+    total_shares: string
+    total_reach: string
+    total_impressions: string
+    total_views: string
+    followers_count: string
+  }>(
+    `SELECT
+       COALESCE(SUM(latest.total_likes), 0) AS total_likes,
+       COALESCE(SUM(latest.total_comments), 0) AS total_comments,
+       COALESCE(SUM(latest.total_shares), 0) AS total_shares,
+       COALESCE(SUM(latest.total_reach), 0) AS total_reach,
+       COALESCE(SUM(latest.total_impressions), 0) AS total_impressions,
+       COALESCE(SUM(latest.total_views), 0) AS total_views,
+       COALESCE(SUM(latest.followers_count), 0) AS followers_count
+     FROM (
+       SELECT DISTINCT ON (account_id) account_id,
+         total_likes, total_comments, total_shares, total_reach,
+         total_impressions, total_views, followers_count
+       FROM account_analytics
+       WHERE account_id IN (
+         SELECT sa.account_id FROM social_accounts sa
+         WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
+         ${platformFilter !== "all" ? `AND sa.platform = '${platformFilter}'` : ""}
+       )
+       AND date >= CURRENT_DATE - INTERVAL '${interval}' * 2
+       AND date < CURRENT_DATE - INTERVAL '${interval}'
+       ORDER BY account_id, date DESC
+     ) latest`,
+    [payload.sub]
+  )
+  const prevAgg = prevAggRows[0]
+
+  function changePct(curr: number, prev: number): number {
+    if (prev === 0) return curr > 0 ? 100 : 0
+    return Math.round(((curr - prev) / prev) * 100)
+  }
+
+  const currLikes = parseInt(agg?.total_likes ?? "0", 10)
+  const currComments = parseInt(agg?.total_comments ?? "0", 10)
+  const currShares = parseInt(agg?.total_shares ?? "0", 10)
+  const prevFollowers = parseInt(prevAgg?.followers_count ?? "0", 10)
+
   const metrics = {
-    likes: parseInt(agg?.total_likes ?? "0", 10),
-    comments: parseInt(agg?.total_comments ?? "0", 10),
-    shares: parseInt(agg?.total_shares ?? "0", 10),
+    likes: currLikes,
+    comments: currComments,
+    shares: currShares,
     reach: parseInt(agg?.total_reach ?? "0", 10),
     impressions: parseInt(agg?.total_impressions ?? "0", 10),
     followers: totalFollowers,
     views: parseInt(agg?.total_views ?? "0", 10),
-    likesChange: 0,
-    commentsChange: 0,
-    sharesChange: 0,
-    followersChange: 0,
+    likesChange: changePct(currLikes, parseInt(prevAgg?.total_likes ?? "0", 10)),
+    commentsChange: changePct(currComments, parseInt(prevAgg?.total_comments ?? "0", 10)),
+    sharesChange: changePct(currShares, parseInt(prevAgg?.total_shares ?? "0", 10)),
+    followersChange: changePct(totalFollowers, prevFollowers),
   }
 
   const platformStatsRows = await query<{

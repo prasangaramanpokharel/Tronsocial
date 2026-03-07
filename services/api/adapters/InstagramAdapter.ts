@@ -61,9 +61,12 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       throw new Error("No Instagram User ID found. Please reconnect your Instagram account.")
     }
 
-    const mediaUrl = post.mediaUrls?.[0]
-    const isVideo = mediaUrl && /\.(mp4|mov|avi|mkv|webm)$/i.test(mediaUrl)
-    const isImage = mediaUrl && /\.(jpg|jpeg|png|gif|webp)$/i.test(mediaUrl)
+    const mediaUrls = post.mediaUrls ?? []
+    const firstMedia = mediaUrls[0]
+    const isVideo = firstMedia && /\.(mp4|mov|avi|mkv|webm)$/i.test(firstMedia)
+    const imageUrls = mediaUrls.filter((u) => /\.(jpg|jpeg|png|gif|webp)$/i.test(u))
+    const isImage = !isVideo && imageUrls.length > 0
+    const isCarousel = imageUrls.length > 1
     const isScheduled = post.scheduledAt && new Date(post.scheduledAt) > new Date()
     const scheduledUnix = isScheduled
       ? Math.floor(new Date(post.scheduledAt!).getTime() / 1000)
@@ -73,8 +76,56 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
 
     let creationId: string
 
-    if (isImage) {
-      const filename = mediaUrl.split("/").pop()!
+    if (isCarousel) {
+      const childIds: string[] = await Promise.all(
+        imageUrls.map(async (imgUrl) => {
+          const filename = imgUrl.split("/").pop()!
+          const filePath = join(process.cwd(), "public", "uploads", filename)
+          const imgBuffer = await readFile(filePath)
+          const imgBlob = new Blob([imgBuffer])
+
+          const form = new FormData()
+          form.append("source", imgBlob, filename)
+          form.append("is_carousel_item", "true")
+          form.append("access_token", this.accessToken)
+          if (proof) form.append("appsecret_proof", proof)
+
+          const res = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
+            method: "POST",
+            body: form,
+          })
+          const resData = await res.json()
+          if (resData.error) {
+            throw new Error(`Instagram API error (carousel item): ${resData.error.message}`)
+          }
+          return resData.id as string
+        })
+      )
+
+      const carouselBody: Record<string, string> = {
+        media_type: "CAROUSEL",
+        children: childIds.join(","),
+        caption: post.content,
+        access_token: this.accessToken,
+        ...(proof ? { appsecret_proof: proof } : {}),
+        ...(isScheduled
+          ? { published: "false", scheduled_publish_time: String(scheduledUnix) }
+          : {}),
+      }
+
+      const containerRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(carouselBody),
+      })
+      const containerData = await containerRes.json()
+      if (containerData.error) {
+        throw new Error(`Instagram API error (carousel container): ${containerData.error.message}`)
+      }
+      creationId = containerData.id
+
+    } else if (isImage) {
+      const filename = imageUrls[0].split("/").pop()!
       const filePath = join(process.cwd(), "public", "uploads", filename)
       const imgBuffer = await readFile(filePath)
       const imgBlob = new Blob([imgBuffer])
@@ -100,7 +151,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       creationId = containerData.id
 
     } else if (isVideo) {
-      if (/localhost|127\.0\.0\.1/.test(mediaUrl)) {
+      if (/localhost|127\.0\.0\.1/.test(firstMedia)) {
         throw new Error(
           "Instagram video upload requires a publicly accessible URL. " +
           "Set NEXT_PUBLIC_APP_URL to your production or tunnel URL in .env."
@@ -110,7 +161,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       const containerParams: Record<string, string> = {
         caption: post.content,
         media_type: "REELS",
-        video_url: mediaUrl,
+        video_url: firstMedia,
         share_to_feed: "true",
         access_token: this.accessToken,
         ...(proof ? { appsecret_proof: proof } : {}),

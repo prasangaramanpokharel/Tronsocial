@@ -1,5 +1,5 @@
 {
-  "name": "vibe-social",
+  "name": "smmassistant",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -11,6 +11,7 @@
     "migrate:clean": "npx tsx --env-file=.env scripts/migrate.ts clean",
     "migrate:status": "npx tsx --env-file=.env scripts/migrate.ts status",
     "test:api": "TEST_BASE_URL=http://127.0.0.1:3000 npx tsx --env-file=.env testing/api.test.ts",
+    "test:email": "npx tsx --env-file=.env testing/email.test.ts",
     "seed": "npx tsx --env-file=.env scripts/seed-demo-user.ts",
     "cron": "npx tsx --env-file=.env scripts/run-cron.ts"
   },
@@ -45,6 +46,7 @@
     "lucide-react": "^0.469.0",
     "next": "^15.1.0",
     "next-themes": "^0.4.4",
+    "node-cron": "^4.2.1",
     "nodemailer": "^8.0.1",
     "passport": "^0.7.0",
     "passport-facebook": "^3.0.0",
@@ -58,6 +60,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
+    "@types/node-cron": "^3.0.11",
     "@types/passport": "^1.0.17",
     "@types/passport-facebook": "^3.0.4",
     "@types/passport-instagram": "^1.0.5",

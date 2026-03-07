@@ -192,3 +192,310 @@ BEGIN
       UNIQUE (post_id, account_id);
   END IF;
 END $$;
+
+-- ============================================================
+-- SUBSCRIPTION SYSTEM
+-- ============================================================
+
+-- Plan definitions (e.g. Free, Pro, Team)
+CREATE TABLE IF NOT EXISTS subscriptions (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name        VARCHAR(100) NOT NULL UNIQUE,          -- "Free", "Pro", "Team"
+  description TEXT,
+  price       NUMERIC(10, 2) NOT NULL DEFAULT 0,     -- monthly price in NPR
+  is_active   BOOLEAN NOT NULL DEFAULT TRUE,
+  sort_order  INTEGER NOT NULL DEFAULT 0,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Individual feature definitions (name + gating endpoint slug)
+CREATE TABLE IF NOT EXISTS features (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name        VARCHAR(255) NOT NULL UNIQUE,          -- Human-readable label
+  endpoint    VARCHAR(255) NOT NULL UNIQUE,          -- Machine key, e.g. "post:schedule"
+  description TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Junction: which features belong to which subscription plan
+CREATE TABLE IF NOT EXISTS subscription_features (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  subscription_id UUID NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE,
+  feature_id      UUID NOT NULL REFERENCES features(id) ON DELETE CASCADE,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (subscription_id, feature_id)
+);
+
+-- User ↔ plan enrollments (active subscription per user)
+CREATE TABLE IF NOT EXISTS subscription_enrollments (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subscription_id UUID NOT NULL REFERENCES subscriptions(id) ON DELETE RESTRICT,
+  enrolled_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at      TIMESTAMPTZ,                        -- NULL = no expiry (manual / lifetime)
+  is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id)                                    -- one active plan per user
+);
+
+-- ============================================================
+-- SUPPORT TICKET SYSTEM
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS tickets (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  issue      TEXT NOT NULL,
+  type       VARCHAR(50) NOT NULL DEFAULT 'general'
+               CHECK (type IN ('general', 'billing', 'technical', 'feature_request', 'abuse')),
+  status     VARCHAR(20) NOT NULL DEFAULT 'open'
+               CHECK (status IN ('open', 'in_progress', 'resolved', 'closed')),
+  response   TEXT,                                    -- admin reply
+  responded_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  responded_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Ticket assignments: which admin is handling which ticket
+CREATE TABLE IF NOT EXISTS ticket_assignments (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ticket_id   UUID NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  assigned_to UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (ticket_id)                                  -- one assignee per ticket
+);
+
+-- ============================================================
+-- INDEXES FOR NEW TABLES
+-- ============================================================
+
+CREATE INDEX IF NOT EXISTS idx_subscription_enrollments_user_id
+  ON subscription_enrollments(user_id);
+CREATE INDEX IF NOT EXISTS idx_subscription_enrollments_subscription_id
+  ON subscription_enrollments(subscription_id);
+CREATE INDEX IF NOT EXISTS idx_subscription_features_subscription_id
+  ON subscription_features(subscription_id);
+CREATE INDEX IF NOT EXISTS idx_subscription_features_feature_id
+  ON subscription_features(feature_id);
+CREATE INDEX IF NOT EXISTS idx_tickets_user_id
+  ON tickets(user_id);
+CREATE INDEX IF NOT EXISTS idx_tickets_status
+  ON tickets(status);
+CREATE INDEX IF NOT EXISTS idx_tickets_type
+  ON tickets(type);
+CREATE INDEX IF NOT EXISTS idx_ticket_assignments_ticket_id
+  ON ticket_assignments(ticket_id);
+CREATE INDEX IF NOT EXISTS idx_ticket_assignments_assigned_to
+  ON ticket_assignments(assigned_to);
+
+-- ============================================================
+-- DEFAULT SEED DATA (idempotent)
+-- ============================================================
+
+-- Add per-plan limits to subscriptions if they don't exist yet
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'subscriptions' AND column_name = 'post_limit'
+  ) THEN
+    ALTER TABLE subscriptions ADD COLUMN post_limit INTEGER NOT NULL DEFAULT 5;
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'subscriptions' AND column_name = 'scheduled_limit'
+  ) THEN
+    ALTER TABLE subscriptions ADD COLUMN scheduled_limit INTEGER NOT NULL DEFAULT 0;
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'subscriptions' AND column_name = 'account_limit'
+  ) THEN
+    ALTER TABLE subscriptions ADD COLUMN account_limit INTEGER NOT NULL DEFAULT 1;
+  END IF;
+END $$;
+
+INSERT INTO subscriptions (name, description, price, sort_order, post_limit, scheduled_limit, account_limit)
+VALUES
+  ('Free',  'Basic plan — get started for free',         0,     1,  5,    0,    1),
+  ('Pro',   'For professionals and growing creators',    2599,  2,  500,  200,  10),
+  ('Team',  'For teams and agencies',                    6699,  3,  5000, 1000, 50)
+ON CONFLICT (name) DO UPDATE
+  SET post_limit      = EXCLUDED.post_limit,
+      scheduled_limit = EXCLUDED.scheduled_limit,
+      account_limit   = EXCLUDED.account_limit;
+
+INSERT INTO features (name, endpoint, description)
+VALUES
+  ('Schedule Posts',          'post:schedule',         'Schedule posts to social accounts'),
+  ('Publish Posts',           'post:publish',          'Immediately publish posts'),
+  ('Analytics',               'analytics:view',        'View post and account analytics'),
+  ('Inbox',                   'inbox:view',            'Access the social inbox'),
+  ('Direct Messages',         'inbox:dm',              'Send and receive direct messages'),
+  ('Multiple Accounts',       'accounts:multiple',     'Connect more than one social account'),
+  ('Storage Upload',          'storage:upload',        'Upload media files to cloud storage'),
+  ('Team Members',            'team:members',          'Invite and manage team members'),
+  ('Advanced Analytics',      'analytics:advanced',    'Access advanced analytics reports'),
+  ('Priority Support',        'support:priority',      'Priority ticket response')
+ON CONFLICT (endpoint) DO NOTHING;
+
+-- Seed subscription_features: Free gets post:publish only
+-- Pro/Team get all features
+-- (idempotent via ON CONFLICT DO NOTHING on the unique(subscription_id, feature_id) constraint)
+DO $$
+DECLARE
+  v_free_id  UUID;
+  v_pro_id   UUID;
+  v_team_id  UUID;
+  v_feat     RECORD;
+BEGIN
+  SELECT id INTO v_free_id  FROM subscriptions WHERE name = 'Free'  LIMIT 1;
+  SELECT id INTO v_pro_id   FROM subscriptions WHERE name = 'Pro'   LIMIT 1;
+  SELECT id INTO v_team_id  FROM subscriptions WHERE name = 'Team'  LIMIT 1;
+
+  -- Free: only post:publish
+  INSERT INTO subscription_features (subscription_id, feature_id)
+  SELECT v_free_id, id FROM features WHERE endpoint = 'post:publish'
+  ON CONFLICT DO NOTHING;
+
+  -- Pro: all features
+  FOR v_feat IN SELECT id FROM features LOOP
+    INSERT INTO subscription_features (subscription_id, feature_id)
+    VALUES (v_pro_id, v_feat.id)
+    ON CONFLICT DO NOTHING;
+  END LOOP;
+
+  -- Team: all features
+  FOR v_feat IN SELECT id FROM features LOOP
+    INSERT INTO subscription_features (subscription_id, feature_id)
+    VALUES (v_team_id, v_feat.id)
+    ON CONFLICT DO NOTHING;
+  END LOOP;
+END $$;
+
+-- ============================================================
+-- NEW FEATURE MIGRATIONS (idempotent)
+-- ============================================================
+
+-- Add clicks column to post_stats
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'post_stats' AND column_name = 'clicks'
+  ) THEN
+    ALTER TABLE post_stats ADD COLUMN clicks INTEGER NOT NULL DEFAULT 0;
+  END IF;
+END $$;
+
+-- Add saves column to post_stats
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'post_stats' AND column_name = 'saves'
+  ) THEN
+    ALTER TABLE post_stats ADD COLUMN saves INTEGER NOT NULL DEFAULT 0;
+  END IF;
+END $$;
+
+-- Add profile_visits column to account_analytics
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'account_analytics' AND column_name = 'profile_visits'
+  ) THEN
+    ALTER TABLE account_analytics ADD COLUMN profile_visits INTEGER NOT NULL DEFAULT 0;
+  END IF;
+END $$;
+
+-- Add link_clicks column to account_analytics
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'account_analytics' AND column_name = 'link_clicks'
+  ) THEN
+    ALTER TABLE account_analytics ADD COLUMN link_clicks INTEGER NOT NULL DEFAULT 0;
+  END IF;
+END $$;
+
+-- Recurring post templates
+CREATE TABLE IF NOT EXISTS recurring_posts (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id       UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  platform      VARCHAR(50) NOT NULL,
+  account_ids   TEXT[] NOT NULL DEFAULT '{}',
+  content       TEXT NOT NULL,
+  tags          TEXT[] DEFAULT '{}',
+  media_urls    TEXT[] DEFAULT '{}',
+  media_source  VARCHAR(20) DEFAULT 'local',
+  frequency     VARCHAR(20) NOT NULL DEFAULT 'weekly'
+                  CHECK (frequency IN ('daily', 'weekly', 'monthly')),
+  interval_value INTEGER NOT NULL DEFAULT 1,
+  next_run_at   TIMESTAMPTZ,
+  end_at        TIMESTAMPTZ,
+  is_active     BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_recurring_posts_user_id ON recurring_posts(user_id);
+CREATE INDEX IF NOT EXISTS idx_recurring_posts_next_run ON recurring_posts(next_run_at);
+
+-- Evergreen queue (marks posts for auto-recycling)
+CREATE TABLE IF NOT EXISTS evergreen_queue (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  post_id         UUID NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+  last_recycled_at TIMESTAMPTZ,
+  recycle_count   INTEGER NOT NULL DEFAULT 0,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(user_id, post_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_evergreen_queue_user_id ON evergreen_queue(user_id);
+
+-- Social listening keywords
+CREATE TABLE IF NOT EXISTS listening_keywords (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  keyword    VARCHAR(255) NOT NULL,
+  platform   VARCHAR(50),   -- NULL = all platforms
+  is_active  BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(user_id, keyword)
+);
+
+CREATE INDEX IF NOT EXISTS idx_listening_keywords_user_id ON listening_keywords(user_id);
+
+-- Social listening mentions (matched from post content + mock data)
+CREATE TABLE IF NOT EXISTS listening_mentions (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  keyword_id UUID REFERENCES listening_keywords(id) ON DELETE SET NULL,
+  platform   VARCHAR(50) NOT NULL,
+  content    TEXT NOT NULL,
+  author     VARCHAR(255),
+  url        TEXT,
+  sentiment  VARCHAR(20) NOT NULL DEFAULT 'neutral'
+               CHECK (sentiment IN ('positive', 'neutral', 'negative')),
+  found_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_listening_mentions_user_id ON listening_mentions(user_id);
+CREATE INDEX IF NOT EXISTS idx_listening_mentions_keyword_id ON listening_mentions(keyword_id);

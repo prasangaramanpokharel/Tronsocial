@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
-import { MessageSquare, Send, Check, CheckCheck, RefreshCw, AlertCircle, Clock, Paperclip, X, Image } from "lucide-react"
+import { MessageSquare, Send, Check, CheckCheck, RefreshCw, AlertCircle, Clock, Paperclip, X, Image as ImageIcon } from "lucide-react"
 import { formatRelativeTime } from "@/utils/formatting"
 import { Comment, Message } from "@/types/social"
 import { PlatformIcon } from "@/components/icons/platform-icons"
@@ -445,7 +445,7 @@ export default function InboxPage() {
                       />
                       {attachedFile ? (
                         <div className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
-                          <Image className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          <ImageIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
                           <span className="flex-1 truncate text-muted-foreground">{attachedFile.name}</span>
                           <button
                             type="button"

@@ -88,14 +88,15 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         }
       }
 
-      const mediaUrl = post.mediaUrls?.[0]
-      const isVideo = mediaUrl && /\.(mp4|mov|avi|mkv|webm)$/i.test(mediaUrl)
-      const isImage = mediaUrl && /\.(jpg|jpeg|png|gif|webp)$/i.test(mediaUrl)
+      const mediaUrls = post.mediaUrls ?? []
+      const firstMedia = mediaUrls[0]
+      const isVideo = firstMedia && /\.(mp4|mov|avi|mkv|webm)$/i.test(firstMedia)
+      const imageUrls = mediaUrls.filter((u) => /\.(jpg|jpeg|png|gif|webp)$/i.test(u))
 
       let data: any
 
       if (isVideo) {
-        const filename = mediaUrl.split("/").pop()!
+        const filename = firstMedia.split("/").pop()!
         const filePath = join(process.cwd(), "public", "uploads", filename)
         const videoBuffer = await readFile(filePath)
         const videoBlob = new Blob([videoBuffer])
@@ -113,14 +114,53 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         data = await res.json()
         if (data.error) throw new Error(data.error.message)
 
-      } else if (isImage) {
-        const filename = mediaUrl.split("/").pop()!
+      } else if (imageUrls.length > 1) {
+        const photoIds: string[] = await Promise.all(
+          imageUrls.map(async (imgUrl) => {
+            const filename = imgUrl.split("/").pop()!
+            const filePath = join(process.cwd(), "public", "uploads", filename)
+            const imgBuffer = await readFile(filePath)
+            const imgBlob = new Blob([imgBuffer])
+
+            const form = new FormData()
+            form.append("source", imgBlob, filename)
+            form.append("published", "false")
+            form.append("access_token", this.accessToken)
+            form.append("appsecret_proof", this.appSecretProof)
+
+            const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/photos`, {
+              method: "POST",
+              body: form,
+            })
+            const resData = await res.json()
+            if (resData.error) throw new Error(resData.error.message)
+            return resData.id as string
+          })
+        )
+
+        const feedBody: Record<string, any> = {
+          message: post.content,
+          attached_media: photoIds.map((id) => ({ media_fbid: id })),
+          access_token: this.accessToken,
+          appsecret_proof: this.appSecretProof,
+        }
+
+        const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/feed`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(feedBody),
+        })
+        data = await res.json()
+        if (data.error) throw new Error(data.error.message)
+
+      } else if (imageUrls.length === 1) {
+        const filename = imageUrls[0].split("/").pop()!
         const filePath = join(process.cwd(), "public", "uploads", filename)
         const imgBuffer = await readFile(filePath)
         const imgBlob = new Blob([imgBuffer])
 
         const form = new FormData()
-        form.append("source", imgBlob, "photo.jpg")
+        form.append("source", imgBlob, filename)
         form.append("caption", post.content)
         form.append("access_token", this.accessToken)
         form.append("appsecret_proof", this.appSecretProof)

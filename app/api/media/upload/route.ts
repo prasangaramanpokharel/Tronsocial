@@ -44,8 +44,9 @@ export async function POST(request: NextRequest) {
     }
 
     const timestamp = Date.now()
+    const random = Math.random().toString(36).slice(2, 8)
     const extension = file.name.split(".").pop()
-    const filename = `${timestamp}_${accountId || "local"}.${extension}`
+    const filename = `${timestamp}_${random}_${accountId || "local"}.${extension}`
     const filepath = join(uploadDir, filename)
 
     const bytes = await file.arrayBuffer()

@@ -3,6 +3,12 @@ import * as fs from "fs"
 import * as path from "path"
 
 const DROP_SQL = `
+  DROP TABLE IF EXISTS ticket_assignments CASCADE;
+  DROP TABLE IF EXISTS tickets CASCADE;
+  DROP TABLE IF EXISTS subscription_enrollments CASCADE;
+  DROP TABLE IF EXISTS subscription_features CASCADE;
+  DROP TABLE IF EXISTS features CASCADE;
+  DROP TABLE IF EXISTS subscriptions CASCADE;
   DROP TABLE IF EXISTS storage_keys CASCADE;
   DROP TABLE IF EXISTS user_tokens CASCADE;
   DROP TABLE IF EXISTS post_stats CASCADE;
@@ -12,7 +18,21 @@ const DROP_SQL = `
   DROP TABLE IF EXISTS users CASCADE;
 `
 
-const TABLES = ["users", "social_accounts", "posts", "post_stats", "account_analytics", "user_tokens", "storage_keys"]
+const TABLES = [
+  "users",
+  "social_accounts",
+  "posts",
+  "post_stats",
+  "account_analytics",
+  "user_tokens",
+  "storage_keys",
+  "subscriptions",
+  "features",
+  "subscription_features",
+  "subscription_enrollments",
+  "tickets",
+  "ticket_assignments",
+]
 
 async function getClient(): Promise<Client> {
   const client = new Client({

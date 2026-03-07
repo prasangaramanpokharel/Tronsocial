@@ -4,9 +4,11 @@ import {
   BadgeCheck,
   Bell,
   ChevronsUpDown,
+  CreditCard,
   LogOut,
   Settings,
   Sparkles,
+  UserRound,
 } from "lucide-react"
 import {
   Avatar,
@@ -39,10 +41,15 @@ export function NavUser({
     email: string
     avatar: string
     initials?: string
+    planName?: string
+    planColorClass?: string
   }
   onLogout?: () => void
 }) {
   const { isMobile } = useSidebar()
+
+  const planName = user.planName ?? "Free"
+  const planColorClass = user.planColorClass ?? "bg-muted text-muted-foreground"
 
   return (
     <SidebarMenu>
@@ -56,7 +63,7 @@ export function NavUser({
               <Avatar className="h-8 w-8 rounded-lg">
                 <AvatarImage src={user.avatar} alt={user.name} />
                 <AvatarFallback className="rounded-lg">
-                  {user.initials ?? user.name.slice(0, 2).toUpperCase()}
+                  <UserRound className="size-4" />
                 </AvatarFallback>
               </Avatar>
               <div className="grid flex-1 text-left text-sm leading-tight">
@@ -77,11 +84,16 @@ export function NavUser({
                 <Avatar className="h-8 w-8 rounded-lg">
                   <AvatarImage src={user.avatar} alt={user.name} />
                   <AvatarFallback className="rounded-lg">
-                    {user.initials ?? user.name.slice(0, 2).toUpperCase()}
+                    <UserRound className="size-4" />
                   </AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">{user.name}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate font-semibold">{user.name}</span>
+                    <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${planColorClass}`}>
+                      {planName}
+                    </span>
+                  </div>
                   <span className="truncate text-xs text-muted-foreground">{user.email}</span>
                 </div>
               </div>
@@ -105,13 +117,20 @@ export function NavUser({
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link href="/dashboard/settings">
+                  <CreditCard className="size-4" />
+                  Billing &amp; Plan
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/dashboard/settings">
                   <Settings className="size-4" />
                   Preferences
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem>
+              <DropdownMenuItem disabled>
                 <Bell className="size-4" />
                 Notifications
+                <span className="ml-auto text-[10px] text-muted-foreground">Soon</span>
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

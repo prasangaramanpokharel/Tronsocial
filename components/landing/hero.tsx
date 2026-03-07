@@ -1,0 +1,107 @@
+"use client"
+
+import Image from "next/image"
+import Link from "next/link"
+import { ArrowRight, Play } from "lucide-react"
+
+export default function Hero() {
+  return (
+    <section className="relative min-h-screen flex flex-col items-center justify-center overflow-hidden bg-[#dce8f5] text-gray-900 pt-32 pb-16">
+      {/* Soft radial glow */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div
+          className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[500px] rounded-full opacity-40"
+          style={{
+            background:
+              "radial-gradient(ellipse at center, #93c5fd 0%, #bfdbfe 40%, transparent 75%)",
+          }}
+        />
+      </div>
+
+      {/* Badge */}
+      <div className="relative z-10 mb-6">
+        <span className="inline-flex items-center gap-2 bg-white/80 backdrop-blur-sm border border-blue-200 text-blue-700 text-xs font-semibold px-4 py-1.5 rounded-full shadow-sm">
+          <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+          New — AI-powered scheduling is here
+        </span>
+      </div>
+
+      {/* Headline */}
+      <h1 className="relative z-10 text-center text-5xl sm:text-6xl md:text-7xl font-bold tracking-tight leading-[1.1] max-w-4xl px-4 text-gray-900">
+        Create stunning social
+        <br />
+        <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-blue-500 to-sky-500">
+          posts in seconds.
+        </span>
+      </h1>
+
+      {/* Subheadline */}
+      <p className="relative z-10 mt-6 text-center text-lg text-gray-500 max-w-xl px-4 leading-relaxed">
+        Schedule, design, and publish across every platform — all from one powerful dashboard. Save hours every week.
+      </p>
+
+      {/* CTAs */}
+      <div className="relative z-10 mt-10 flex flex-col sm:flex-row items-center gap-4">
+        <Link
+          href="/dashboard"
+          className="inline-flex items-center gap-2 bg-gray-900 text-white font-semibold px-6 py-3 rounded-full hover:bg-gray-700 transition-all text-sm shadow-md"
+        >
+          Start for free
+          <ArrowRight size={16} />
+        </Link>
+        <button className="inline-flex items-center gap-2 text-gray-500 hover:text-gray-800 transition-colors text-sm font-medium">
+          <span className="w-8 h-8 rounded-full border border-gray-300 bg-white/70 flex items-center justify-center shadow-sm">
+            <Play size={12} className="ml-0.5 text-gray-600" />
+          </span>
+          Watch demo
+        </button>
+      </div>
+
+      {/* Social proof */}
+      <div className="relative z-10 mt-10 flex flex-wrap justify-center items-center gap-4 text-gray-400 text-xs">
+        <span className="flex items-center gap-1.5">
+          <span className="flex -space-x-2">
+            {["bg-blue-400", "bg-sky-400", "bg-indigo-400", "bg-blue-300"].map((c, i) => (
+              <span key={i} className={`w-6 h-6 rounded-full ${c} border-2 border-[#dce8f5]`} />
+            ))}
+          </span>
+          <span>12,000+ creators</span>
+        </span>
+        <span className="hidden sm:inline">·</span>
+        <span>4.9 / 5 rating</span>
+        <span className="hidden sm:inline">·</span>
+        <span>No credit card needed</span>
+      </div>
+
+      {/* Browser mockup */}
+      <div className="relative z-10 mt-14 w-full max-w-5xl px-4">
+        <div className="rounded-2xl border border-blue-200/60 bg-white/60 backdrop-blur-sm overflow-hidden shadow-2xl shadow-blue-200/50">
+          <div className="flex items-center gap-2 px-4 py-3 bg-white/80 border-b border-blue-100">
+            <span className="w-3 h-3 rounded-full bg-red-400/70" />
+            <span className="w-3 h-3 rounded-full bg-yellow-400/70" />
+            <span className="w-3 h-3 rounded-full bg-green-400/70" />
+            <div className="ml-4 flex-1 bg-gray-100 rounded-full h-5 text-gray-400 text-[10px] flex items-center px-3">
+            app.smmassistant.io/dashboard
+            </div>
+          </div>
+          <div className="relative w-full aspect-video overflow-hidden">
+            <Image
+              src="/images/hero/1.png"
+              alt="SMMAssistant dashboard preview"
+              fill
+              className="object-cover object-top"
+              priority
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Platform strip */}
+      <div className="relative z-10 mt-10 pb-8 flex items-center gap-8 text-gray-400 text-xs font-semibold tracking-widest uppercase">
+        {["Instagram", "TikTok", "YouTube", "Facebook"].map((p) => (
+          <span key={p}>{p}</span>
+        ))}
+      </div>
+    </section>
+  )
+}

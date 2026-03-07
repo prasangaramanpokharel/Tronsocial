@@ -282,19 +282,87 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
     )
   }
 
-  async fetchComments(_postId?: string): Promise<Comment[]> {
-    return [
-      {
-        id: "yt_comment_1",
-        accountId: this.accountId,
-        platform: "youtube",
-        postId: _postId || "yt_video_1",
-        author: "Alex Rivera",
-        content: "Great video! Really informative content.",
-        timestamp: new Date(Date.now() - 4 * 60 * 60 * 1000),
-        isRead: false,
-      },
-    ]
+  async fetchComments(postId?: string): Promise<Comment[]> {
+    const auth = makeAuth(this.accessToken)
+    const youtube = google.youtube({ version: "v3", auth })
+    const comments: Comment[] = []
+
+    try {
+      if (postId) {
+        // Fetch top-level comments for a specific video
+        const res = await youtube.commentThreads.list({
+          part: ["snippet"],
+          videoId: postId,
+          maxResults: 50,
+          order: "time",
+        })
+        for (const thread of res.data.items ?? []) {
+          const top = thread.snippet?.topLevelComment?.snippet
+          if (!top) continue
+          comments.push({
+            id: thread.id ?? `yt_${Date.now()}`,
+            accountId: this.accountId,
+            platform: "youtube",
+            postId,
+            author: top.authorDisplayName ?? "Unknown",
+            content: top.textDisplay ?? "",
+            timestamp: top.publishedAt ? new Date(top.publishedAt) : new Date(),
+            isRead: false,
+          })
+        }
+      } else {
+        // No specific video — get recent comments across the channel by fetching the
+        // latest 5 uploads and pulling one page of comments from each.
+        const channelRes = await youtube.channels.list({
+          part: ["contentDetails"],
+          mine: true,
+        })
+        const uploadsId =
+          channelRes.data.items?.[0]?.contentDetails?.relatedPlaylists?.uploads
+        if (uploadsId) {
+          const playlistRes = await youtube.playlistItems.list({
+            part: ["snippet"],
+            playlistId: uploadsId,
+            maxResults: 5,
+          })
+          const videoIds = (playlistRes.data.items ?? [])
+            .map((i) => i.snippet?.resourceId?.videoId)
+            .filter((id): id is string => Boolean(id))
+
+          for (const vid of videoIds) {
+            try {
+              const threadRes = await youtube.commentThreads.list({
+                part: ["snippet"],
+                videoId: vid,
+                maxResults: 20,
+                order: "time",
+              })
+              for (const thread of threadRes.data.items ?? []) {
+                const top = thread.snippet?.topLevelComment?.snippet
+                if (!top) continue
+                comments.push({
+                  id: thread.id ?? `yt_${Date.now()}`,
+                  accountId: this.accountId,
+                  platform: "youtube",
+                  postId: vid,
+                  author: top.authorDisplayName ?? "Unknown",
+                  content: top.textDisplay ?? "",
+                  timestamp: top.publishedAt ? new Date(top.publishedAt) : new Date(),
+                  isRead: false,
+                })
+              }
+            } catch {
+              // comments disabled on this video — skip
+            }
+          }
+        }
+      }
+    } catch {
+      // API unavailable or insufficient scope — return empty
+    }
+
+    // Sort newest first
+    return comments.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
   }
 
   async fetchMessages(): Promise<Message[]> {

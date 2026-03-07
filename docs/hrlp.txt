@@ -1,0 +1,436 @@
+Good. No schema explanation.
+Direct real working example.
+
+Stack:
+Next.js (TSX)
+Node.js
+PostgreSQL (raw query example)
+
+---
+
+# 1️⃣ Backend: Fetch YouTube Analytics and Save to DB
+
+### youtubeService.ts
+
+```ts
+import axios from "axios"
+import { pool } from "./db"
+
+export async function updateYoutubeAnalytics(accountId: string, accessToken: string) {
+  const res = await axios.get(
+    "https://youtubeanalytics.googleapis.com/v2/reports",
+    {
+      params: {
+        ids: "channel==MINE",
+        startDate: "2025-01-01",
+        endDate: "2025-12-31",
+        metrics: "views,estimatedMinutesWatched,subscribersGained",
+        dimensions: "day"
+      },
+      headers: {
+        Authorization: `Bearer ${accessToken}`
+      }
+    }
+  )
+
+  const rows = res.data.rows || []
+
+  for (const row of rows) {
+    const [date, views, watchTime, subscribers] = row
+
+    await pool.query(
+      `
+      INSERT INTO analytics 
+      (account_id, date, views, watch_time, followers)
+      VALUES ($1, $2, $3, $4, $5)
+      ON CONFLICT (account_id, date)
+      DO UPDATE SET
+        views = EXCLUDED.views,
+        watch_time = EXCLUDED.watch_time,
+        followers = EXCLUDED.followers
+      `,
+      [accountId, date, views, watchTime, subscribers]
+    )
+  }
+}
+```
+
+---
+
+# 2️⃣ Backend: Fetch Instagram Analytics and Save
+
+Instagram uses Meta Graph API.
+
+### instagramService.ts
+
+```ts
+import axios from "axios"
+import { pool } from "./db"
+
+export async function updateInstagramAnalytics(
+  accountId: string,
+  igUserId: string,
+  accessToken: string
+) {
+  const res = await axios.get(
+    `https://graph.facebook.com/v19.0/${igUserId}/insights`,
+    {
+      params: {
+        metric: "impressions,reach,profile_views",
+        period: "day"
+      },
+      headers: {
+        Authorization: `Bearer ${accessToken}`
+      }
+    }
+  )
+
+  const data = res.data.data || []
+
+  for (const metric of data) {
+    for (const value of metric.values) {
+      await pool.query(
+        `
+        INSERT INTO analytics 
+        (account_id, date, impressions, reach)
+        VALUES ($1, $2, $3, $4)
+        ON CONFLICT (account_id, date)
+        DO UPDATE SET
+          impressions = COALESCE(EXCLUDED.impressions, analytics.impressions),
+          reach = COALESCE(EXCLUDED.reach, analytics.reach)
+        `,
+        [
+          accountId,
+          value.end_time,
+          metric.name === "impressions" ? value.value : null,
+          metric.name === "reach" ? value.value : null
+        ]
+      )
+    }
+  }
+}
+```
+
+---
+
+# 3️⃣ Backend Route to Get Analytics for Dashboard
+
+```ts
+import express from "express"
+import { pool } from "./db"
+
+const router = express.Router()
+
+router.get("/analytics/:accountId", async (req, res) => {
+  const { accountId } = req.params
+
+  const result = await pool.query(
+    `
+    SELECT date, followers, impressions, reach, views, watch_time
+    FROM analytics
+    WHERE account_id = $1
+    ORDER BY date ASC
+    `,
+    [accountId]
+  )
+
+  res.json(result.rows)
+})
+
+export default router
+```
+
+---
+
+# 4️⃣ Frontend TSX Dashboard Example
+
+### AnalyticsChart.tsx
+
+```tsx
+"use client"
+
+import { useEffect, useState } from "react"
+import { Line } from "react-chartjs-2"
+
+type DataRow = {
+  date: string
+  followers: number | null
+  views: number | null
+}
+
+export default function AnalyticsChart({ accountId }: { accountId: string }) {
+  const [data, setData] = useState<DataRow[]>([])
+
+  useEffect(() => {
+    fetch(`/api/analytics/${accountId}`)
+      .then(res => res.json())
+      .then(setData)
+  }, [accountId])
+
+  const chartData = {
+    labels: data.map(d => d.date),
+    datasets: [
+      {
+        label: "Followers",
+        data: data.map(d => d.followers || 0),
+        borderWidth: 2
+      },
+      {
+        label: "Views",
+        data: data.map(d => d.views || 0),
+        borderWidth: 2
+      }
+    ]
+  }
+
+  return <Line data={chartData} />
+}
+```
+
+---
+
+# 5️⃣ Show Connected Accounts List
+
+```tsx
+type Account = {
+  id: string
+  platform: "YOUTUBE" | "INSTAGRAM"
+}
+
+export default function AccountList({ accounts }: { accounts: Account[] }) {
+  return (
+    <div>
+      {accounts.map(acc => (
+        <div key={acc.id}>
+          <h3>{acc.platform}</h3>
+          <AnalyticsChart accountId={acc.id} />
+        </div>
+      ))}
+    </div>
+  )
+}
+```
+
+---
+
+Now this is real flow:
+
+1. User connects YouTube / Instagram
+2. Store access token
+3. Cron job runs updateYoutubeAnalytics / updateInstagramAnalytics
+4. Data stored in DB
+5. TSX dashboard fetches from your backend
+6. Chart renders growth
+
+If you want next, I can show:
+
+• Auto refresh token logic
+• Real cron worker setup
+• Advanced unified analytics system
+• Clean production folder structure
+
+Tell me which one.
+
+
+There is no single library that gives full data for all social platforms after connect.
+
+Each platform controls its own data. After OAuth, you must use their official APIs.
+
+I’ll show you the correct production way.
+
+---
+
+# 🔵 YouTube (Full Channel Data)
+
+Owned by:
+
+* Google
+
+Use:
+
+* YouTube Data API
+* YouTube Analytics API
+
+### Install Official Library
+
+```bash
+npm install googleapis
+```
+
+### Real Code Example
+
+```ts
+import { google } from "googleapis"
+
+export async function getYoutubeFullData(accessToken: string) {
+  const oauth2Client = new google.auth.OAuth2()
+  oauth2Client.setCredentials({ access_token: accessToken })
+
+  const youtube = google.youtube({
+    version: "v3",
+    auth: oauth2Client
+  })
+
+  const channel = await youtube.channels.list({
+    part: ["snippet", "statistics", "contentDetails"],
+    mine: true
+  })
+
+  return channel.data
+}
+```
+
+This gives:
+
+* title
+* description
+* subscriberCount
+* viewCount
+* videoCount
+* playlistId
+* thumbnails
+
+For analytics:
+
+```ts
+const analytics = google.youtubeAnalytics({
+  version: "v2",
+  auth: oauth2Client
+})
+
+const report = await analytics.reports.query({
+  ids: "channel==MINE",
+  startDate: "2025-01-01",
+  endDate: "2025-12-31",
+  metrics: "views,estimatedMinutesWatched,subscribersGained"
+})
+```
+
+---
+
+# 🟣 Instagram (Business / Creator Only)
+
+Owned by:
+
+* Meta Platforms
+
+Use:
+
+* Instagram Graph API
+
+### Install
+
+```bash
+npm install axios
+```
+
+### Get Profile Data
+
+```ts
+import axios from "axios"
+
+export async function getInstagramProfile(igUserId: string, accessToken: string) {
+  const res = await axios.get(
+    `https://graph.facebook.com/v19.0/${igUserId}`,
+    {
+      params: {
+        fields: "username,followers_count,follows_count,media_count,biography,profile_picture_url",
+        access_token: accessToken
+      }
+    }
+  )
+
+  return res.data
+}
+```
+
+### Get Insights
+
+```ts
+export async function getInstagramInsights(igUserId: string, accessToken: string) {
+  const res = await axios.get(
+    `https://graph.facebook.com/v19.0/${igUserId}/insights`,
+    {
+      params: {
+        metric: "impressions,reach,profile_views",
+        period: "day",
+        access_token: accessToken
+      }
+    }
+  )
+
+  return res.data
+}
+```
+
+Important:
+Instagram full analytics only works for Business or Creator accounts.
+
+---
+
+# ⚠️ Important Reality
+
+There is no universal npm library that gives:
+
+YouTube + Instagram + Facebook + TikTok full data together.
+
+Why?
+Because:
+
+* Each platform has different permissions
+* Different rate limits
+* Different data models
+* Strict security policies
+
+Hootsuite and others built custom integration for each platform separately.
+
+---
+
+# 🔥 What Big SaaS Platforms Do
+
+They create:
+
+PlatformAdapter pattern
+
+Example:
+
+```ts
+interface SocialAdapter {
+  getProfile(): Promise<any>
+  getAnalytics(): Promise<any>
+}
+```
+
+Then:
+
+YoutubeAdapter
+InstagramAdapter
+FacebookAdapter
+
+Then unify the output into your own internal structure.
+
+---
+
+# 🧠 If You Want “Almost Full Data”
+
+For YouTube:
+Use both Data API + Analytics API
+
+For Instagram:
+Use Graph API with:
+
+* instagram_basic
+* instagram_manage_insights
+* pages_read_engagement
+* pages_show_list permissions
+
+---
+
+If you want, I can next give:
+
+• Full unified adapter structure code
+• Enterprise-level integration architecture
+• Token refresh auto handling
+• How Hootsuite actually scales this
+
+Tell me which level you want.

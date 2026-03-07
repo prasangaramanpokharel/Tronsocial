@@ -18,9 +18,12 @@ import {
   HelpCircle,
   LogOut,
   Bell,
+  Lock,
+  CreditCard,
 } from "lucide-react"
 import { useAuth } from "@/contexts/AuthContext"
 import { useAccounts } from "@/contexts/AccountsContext"
+import { usePlan } from "@/hooks/usePlan"
 import { NavUser } from "@/components/nav-user"
 import {
   Sidebar,
@@ -35,45 +38,53 @@ import {
   SidebarMenuItem,
   SidebarSeparator,
 } from "@/components/ui/sidebar"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 
 const navGroups = [
   {
     label: "Overview",
     items: [
-      { name: "Home", href: "/dashboard", icon: LayoutDashboard },
-      { name: "Analytics", href: "/dashboard/analytics", icon: BarChart3 },
+      { name: "Home", href: "/dashboard", icon: LayoutDashboard, comingSoon: false },
+      { name: "Analytics", href: "/dashboard/analytics", icon: BarChart3, comingSoon: false },
     ],
   },
   {
     label: "Content",
     items: [
-      { name: "Create", href: "/dashboard/composer", icon: PenSquare },
-      { name: "Schedule", href: "/dashboard/schedule", icon: Calendar },
-      { name: "Inbox", href: "/dashboard/inbox", icon: MessageSquare },
-      { name: "DMs", href: "/dashboard/inbox/dm", icon: Inbox },
+      { name: "Create", href: "/dashboard/composer", icon: PenSquare, comingSoon: false },
+      { name: "Schedule", href: "/dashboard/schedule", icon: Calendar, comingSoon: false },
+      { name: "Inbox", href: "/dashboard/inbox", icon: MessageSquare, comingSoon: false },
+      { name: "DMs", href: "/dashboard/inbox/dm", icon: Inbox, comingSoon: false },
     ],
   },
   {
     label: "Growth",
     items: [
-      { name: "Accounts", href: "/dashboard/accounts", icon: Users },
-      { name: "Ads", href: "/dashboard/ads", icon: Megaphone },
-      { name: "Listening", href: "/dashboard/listening", icon: Radio },
+      { name: "Accounts", href: "/dashboard/accounts", icon: Users, comingSoon: false },
+      { name: "Ads", href: "/dashboard/ads", icon: Megaphone, comingSoon: true },
+      { name: "Listening", href: "/dashboard/listening", icon: Radio, comingSoon: true },
     ],
   },
 ]
 
 const bottomItems = [
   { name: "Settings", href: "/dashboard/settings", icon: Settings },
-  { name: "Notifications", href: "#", icon: Bell },
-  { name: "Help", href: "#", icon: HelpCircle },
+  { name: "Billing", href: "/dashboard/settings", icon: CreditCard },
+  { name: "Help", href: "/dashboard/tickets", icon: HelpCircle },
 ]
+
+const PLAN_COLORS: Record<string, string> = {
+  Free: "bg-muted text-muted-foreground",
+  Pro: "bg-blue-500/15 text-blue-600",
+  Team: "bg-purple-500/15 text-purple-600",
+}
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname()
   const router = useRouter()
   const { user, logout } = useAuth()
   const { accounts } = useAccounts()
+  const { plan, usage, isLoading: planLoading } = usePlan()
 
   const profileAvatar =
     user?.avatarUrl ||
@@ -95,6 +106,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     return pathname?.startsWith(href)
   }
 
+  const planName = plan?.name ?? "Free"
+  const planColorClass = PLAN_COLORS[planName] ?? PLAN_COLORS.Free
+  const postLimit = plan?.postLimit ?? 5
+  const postsUsed = usage?.postsThisMonth ?? 0
+  const usagePct = postLimit > 0 ? Math.min(100, Math.round((postsUsed / postLimit) * 100)) : 0
+
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
@@ -102,18 +119,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link href="/dashboard">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shrink-0">
-                  <Image
-                    src="/images/logo/logo.png"
-                    alt="Vibe Social"
-                    width={18}
-                    height={18}
-                    className="dark:invert"
-                    priority
-                  />
-                </div>
+                <Image
+                  src="/images/logo/logo.png"
+                  alt="SMMAssistant"
+                  width={32}
+                  height={32}
+                  className="shrink-0"
+                  priority
+                />
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">Vibe Social</span>
+                  <span className="truncate font-semibold">SMMAssistant</span>
                   <span className="truncate text-xs text-muted-foreground">Social Manager</span>
                 </div>
               </Link>
@@ -128,20 +143,47 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {group.items.map((item) => (
-                  <SidebarMenuItem key={item.name}>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={isActive(item.href)}
-                      tooltip={item.name}
-                    >
-                      <Link href={item.href}>
-                        <item.icon />
-                        <span>{item.name}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
+                {group.items.map((item) =>
+                  item.comingSoon ? (
+                    <SidebarMenuItem key={item.name}>
+                      <TooltipProvider delayDuration={0}>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <SidebarMenuButton
+                              asChild
+                              tooltip={`${item.name} — Coming Soon`}
+                              className="opacity-50 cursor-not-allowed"
+                            >
+                              <Link
+                                href={item.href}
+                                onClick={(e) => e.preventDefault()}
+                                aria-disabled="true"
+                              >
+                                <item.icon />
+                                <span>{item.name}</span>
+                                <Lock className="ml-auto size-3 shrink-0" />
+                              </Link>
+                            </SidebarMenuButton>
+                          </TooltipTrigger>
+                          <TooltipContent side="right">Coming soon</TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </SidebarMenuItem>
+                  ) : (
+                    <SidebarMenuItem key={item.name}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={isActive(item.href)}
+                        tooltip={item.name}
+                      >
+                        <Link href={item.href}>
+                          <item.icon />
+                          <span>{item.name}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )
+                )}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
@@ -172,6 +214,42 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        {/* Plan usage widget — hidden when collapsed */}
+        {!planLoading && (
+          <div className="px-3 pb-2 group-data-[collapsible=icon]:hidden">
+            <div className="rounded-xl border border-border bg-muted/30 p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">Your plan</span>
+                <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${planColorClass}`}>
+                  {planName}
+                </span>
+              </div>
+              <div>
+                <div className="flex justify-between text-[10px] text-muted-foreground mb-1">
+                  <span>Posts this month</span>
+                  <span>{postsUsed} / {postLimit === 999999 ? "∞" : postLimit}</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-border overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      usagePct >= 90 ? "bg-destructive" : usagePct >= 70 ? "bg-orange-500" : "bg-primary"
+                    }`}
+                    style={{ width: `${usagePct}%` }}
+                  />
+                </div>
+              </div>
+              {planName === "Free" && (
+                <Link
+                  href="/dashboard/settings"
+                  className="block text-center text-[10px] font-medium text-primary hover:underline"
+                >
+                  Upgrade to Pro
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
       </SidebarContent>
 
       <SidebarFooter>
@@ -181,6 +259,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             email: user?.email ?? "",
             avatar: profileAvatar ?? "",
             initials,
+            planName,
+            planColorClass,
           }}
           onLogout={handleLogout}
         />

@@ -224,6 +224,33 @@ export function ConnectAccountModal({
             )}
           </Button>
 
+          {/* Facebook / Instagram developer setup note */}
+          {(selectedPlatform === "facebook" || selectedPlatform === "instagram") && (
+            <div className="flex items-start gap-2 text-xs bg-amber-500/10 border border-amber-500/25 rounded-lg p-3">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-600" />
+              <div className="space-y-1 text-amber-800 dark:text-amber-300">
+                <p className="font-semibold">Developer setup required</p>
+                <p>
+                  In your{" "}
+                  <a
+                    href="https://developers.facebook.com/apps"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-2 hover:no-underline"
+                  >
+                    Facebook App Dashboard
+                  </a>
+                  , go to <strong>Facebook Login &gt; Settings</strong> and add the following to{" "}
+                  <strong>Valid OAuth Redirect URIs</strong>:
+                </p>
+                <code className="block bg-amber-500/10 rounded px-2 py-1 font-mono text-[11px] break-all select-all">
+                  {typeof window !== "undefined" ? window.location.origin : "http://localhost:3000"}
+                  /api/v1/auth/callback/{selectedPlatform}
+                </code>
+              </div>
+            </div>
+          )}
+
           {/* Privacy note */}
           <div className="flex items-start gap-2 text-xs text-muted-foreground bg-muted/50 rounded-lg p-3">
             <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-muted-foreground" />
