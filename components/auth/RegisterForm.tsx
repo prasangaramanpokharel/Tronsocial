@@ -42,8 +42,10 @@ export function RegisterForm() {
       return
     }
     const redirectUri = `${window.location.origin}/api/v1/auth/callback/facebook/login`
-    const scope = "public_profile,email,pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,pages_read_user_content"
-    window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`
+    const scope = "public_profile,email,pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,pages_read_user_content,pages_manage_engagement"
+    const state = crypto.randomUUID()
+    sessionStorage.setItem("fb_oauth_state", state)
+    window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code&state=${state}`
   }
 
   const handleTikTokRegister = () => {
@@ -66,8 +68,10 @@ export function RegisterForm() {
       return
     }
     const redirectUri = `${window.location.origin}/api/v1/auth/callback/instagram/login`
-    const scope = "public_profile,email,pages_show_list,pages_read_engagement,instagram_basic,instagram_content_publish,business_management"
-    window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`
+    const scope = "public_profile,email,pages_show_list,pages_read_engagement,pages_manage_metadata,instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights,instagram_manage_messages,business_management"
+    const state = crypto.randomUUID()
+    sessionStorage.setItem("ig_oauth_state", state)
+    window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code&state=${state}`
   }
 
   const handleYouTubeRegister = () => {
@@ -86,6 +90,8 @@ export function RegisterForm() {
       "https://www.googleapis.com/auth/youtube.readonly",
       "https://www.googleapis.com/auth/yt-analytics.readonly",
     ].join(" ")
+    const state = crypto.randomUUID()
+    sessionStorage.setItem("yt_oauth_state", state)
     window.location.href =
       `https://accounts.google.com/o/oauth2/v2/auth` +
       `?client_id=${encodeURIComponent(clientId)}` +
@@ -93,7 +99,8 @@ export function RegisterForm() {
       `&response_type=code` +
       `&scope=${encodeURIComponent(scope)}` +
       `&access_type=offline` +
-      `&prompt=consent`
+      `&prompt=consent` +
+      `&state=${state}`
   }
 
   return (
