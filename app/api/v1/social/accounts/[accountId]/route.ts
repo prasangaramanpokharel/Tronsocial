@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
-import { queryOne, query } from "@/lib/db"
+import { query } from "@/lib/db"
 
 export async function DELETE(
   request: NextRequest,
@@ -12,12 +12,7 @@ export async function DELETE(
 
   const { accountId } = await params
 
-  const account = await queryOne(
-    "SELECT id FROM social_accounts WHERE account_id = $1 AND user_id = $2",
-    [accountId, payload.sub]
-  )
-  if (!account) return NextResponse.json({ message: "Account not found" }, { status: 404 })
-
+  // Delete the account — if it doesn't exist for this user, treat as already disconnected (idempotent)
   await query("DELETE FROM social_accounts WHERE account_id = $1 AND user_id = $2", [
     accountId,
     payload.sub,

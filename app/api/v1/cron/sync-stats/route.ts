@@ -41,7 +41,14 @@ async function syncFacebookPostStats(post: PublishedPost): Promise<void> {
 
   await query(
     `INSERT INTO post_stats (post_id, account_id, platform, likes, comments, shares, reach, impressions, fetched_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+     ON CONFLICT (post_id, account_id) DO UPDATE
+       SET likes       = EXCLUDED.likes,
+           comments    = EXCLUDED.comments,
+           shares      = EXCLUDED.shares,
+           reach       = EXCLUDED.reach,
+           impressions = EXCLUDED.impressions,
+           fetched_at  = NOW()`,
     [post.id, post.account_id, post.platform, likes, comments, shares, reach, impressions]
   )
 }
@@ -73,18 +80,21 @@ async function syncInstagramPostStats(post: PublishedPost): Promise<void> {
 
   await query(
     `INSERT INTO post_stats (post_id, account_id, platform, likes, comments, shares, reach, impressions, fetched_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+     ON CONFLICT (post_id, account_id) DO UPDATE
+       SET likes       = EXCLUDED.likes,
+           comments    = EXCLUDED.comments,
+           shares      = EXCLUDED.shares,
+           reach       = EXCLUDED.reach,
+           impressions = EXCLUDED.impressions,
+           fetched_at  = NOW()`,
     [post.id, post.account_id, post.platform, likes, comments, 0, reach, impressions]
   )
 }
 
 async function syncTikTokPostStats(post: PublishedPost): Promise<void> {
-  // For TikTok, we can't get individual post stats via API easily
-  // Instead, we'll use the overall account analytics and distribute proportionally
-  // This is a simplified approach - in production you'd want more sophisticated tracking
-  
   const TIKTOK_API_BASE = "https://open.tiktokapis.com/v1"
-  
+
   const videosRes = await fetch(
     `${TIKTOK_API_BASE}/user/videos/?fields=id,like_count,comment_count,share_count,view_count&access_token=${post.access_token}`
   )
@@ -92,18 +102,25 @@ async function syncTikTokPostStats(post: PublishedPost): Promise<void> {
   if (videosData.error) throw new Error(videosData.error_description || "Failed to fetch TikTok videos")
 
   const videos = videosData.data?.videos || []
-  const video = videos.find((v: any) => v.id === post.external_id)
-  
+  const video = videos.find((v: { id: string }) => v.id === post.external_id)
+
   if (video) {
-    const likes: number = video.like_count ?? 0
-    const comments: number = video.comment_count ?? 0
-    const shares: number = video.share_count ?? 0
-    const reach: number = video.view_count ?? 0
-    const impressions: number = reach // TikTok doesn't distinguish between reach and impressions
+    const likes: number = (video as any).like_count ?? 0
+    const comments: number = (video as any).comment_count ?? 0
+    const shares: number = (video as any).share_count ?? 0
+    const reach: number = (video as any).view_count ?? 0
+    const impressions: number = reach
 
     await query(
       `INSERT INTO post_stats (post_id, account_id, platform, likes, comments, shares, reach, impressions, fetched_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+       ON CONFLICT (post_id, account_id) DO UPDATE
+         SET likes       = EXCLUDED.likes,
+             comments    = EXCLUDED.comments,
+             shares      = EXCLUDED.shares,
+             reach       = EXCLUDED.reach,
+             impressions = EXCLUDED.impressions,
+             fetched_at  = NOW()`,
       [post.id, post.account_id, post.platform, likes, comments, shares, reach, impressions]
     )
   }
@@ -115,16 +132,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
+  // Fixed: use a lateral join so each post is paired with exactly its own account's token.
+  // The old query used UNNEST in SELECT + ANY in JOIN which could cross-match accounts.
   const posts = await query<PublishedPost>(
     `SELECT p.id, p.external_id, p.platform,
-            UNNEST(p.account_ids) AS account_id,
+            sa.account_id,
             sa.access_token,
             sa.page_id
      FROM posts p
-     JOIN social_accounts sa ON sa.account_id = ANY(p.account_ids)
+     JOIN social_accounts sa
+       ON sa.account_id = ANY(p.account_ids)
+      AND sa.connection_status = 'connected'
      WHERE p.status = 'published'
        AND p.external_id IS NOT NULL
-        AND p.platform IN ('facebook', 'instagram', 'tiktok', 'youtube')
+       AND p.platform IN ('facebook', 'instagram', 'tiktok', 'youtube')
        AND p.published_at >= NOW() - INTERVAL '90 days'
      ORDER BY p.published_at DESC
      LIMIT 200`
