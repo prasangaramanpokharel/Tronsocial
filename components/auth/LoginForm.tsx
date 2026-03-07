@@ -50,7 +50,7 @@ export function LoginForm() {
       return
     }
     const redirectUri = `${window.location.origin}/api/v1/auth/callback/tiktok/login`
-    const scope = "user.info.basic,user.info.profile,user.info.stats,video.list,video.upload,video.publish"
+    const scope = "user.info.basic"
     const state = crypto.randomUUID()
     sessionStorage.setItem("tiktok_oauth_state", state)
     window.location.href = `https://www.tiktok.com/v2/auth/authorize/?client_key=${clientKey}&response_type=code&scope=${encodeURIComponent(scope)}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}`
