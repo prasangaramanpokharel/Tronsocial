@@ -71,7 +71,7 @@ export async function GET(request: NextRequest) {
 
     // Fetch TikTok profile
     const profileRes = await fetch(
-      "https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,display_name,avatar_url,follower_count",
+      "https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,display_name,avatar_url",
       { headers: { Authorization: `Bearer ${accessToken}` } }
     )
     const profileData = await profileRes.json()
