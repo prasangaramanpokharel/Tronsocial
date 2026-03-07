@@ -61,6 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     await fetch("/api/v1/auth/logout", { method: "POST" })
+    try { localStorage.removeItem("connectedAccounts") } catch { /* ignore */ }
     setAuthState({ user: null, isAuthenticated: false, isLoading: false })
   }
 
