@@ -249,8 +249,14 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         fanCount = pageData.fan_count || pageData.followers_count || 0
       } catch { /* non-fatal */ }
 
-      // Fetch all page posts with reactions / comments / shares
-      const posts = await this._fetchPagePostsRaw()
+      // Fetch all page posts with reactions / comments / shares.
+      // Non-fatal: if the page token lacks pages_read_engagement, returns [].
+      let posts: FacebookPagePost[] = []
+      try {
+        posts = await this._fetchPagePostsRaw()
+      } catch {
+        // non-fatal — fall back to zero post-level metrics
+      }
       const totalReactions    = posts.reduce((s, p) => s + p.reactions, 0)
       const totalComments     = posts.reduce((s, p) => s + p.comments, 0)
       const totalShares       = posts.reduce((s, p) => s + p.shares, 0)
@@ -305,7 +311,15 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       const res: Response = await fetch(url)
       const data: any = await res.json()
       if (data.error) {
-        console.error("Facebook fetchPagePosts feed error:", data.error.message)
+        const err = data.error
+        // Code 10 / 200 = missing permission (pages_read_engagement).
+        // Treat as non-fatal — caller receives an empty list.
+        if (err.code === 10 || err.code === 200 ||
+            (typeof err.message === "string" && err.message.toLowerCase().includes("permission"))) {
+          console.warn("Facebook fetchPagePosts: missing pages_read_engagement permission. Re-connect the page to grant it.", err.message)
+        } else {
+          console.error("Facebook fetchPagePosts feed error:", err.message)
+        }
         break
       }
 
