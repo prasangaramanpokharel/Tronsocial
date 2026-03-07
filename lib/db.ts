@@ -1,18 +1,10 @@
 import { Pool } from "pg"
 
-// Derive the Postgres host from NEXT_PUBLIC_SUPABASE_URL.
-// e.g. https://ybjanwemycpgjoclnwvg.supabase.co → db.ybjanwemycpgjoclnwvg.supabase.co
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""
-const dbHost = supabaseUrl
-  ? `db.${supabaseUrl.replace(/^https?:\/\//, "")}`
-  : (process.env.DB_HOST ?? "localhost")
-
+// Single connection string — works locally, on Vercel, and everywhere else.
+// Set DATABASE_URL in your environment:
+// postgresql://postgres:[PASSWORD]@db.[PROJECT].supabase.co:5432/postgres
 const pool = new Pool({
-  host: dbHost,
-  port: Number(process.env.DB_PORT) || 5432,
-  user: process.env.DB_USER ?? "postgres",
-  password: process.env.DB_PASSWORD,
-  database: process.env.DB_NAME ?? "postgres",
+  connectionString: process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: false },
 })
 
