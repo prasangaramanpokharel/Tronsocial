@@ -102,6 +102,35 @@ export async function uploadMedia(file: File, accountId?: string): Promise<{
   return response.json()
 }
 
+export function uploadMediaWithProgress(
+  file: File,
+  onProgress: (pct: number) => void,
+  accountId?: string,
+): Promise<{ url: string; mediaId: string }> {
+  return new Promise((resolve, reject) => {
+    const formData = new FormData()
+    formData.append("file", file)
+    if (accountId) formData.append("accountId", accountId)
+    const xhr = new XMLHttpRequest()
+    xhr.withCredentials = true
+    xhr.upload.addEventListener("progress", (e) => {
+      if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100))
+    })
+    xhr.addEventListener("load", () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try { resolve(JSON.parse(xhr.responseText)) }
+        catch { reject(new Error("Invalid response from upload API")) }
+      } else {
+        try { reject(new Error(JSON.parse(xhr.responseText).message || "Failed to upload media")) }
+        catch { reject(new Error("Failed to upload media")) }
+      }
+    })
+    xhr.addEventListener("error", () => reject(new Error("Network error during upload")))
+    xhr.open("POST", "/api/media/upload")
+    xhr.send(formData)
+  })
+}
+
 export async function fetchAccountAnalytics(accountId: string, params: {
   startDate: Date
   endDate: Date
