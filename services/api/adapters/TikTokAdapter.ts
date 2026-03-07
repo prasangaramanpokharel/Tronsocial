@@ -1,5 +1,6 @@
 import { ISocialPlatformAdapter } from "./ISocialPlatformAdapter"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message } from "@/types/social"
+import type { FacebookPagePost } from "./FacebookAdapter"
 
 const TIKTOK_API_BASE = "https://open.tiktokapis.com/v2"
 
@@ -262,67 +263,109 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
   }
 
   // -------------------------------------------------------------------------
+  // fetchVideos — internal helper
+  // POST /v2/video/list/?fields=id,title,create_time,cover_image_url,like_count,comment_count,share_count,view_count
+  // Scope: video.list
+  // Returns up to 20 videos (TikTok max_count ceiling).
+  // -------------------------------------------------------------------------
+  private async fetchVideos(): Promise<Array<{
+    id: string
+    title: string
+    create_time: number     // Unix timestamp (seconds)
+    cover_image_url?: string
+    like_count: number
+    comment_count: number
+    share_count: number
+    view_count: number
+  }>> {
+    const fields = "id,title,create_time,cover_image_url,like_count,comment_count,share_count,view_count"
+    const res = await fetch(`${TIKTOK_API_BASE}/video/list/?fields=${fields}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.accessToken}`,
+        "Content-Type": "application/json; charset=UTF-8",
+      },
+      body: JSON.stringify({ max_count: 20 }),
+    })
+    const data = await res.json()
+    if (data.error && data.error.code !== "ok") {
+      throw new Error(data.error.message || "TikTok video list failed")
+    }
+    return data.data?.videos ?? []
+  }
+
+  // -------------------------------------------------------------------------
   // getAnalytics
-  // Aggregates engagement stats across the latest 20 public videos.
-  // POST /v2/video/list/?fields=id,title,like_count,comment_count,share_count,view_count
+  // Aggregates engagement stats across the latest 20 public videos,
+  // filtered to the requested date range.
   // Scope: video.list
   // -------------------------------------------------------------------------
   async getAnalytics(params: AnalyticsParams): Promise<AnalyticsData> {
     try {
-      const fields = "id,title,like_count,comment_count,share_count,view_count"
-      const listRes = await fetch(
-        `${TIKTOK_API_BASE}/video/list/?fields=${fields}`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${this.accessToken}`,
-            "Content-Type": "application/json; charset=UTF-8",
-          },
-          body: JSON.stringify({ max_count: 20 }),
-        }
-      )
-      const listData = await listRes.json()
+      const videos = await this.fetchVideos()
 
-      if (listData.error && listData.error.code !== "ok") {
-        console.warn("TikTok video list failed:", listData.error.message)
-        return this.emptyAnalytics(params)
-      }
+      // Filter to the requested date range
+      const startMs = params.startDate.getTime()
+      const endMs = params.endDate.getTime()
+      const filtered = videos.filter((v) => {
+        const ms = v.create_time * 1000
+        return ms >= startMs && ms <= endMs
+      })
 
-      const videos: Array<{
-        like_count?: number
-        comment_count?: number
-        share_count?: number
-        view_count?: number
-      }> = listData.data?.videos || []
+      // Fall back to all videos if none match the range (e.g. account has old content only)
+      const source = filtered.length > 0 ? filtered : videos
 
-      const totals = videos.reduce(
+      const totals = source.reduce(
         (acc, v) => ({
-          likes: acc.likes + (v.like_count || 0),
+          likes:    acc.likes    + (v.like_count    || 0),
           comments: acc.comments + (v.comment_count || 0),
-          shares: acc.shares + (v.share_count || 0),
-          views: acc.views + (v.view_count || 0),
+          shares:   acc.shares   + (v.share_count   || 0),
+          views:    acc.views    + (v.view_count     || 0),
         }),
         { likes: 0, comments: 0, shares: 0, views: 0 }
       )
 
       return {
         platform: "tiktok",
-        period: {
-          start: params.startDate,
-          end: params.endDate,
-        },
+        period: { start: params.startDate, end: params.endDate },
         metrics: {
-          likes: totals.likes,
-          comments: totals.comments,
-          shares: totals.shares,
-          reach: totals.views,
+          likes:       totals.likes,
+          comments:    totals.comments,
+          shares:      totals.shares,
+          reach:       totals.views,   // TikTok exposes view_count; use as reach proxy
           impressions: totals.views,
-          engagement: totals.likes + totals.comments + totals.shares,
+          views:       totals.views,
+          engagement:  totals.likes + totals.comments + totals.shares,
         },
       }
     } catch (error) {
       console.warn("TikTok getAnalytics failed:", error)
       return this.emptyAnalytics(params)
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // fetchPagePosts — maps TikTok videos to the shared FacebookPagePost shape
+  // so the generic sync route can upsert them into posts / post_stats.
+  // Scope: video.list
+  // -------------------------------------------------------------------------
+  async fetchPagePosts(): Promise<FacebookPagePost[]> {
+    try {
+      const videos = await this.fetchVideos()
+      return videos.map((v) => ({
+        externalId:   v.id,
+        message:      v.title || "",
+        createdTime:  new Date(v.create_time * 1000).toISOString(),
+        fullPicture:  v.cover_image_url || undefined,
+        reactions:    v.like_count    || 0,
+        comments:     v.comment_count || 0,
+        shares:       v.share_count   || 0,
+        impressions:  v.view_count    || 0,   // view_count = impressions for TikTok
+        reach:        v.view_count    || 0,
+      }))
+    } catch (error) {
+      console.warn("TikTok fetchPagePosts failed:", error)
+      return []
     }
   }
 
