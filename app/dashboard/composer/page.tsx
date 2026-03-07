@@ -4,7 +4,7 @@ import { useState, useCallback } from "react"
 import { CheckCircle2, XCircle, X } from "lucide-react"
 import { useAccounts } from "@/contexts/AccountsContext"
 import { usePlan } from "@/hooks/usePlan"
-import { publishPost, uploadMedia } from "@/services/api/social-api"
+import { publishPost, uploadMediaWithProgress } from "@/services/api/social-api"
 import { UpgradeModal } from "@/components/upgrade-modal"
 import { PlanBanner } from "@/components/composer/PlanBanner"
 import { AccountSelector } from "@/components/composer/AccountSelector"
@@ -38,6 +38,8 @@ export default function ComposerPage() {
   const [isPublishing, setIsPublishing] = useState(false)
   const [isScheduling, setIsScheduling] = useState(false)
   const [isSavingDraft, setIsSavingDraft] = useState(false)
+  const [publishProgress, setPublishProgress] = useState(0)
+  const [publishStep, setPublishStep] = useState<"idle" | "uploading" | "publishing" | "done">("idle")
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null)
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const [emojiOpen, setEmojiOpen] = useState(false)
@@ -171,10 +173,17 @@ export default function ComposerPage() {
     }
   }
 
-  const uploadAllMedia = async () => {
+  const uploadAllMediaWithProgress = async (onOverallProgress: (pct: number) => void) => {
     const urls: string[] = []
-    for (const file of mediaFiles) {
-      const { url } = await uploadMedia(file)
+    const total = mediaFiles.length
+    if (total === 0) return urls
+    for (let i = 0; i < total; i++) {
+      const file = mediaFiles[i]
+      const fileStartPct = (i / total) * 100
+      const fileEndPct = ((i + 1) / total) * 100
+      const { url } = await uploadMediaWithProgress(file, (filePct) => {
+        onOverallProgress(Math.round(fileStartPct + (filePct / 100) * (fileEndPct - fileStartPct)))
+      })
       urls.push(url)
     }
     return urls
@@ -218,8 +227,16 @@ export default function ComposerPage() {
   const handlePublishNow = async () => {
     if (!content || !selectedAccountId) return
     setIsPublishing(true)
+    setPublishProgress(0)
+    setPublishStep("uploading")
     try {
-      const mediaUrls = await uploadAllMedia()
+      // Upload phase: 0 → 60%
+      const mediaUrls = await uploadAllMediaWithProgress((pct) => {
+        setPublishProgress(Math.round(pct * 0.6))
+      })
+      // Publishing phase: 60 → 90%
+      setPublishProgress(60)
+      setPublishStep("publishing")
       const acc = accounts.find((a) => a.accountId === selectedAccountId)!
       const ids = [selectedAccountId]
       const tokens = buildTokenMaps(ids)
@@ -233,8 +250,12 @@ export default function ComposerPage() {
         createdAt: new Date(), updatedAt: new Date(),
       })
       persistRefreshedTokens(results)
+      // Done: 100%
+      setPublishProgress(100)
+      setPublishStep("done")
       const failed = results.filter((r) => r.status === "failed")
       const succeeded = results.filter((r) => r.status !== "failed")
+      await new Promise((res) => setTimeout(res, 600))
       if (failed.length === 0) {
         if (isEvergreen && succeeded[0]?.id) await addToEvergreenQueue(succeeded[0].id).catch(() => {})
         showNotification("success", "Published successfully!")
@@ -246,14 +267,26 @@ export default function ComposerPage() {
       }
     } catch (e) {
       showNotification("error", e instanceof Error ? e.message : "Failed to publish post")
-    } finally { setIsPublishing(false) }
+    } finally {
+      setIsPublishing(false)
+      setPublishProgress(0)
+      setPublishStep("idle")
+    }
   }
 
   const handleSchedule = async () => {
     if (!content || !selectedAccountId || !scheduledDate || !scheduledTime) return
     setIsScheduling(true); setScheduleOpen(false)
+    setPublishProgress(0)
+    setPublishStep("uploading")
     try {
-      const mediaUrls = await uploadAllMedia()
+      // Upload phase: 0 → 60%
+      const mediaUrls = await uploadAllMediaWithProgress((pct) => {
+        setPublishProgress(Math.round(pct * 0.6))
+      })
+      // Publishing phase: 60 → 90%
+      setPublishProgress(60)
+      setPublishStep("publishing")
       const acc = accounts.find((a) => a.accountId === selectedAccountId)!
       const ids = [selectedAccountId]
       const tokens = buildTokenMaps(ids)
@@ -269,8 +302,12 @@ export default function ComposerPage() {
         createdAt: new Date(), updatedAt: new Date(),
       })
       persistRefreshedTokens(results)
+      // Done: 100%
+      setPublishProgress(100)
+      setPublishStep("done")
       const failed = results.filter((r) => r.status === "failed")
       const succeeded = results.filter((r) => r.status !== "failed")
+      await new Promise((res) => setTimeout(res, 600))
       if (failed.length === 0) {
         if (isRecurring) await saveRecurringTemplate().catch(() => {})
         if (isEvergreen && succeeded[0]?.id) await addToEvergreenQueue(succeeded[0].id).catch(() => {})
@@ -283,7 +320,11 @@ export default function ComposerPage() {
       }
     } catch (e) {
       showNotification("error", e instanceof Error ? e.message : "Failed to schedule post")
-    } finally { setIsScheduling(false) }
+    } finally {
+      setIsScheduling(false)
+      setPublishProgress(0)
+      setPublishStep("idle")
+    }
   }
 
   const handleSaveDraft = async () => {
@@ -454,6 +495,8 @@ export default function ComposerPage() {
             isPublishing={isPublishing}
             isScheduling={isScheduling}
             isSavingDraft={isSavingDraft}
+            publishProgress={publishProgress}
+            publishStep={publishStep}
             limitReached={limitReached}
             postLimit={postLimit}
             planName={plan?.name ?? "Free"}

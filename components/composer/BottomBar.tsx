@@ -13,6 +13,8 @@ interface BottomBarProps {
   isPublishing: boolean
   isScheduling: boolean
   isSavingDraft: boolean
+  publishProgress?: number
+  publishStep?: "idle" | "uploading" | "publishing" | "done"
   limitReached: boolean
   postLimit: number
   planName: string
@@ -35,6 +37,7 @@ interface BottomBarProps {
 export function BottomBar({
   canPublish, canSchedule, planLoading,
   isPublishing, isScheduling, isSavingDraft,
+  publishProgress = 0, publishStep = "idle",
   limitReached, postLimit, planName,
   scheduledDate, scheduledTime,
   onScheduledDateChange, onScheduledTimeChange,
@@ -44,9 +47,37 @@ export function BottomBar({
   isRecurring, recurringFrequency, recurringEndDate,
 }: BottomBarProps) {
   const canScheduleForm = canPublish && scheduledDate !== "" && scheduledTime !== ""
+  const isActive = isPublishing || isScheduling
+
+  const publishLabel = (() => {
+    if (!isPublishing) return "Post now"
+    if (publishStep === "uploading") return `Uploading… ${publishProgress}%`
+    if (publishStep === "publishing") return `Publishing… ${publishProgress}%`
+    if (publishStep === "done") return "Done! 100%"
+    return "Posting…"
+  })()
+
+  const scheduleLabel = (() => {
+    if (!isScheduling) return "Confirm Schedule"
+    if (publishStep === "uploading") return `Uploading… ${publishProgress}%`
+    if (publishStep === "publishing") return `Scheduling… ${publishProgress}%`
+    if (publishStep === "done") return "Done! 100%"
+    return "Scheduling…"
+  })()
 
   return (
-    <div className="shrink-0 border-t bg-background px-6 py-3 flex flex-col gap-2">
+    <div className="shrink-0 border-t bg-background flex flex-col">
+      {/* Progress bar — visible while publishing or scheduling */}
+      {isActive && (
+        <div className="h-1 w-full bg-muted overflow-hidden">
+          <div
+            className="h-full bg-foreground transition-all duration-300 ease-out"
+            style={{ width: `${publishProgress}%` }}
+          />
+        </div>
+      )}
+
+      <div className="px-6 py-3 flex flex-col gap-2">
       {limitReached && (
         <div className="flex items-center gap-2 rounded-lg bg-red-500/8 border border-red-500/20 px-3 py-2 text-xs text-red-600">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
@@ -139,7 +170,7 @@ export function BottomBar({
                     size="sm"
                   >
                     <Calendar className="h-3.5 w-3.5" />
-                    {isScheduling ? "Scheduling…" : "Confirm Schedule"}
+                    {scheduleLabel}
                   </Button>
                 </div>
               </PopoverContent>
@@ -152,9 +183,10 @@ export function BottomBar({
             size="sm"
             className="h-9 px-5 gap-2 bg-foreground text-background hover:bg-foreground/90 dark:bg-foreground dark:text-background disabled:opacity-40"
           >
-            {isPublishing ? "Posting…" : "Post now"}
+            {publishLabel}
           </Button>
         </div>
+      </div>
       </div>
     </div>
   )

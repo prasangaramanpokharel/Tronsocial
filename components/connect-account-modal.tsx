@@ -116,7 +116,7 @@ export function ConnectAccountModal({
         return
       }
       const redirectUri = `${window.location.origin}/api/v1/auth/callback/tiktok`
-      const scope = "user.info.basic"
+      const scope = "user.info.basic,user.info.stats,video.list,video.publish,video.upload"
       const state = crypto.randomUUID()
       sessionStorage.setItem("tiktok_oauth_state", state)
       oauthUrl = `https://www.tiktok.com/v2/auth/authorize/?client_key=${clientKey}&response_type=code&scope=${encodeURIComponent(scope)}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}`
