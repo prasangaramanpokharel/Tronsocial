@@ -1,7 +1,10 @@
 import Link from "next/link"
 import { ArrowRight } from "lucide-react"
 
-export default function CTA() {
+export default function CTA({ creatorCount }: { creatorCount?: number }) {
+  const label = creatorCount
+    ? `${(Math.floor(creatorCount / 1000) * 1000).toLocaleString()}+`
+    : "12,000+"
   return (
     <section className="bg-[#dce8f5] py-16 px-4">
       <div className="max-w-4xl mx-auto">
@@ -24,7 +27,7 @@ export default function CTA() {
               post today.
             </h2>
             <p className="text-blue-100 text-base max-w-md mx-auto mb-8">
-              Join 12,000+ creators who are saving hours every week with Vibe Social. Free forever, no credit card required.
+              Join {label} creators who are saving hours every week with Vibe Social. Free forever, no credit card required.
             </p>
             <Link
               href="/dashboard"

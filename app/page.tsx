@@ -7,18 +7,29 @@ import Pricing from "@/components/landing/Pricing"
 import FAQ from "@/components/landing/faq"
 import CTA from "@/components/landing/CTA"
 import Footer from "@/components/landing/footer"
+import { queryOne } from "@/lib/db"
 
-export default function Home() {
+async function getCreatorCount(): Promise<number> {
+  try {
+    const row = await queryOne<{ count: string }>("SELECT COUNT(*)::text AS count FROM users")
+    return parseInt(row?.count ?? "0", 10)
+  } catch {
+    return 0
+  }
+}
+
+export default async function Home() {
+  const creatorCount = await getCreatorCount()
   return (
     <main className="bg-[#0a0a0f] min-h-screen">
       <Header />
-      <Hero />
+      <Hero creatorCount={creatorCount} />
       <HowItWorks />
       <Features />
       <TimeSaving />
       <Pricing />
       <FAQ />
-      <CTA />
+      <CTA creatorCount={creatorCount} />
       <Footer />
     </main>
   )
