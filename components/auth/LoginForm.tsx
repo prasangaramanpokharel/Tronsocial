@@ -63,7 +63,7 @@ export function LoginForm() {
       return
     }
     const redirectUri = `${window.location.origin}/api/v1/auth/callback/instagram/login`
-    const scope = "pages_show_list,pages_read_engagement,pages_manage_metadata,instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights,instagram_manage_messages,business_management"
+    const scope = "pages_show_list,pages_read_engagement,pages_read_user_content,pages_manage_metadata,instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights,instagram_manage_messages,business_management"
     const state = crypto.randomUUID()
     sessionStorage.setItem("ig_oauth_state", state)
     window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code&state=${state}`
