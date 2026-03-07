@@ -1,5 +1,9 @@
 import { ISocialPlatformAdapter } from "./ISocialPlatformAdapter"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message } from "@/types/social"
+import { createHmac } from "crypto"
+import { readFile } from "fs/promises"
+import { join } from "path"
+import type { FacebookPagePost } from "./FacebookAdapter"
 
 const GRAPH_API_VERSION = "v18.0"
 const GRAPH_API_BASE = `https://graph.facebook.com/${GRAPH_API_VERSION}`
@@ -8,25 +12,43 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
   private accessToken: string
   private igUserId: string
   private accountId: string
+  private appSecret: string
 
   constructor(accessToken: string, accountId: string, igUserId?: string) {
     this.accessToken = accessToken
     this.accountId = accountId
-    this.igUserId = igUserId || accountId.replace("instagram_", "")
+    this.appSecret = process.env.FACEBOOK_APP_SECRET || ""
+    this.igUserId = igUserId || (
+      accountId.startsWith("instagram_")
+        ? accountId.replace("instagram_", "")
+        : accountId
+    )
+  }
+
+  private appSecretProof(): string {
+    if (!this.appSecret) return ""
+    return createHmac("sha256", this.appSecret).update(this.accessToken).digest("hex")
+  }
+
+  private authParams(): string {
+    const proof = this.appSecretProof()
+    return `access_token=${this.accessToken}${proof ? `&appsecret_proof=${proof}` : ""}`
   }
 
   async fetchProfile(): Promise<Profile> {
-    const response = await fetch(
-      `${GRAPH_API_BASE}/${this.igUserId}?fields=id,name,username,profile_picture_url,followers_count&access_token=${this.accessToken}`
+    const res = await fetch(
+      `${GRAPH_API_BASE}/${this.igUserId}` +
+      `?fields=id,name,username,profile_picture_url,followers_count` +
+      `&${this.authParams()}`
     )
-    const data = await response.json()
-    if (data.error) throw new Error(data.error.message)
+    const data = await res.json()
+    if (data.error) throw new Error(`Instagram API error (fetchProfile): ${data.error.message}`)
 
     return {
       id: data.id,
       platform: "instagram",
-      username: data.username ? `@${data.username}` : `@${data.id}`,
-      displayName: data.name || data.username || data.id,
+      username: `@${data.username || data.name}`,
+      displayName: data.name,
       avatarUrl: data.profile_picture_url || undefined,
       followersCount: data.followers_count || 0,
       isConnected: true,
@@ -35,96 +57,206 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
   }
 
   async schedulePost(post: PostData): Promise<PostResponse> {
-    const imageUrl = post.mediaUrls?.[0]
+    if (!this.igUserId) {
+      throw new Error("No Instagram User ID found. Please reconnect your Instagram account.")
+    }
 
-    if (imageUrl) {
+    const mediaUrl = post.mediaUrls?.[0]
+    const isVideo = mediaUrl && /\.(mp4|mov|avi|mkv|webm)$/i.test(mediaUrl)
+    const isImage = mediaUrl && /\.(jpg|jpeg|png|gif|webp)$/i.test(mediaUrl)
+    const isScheduled = post.scheduledAt && new Date(post.scheduledAt) > new Date()
+    const scheduledUnix = isScheduled
+      ? Math.floor(new Date(post.scheduledAt!).getTime() / 1000)
+      : undefined
+
+    const proof = this.appSecretProof()
+
+    let creationId: string
+
+    if (isImage) {
+      const filename = mediaUrl.split("/").pop()!
+      const filePath = join(process.cwd(), "public", "uploads", filename)
+      const imgBuffer = await readFile(filePath)
+      const imgBlob = new Blob([imgBuffer])
+
+      const form = new FormData()
+      form.append("source", imgBlob, filename)
+      form.append("caption", post.content)
+      form.append("access_token", this.accessToken)
+      if (proof) form.append("appsecret_proof", proof)
+      if (isScheduled) {
+        form.append("published", "false")
+        form.append("scheduled_publish_time", String(scheduledUnix))
+      }
+
+      const containerRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
+        method: "POST",
+        body: form,
+      })
+      const containerData = await containerRes.json()
+      if (containerData.error) {
+        throw new Error(`Instagram API error (create container): ${containerData.error.message}`)
+      }
+      creationId = containerData.id
+
+    } else if (isVideo) {
+      if (/localhost|127\.0\.0\.1/.test(mediaUrl)) {
+        throw new Error(
+          "Instagram video upload requires a publicly accessible URL. " +
+          "Set NEXT_PUBLIC_APP_URL to your production or tunnel URL in .env."
+        )
+      }
+
+      const containerParams: Record<string, string> = {
+        caption: post.content,
+        media_type: "REELS",
+        video_url: mediaUrl,
+        share_to_feed: "true",
+        access_token: this.accessToken,
+        ...(proof ? { appsecret_proof: proof } : {}),
+        ...(isScheduled
+          ? { published: "false", scheduled_publish_time: String(scheduledUnix) }
+          : {}),
+      }
+
       const containerRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          image_url: imageUrl,
-          caption: post.content,
-          access_token: this.accessToken,
-        }),
+        body: JSON.stringify(containerParams),
       })
       const containerData = await containerRes.json()
-      if (containerData.error) throw new Error(containerData.error.message)
+      if (containerData.error) {
+        throw new Error(`Instagram API error (create container): ${containerData.error.message}`)
+      }
+      creationId = containerData.id
+      await this.waitForContainerReady(creationId)
 
-      const publishRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media_publish`, {
+    } else {
+      const containerParams: Record<string, string> = {
+        caption: post.content,
+        access_token: this.accessToken,
+        ...(proof ? { appsecret_proof: proof } : {}),
+        ...(isScheduled
+          ? { published: "false", scheduled_publish_time: String(scheduledUnix) }
+          : {}),
+      }
+
+      const containerRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          creation_id: containerData.id,
-          access_token: this.accessToken,
-        }),
+        body: JSON.stringify(containerParams),
       })
-      const publishData = await publishRes.json()
-      if (publishData.error) throw new Error(publishData.error.message)
+      const containerData = await containerRes.json()
+      if (containerData.error) {
+        throw new Error(`Instagram API error (create container): ${containerData.error.message}`)
+      }
+      creationId = containerData.id
+    }
 
+    if (isScheduled) {
       return {
-        id: post.id || publishData.id,
+        id: `ig_scheduled_${creationId}`,
         platform: "instagram",
         accountId: this.accountId,
-        status: "published",
-        externalId: publishData.id,
+        status: "scheduled",
+        externalId: creationId,
       }
     }
 
-    const captionRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
+    const publishRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media_publish`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        media_type: "REELS",
-        caption: post.content,
+        creation_id: creationId,
         access_token: this.accessToken,
+        ...(proof ? { appsecret_proof: proof } : {}),
       }),
     })
-    const captionData = await captionRes.json()
-    if (captionData.error) throw new Error(captionData.error.message)
+    const publishData = await publishRes.json()
+    if (publishData.error) {
+      throw new Error(`Instagram API error (publish container): ${publishData.error.message}`)
+    }
 
     return {
-      id: post.id || captionData.id,
+      id: `ig_post_${publishData.id}`,
       platform: "instagram",
       accountId: this.accountId,
       status: "published",
-      externalId: captionData.id,
+      externalId: publishData.id,
     }
   }
 
+  private async waitForContainerReady(
+    creationId: string,
+    maxWaitMs = 120_000,
+    intervalMs = 5_000
+  ): Promise<void> {
+    const deadline = Date.now() + maxWaitMs
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, intervalMs))
+      const res = await fetch(
+        `${GRAPH_API_BASE}/${creationId}?fields=status_code&${this.authParams()}`
+      )
+      const data = await res.json()
+      if (data.error) throw new Error(`Instagram container status error: ${data.error.message}`)
+      if (data.status_code === "FINISHED") return
+      if (data.status_code === "ERROR") throw new Error("Instagram video container processing failed.")
+    }
+    throw new Error("Instagram video container processing timed out after 2 minutes.")
+  }
+
   async getAnalytics(params: AnalyticsParams): Promise<AnalyticsData> {
-    const metrics = "impressions,reach,profile_views"
-    const since = Math.floor(new Date(params.startDate).getTime() / 1000)
-    const until = Math.floor(new Date(params.endDate).getTime() / 1000)
+    const since = Math.floor(params.startDate.getTime() / 1000)
+    const until = Math.floor(params.endDate.getTime() / 1000)
 
     const insightsRes = await fetch(
-      `${GRAPH_API_BASE}/${this.igUserId}/insights?metric=${metrics}&period=day&since=${since}&until=${until}&access_token=${this.accessToken}`
+      `${GRAPH_API_BASE}/${this.igUserId}/insights` +
+      `?metric=impressions,reach,profile_views,follower_count&period=day&since=${since}&until=${until}` +
+      `&${this.authParams()}`
     )
     const insightsData = await insightsRes.json()
-    if (insightsData.error) throw new Error(insightsData.error.message)
-
-    const metricsMap: Record<string, number[]> = {}
-    for (const item of insightsData.data || []) {
-      metricsMap[item.name] = (item.values || []).map((v: { value: number }) => v.value)
+    if (insightsData.error) {
+      throw new Error(`Instagram API error (analytics/insights): ${insightsData.error.message}`)
     }
 
-    const sum = (arr: number[] = []) => arr.reduce((a, b) => a + b, 0)
+    const metricsMap: Record<string, number> = {}
+    for (const insight of insightsData.data || []) {
+      const latest = insight.values?.[insight.values.length - 1]?.value ?? 0
+      metricsMap[insight.name] = typeof latest === "number" ? latest : 0
+    }
 
-    const mediaRes = await fetch(
-      `${GRAPH_API_BASE}/${this.igUserId}/media?fields=like_count,comments_count&access_token=${this.accessToken}`
-    )
-    const mediaData = await mediaRes.json()
-    const mediaPosts: Array<{ like_count?: number; comments_count?: number }> = mediaData.data || []
-    const totalLikes = mediaPosts.reduce((a, p) => a + (p.like_count || 0), 0)
-    const totalComments = mediaPosts.reduce((a, p) => a + (p.comments_count || 0), 0)
-
-    const reach = sum(metricsMap["reach"])
-    const impressions = sum(metricsMap["impressions"])
-
-    const trendsValues = metricsMap["impressions"] || []
-    const trends = trendsValues.map((value, i) => ({
-      date: new Date(since * 1000 + i * 86400000).toISOString().split("T")[0],
-      value,
+    const impressionsSeries =
+      insightsData.data?.find((d: any) => d.name === "impressions")?.values || []
+    const trends = impressionsSeries.slice(-7).map((v: any) => ({
+      date: v.end_time?.split("T")[0] || "",
+      value: v.value || 0,
     }))
+
+    let totalLikes = 0
+    let totalComments = 0
+
+    try {
+      const mediaRes = await fetch(
+        `${GRAPH_API_BASE}/${this.igUserId}/media` +
+        `?fields=id,like_count,comments_count,timestamp&limit=100` +
+        `&${this.authParams()}`
+      )
+      const mediaData = await mediaRes.json()
+      if (!mediaData.error) {
+        for (const post of mediaData.data || []) {
+          const postTime = post.timestamp ? new Date(post.timestamp).getTime() / 1000 : 0
+          if (postTime >= since && postTime <= until) {
+            totalLikes += post.like_count || 0
+            totalComments += post.comments_count || 0
+          }
+        }
+      }
+    } catch { }
+
+    const reach = metricsMap.reach || 0
+    const impressions = metricsMap.impressions || 0
+    const engagement =
+      reach > 0 ? Math.round(((totalLikes + totalComments) / reach) * 100 * 10) / 10 : 0
 
     return {
       platform: "instagram",
@@ -135,92 +267,270 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
         shares: 0,
         reach,
         impressions,
-        engagement: reach > 0 ? Math.round(((totalLikes + totalComments) / reach) * 100 * 10) / 10 : 0,
+        engagement,
       },
       trends,
     }
   }
 
-  async fetchComments(postId?: string): Promise<Comment[]> {
-    if (!postId) {
-      const mediaRes = await fetch(
-        `${GRAPH_API_BASE}/${this.igUserId}/media?fields=id&limit=10&access_token=${this.accessToken}`
-      )
-      const mediaData = await mediaRes.json()
-      if (mediaData.error) throw new Error(mediaData.error.message)
+  async fetchPagePosts(): Promise<FacebookPagePost[]> {
+    if (!this.igUserId) return []
 
-      const allComments: Comment[] = []
-      for (const media of mediaData.data || []) {
-        const comments = await this.fetchComments(media.id)
-        allComments.push(...comments)
+    const fields = [
+      "id",
+      "caption",
+      "timestamp",
+      "media_type",
+      "media_url",
+      "thumbnail_url",
+      "like_count",
+      "comments_count",
+    ].join(",")
+
+    const allPosts: FacebookPagePost[] = []
+    let url: string | null =
+      `${GRAPH_API_BASE}/${this.igUserId}/media?fields=${fields}&limit=50&${this.authParams()}`
+
+    while (url) {
+      const res: Response = await fetch(url)
+      const data: any = await res.json()
+      if (data.error) {
+        console.error("Instagram fetchPagePosts error:", data.error.message)
+        break
       }
-      return allComments
+
+      const mediaBatch: FacebookPagePost[] = (data.data ?? []).map((item: any) => ({
+        externalId: item.id,
+        message: item.caption || "",
+        createdTime: item.timestamp,
+        fullPicture: item.thumbnail_url || item.media_url || undefined,
+        reactions: item.like_count ?? 0,
+        comments: item.comments_count ?? 0,
+        shares: 0,
+        impressions: 0,
+        reach: 0,
+      }))
+
+      await Promise.all(
+        mediaBatch.map(async (post) => {
+          try {
+            const iRes: Response = await fetch(
+              `${GRAPH_API_BASE}/${post.externalId}/insights` +
+              `?metric=impressions,reach,saved&${this.authParams()}`
+            )
+            const iData: any = await iRes.json()
+            if (!iData.error) {
+              for (const insight of (iData.data ?? []) as { name: string; values?: { value: number }[] }[]) {
+                const val = insight.values?.[0]?.value ?? 0
+                if (insight.name === "impressions") post.impressions = Number(val)
+                if (insight.name === "reach") post.reach = Number(val)
+                if (insight.name === "saved") post.shares = Number(val)
+              }
+            }
+          } catch { }
+        })
+      )
+
+      allPosts.push(...mediaBatch)
+      url = allPosts.length < 50 ? (data.paging?.next ?? null) : null
     }
 
-    const response = await fetch(
-      `${GRAPH_API_BASE}/${postId}/comments?fields=id,username,text,timestamp&access_token=${this.accessToken}`
+    return allPosts.sort(
+      (a, b) => new Date(b.createdTime).getTime() - new Date(a.createdTime).getTime()
     )
-    const data = await response.json()
-    if (data.error) throw new Error(data.error.message)
+  }
 
-    return (data.data || []).map((comment: { id: string; username: string; text: string; timestamp: string }) => ({
-      id: comment.id,
-      platform: "instagram" as const,
-      postId,
-      author: comment.username,
-      authorAvatar: undefined,
-      content: comment.text,
-      timestamp: new Date(comment.timestamp),
-      isRead: false,
-    }))
+  private async fetchRecentMediaIds(): Promise<string[]> {
+    const res = await fetch(
+      `${GRAPH_API_BASE}/${this.igUserId}/media?fields=id&limit=25&${this.authParams()}`
+    )
+    const data = await res.json()
+    if (data.error) return []
+    return (data.data ?? []).map((item: { id: string }) => item.id)
+  }
+
+  async fetchAllComments(extraPostIds: string[] = []): Promise<Comment[]> {
+    const recentIds = await this.fetchRecentMediaIds().catch(() => [] as string[])
+    const allIds = Array.from(new Set([...recentIds, ...extraPostIds]))
+
+    const results = await Promise.all(
+      allIds.map((postId) =>
+        this.fetchComments(postId).catch(() => [] as Comment[])
+      )
+    )
+
+    return results.flat().sort(
+      (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+    )
+  }
+
+  async fetchComments(postId?: string): Promise<Comment[]> {
+    if (!postId) return []
+
+    const res = await fetch(
+      `${GRAPH_API_BASE}/${postId}/comments` +
+      `?fields=id,username,text,timestamp,replies{id,username,text,timestamp}` +
+      `&${this.authParams()}`
+    )
+    const data = await res.json()
+    if (data.error) throw new Error(`Instagram API error (fetchComments): ${data.error.message}`)
+
+    const comments: Comment[] = []
+    for (const c of data.data || []) {
+      comments.push({
+        id: c.id,
+        accountId: this.accountId,
+        platform: "instagram",
+        postId,
+        author: c.username || "Unknown",
+        authorAvatar: undefined,
+        content: c.text,
+        timestamp: new Date(c.timestamp),
+        isRead: false,
+      })
+    }
+
+    return comments
+  }
+
+  private isCapabilityError(error: { code?: number; error_subcode?: number }): boolean {
+    return (
+      error.code === 3 ||
+      error.code === 10 ||
+      error.code === 200 ||
+      error.error_subcode === 2069005 ||
+      error.error_subcode === 2069006
+    )
   }
 
   async fetchMessages(): Promise<Message[]> {
-    const response = await fetch(
-      `${GRAPH_API_BASE}/${this.igUserId}/conversations?fields=messages{message,from,created_time}&access_token=${this.accessToken}`
+    const res = await fetch(
+      `${GRAPH_API_BASE}/${this.igUserId}/conversations` +
+      `?platform=instagram` +
+      `&fields=id,participants,messages{id,message,from,created_time,attachments},updated_time` +
+      `&limit=20` +
+      `&${this.authParams()}`
     )
-    const data = await response.json()
-    if (data.error) throw new Error(data.error.message)
+    const data = await res.json()
+    if (data.error) {
+      if (this.isCapabilityError(data.error)) {
+        throw new Error("INSTAGRAM_MESSAGING_NOT_CONFIGURED")
+      }
+      throw new Error(`Instagram API error (fetchMessages): ${data.error.message}`)
+    }
 
     const messages: Message[] = []
-    for (const conversation of data.data || []) {
-      for (const msg of conversation.messages?.data || []) {
-        messages.push({
-          id: msg.id,
-          platform: "instagram" as const,
-          sender: msg.from?.username || msg.from?.name || "Unknown",
-          senderAvatar: undefined,
-          content: msg.message,
-          timestamp: new Date(msg.created_time),
-          isRead: false,
-        })
-      }
+
+    for (const conversation of (data.data ?? [])) {
+      const participants: { id: string; name: string; username?: string }[] =
+        conversation.participants?.data ?? []
+      const customer = participants.find((p) => p.id !== this.igUserId)
+      if (!customer) continue
+
+      const allMsgs: {
+        id: string
+        from?: { id: string; name: string; username?: string }
+        message: string
+        created_time: string
+        attachments?: { data: { image_data?: { url: string }; mime_type?: string; file_url?: string }[] }
+      }[] = conversation.messages?.data ?? []
+
+      const latestCustomerMsg = allMsgs.find((m) => m.from?.id !== this.igUserId)
+      if (!latestCustomerMsg) continue
+
+      const attachment = latestCustomerMsg.attachments?.data?.[0]
+      const imageUrl = attachment?.image_data?.url || attachment?.file_url || undefined
+      const senderName = customer.username ? `@${customer.username}` : (customer.name || customer.id)
+
+      messages.push({
+        id: latestCustomerMsg.id,
+        conversationId: conversation.id,
+        accountId: this.accountId,
+        platform: "instagram" as const,
+        senderId: customer.id,
+        sender: senderName,
+        senderAvatar: undefined,
+        content: latestCustomerMsg.message || (imageUrl ? "[Image]" : ""),
+        timestamp: new Date(latestCustomerMsg.created_time),
+        isRead: false,
+        imageUrl,
+      })
     }
+
     return messages
   }
 
-  async replyToComment(commentId: string, content: string): Promise<void> {
-    const response = await fetch(`${GRAPH_API_BASE}/${commentId}/replies`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: content, access_token: this.accessToken }),
+  async fetchConversationThread(conversationId: string): Promise<import("@/types/social").ThreadMessage[]> {
+    const res = await fetch(
+      `${GRAPH_API_BASE}/${conversationId}/messages` +
+      `?fields=id,message,from,created_time,attachments` +
+      `&limit=100&${this.authParams()}`
+    )
+    const data: any = await res.json()
+    if (data.error) {
+      if (this.isCapabilityError(data.error)) throw new Error("INSTAGRAM_MESSAGING_NOT_CONFIGURED")
+      throw new Error(data.error.message || "Failed to fetch Instagram thread")
+    }
+
+    const rawMsgs: {
+      id: string
+      from?: { id: string; name: string; username?: string }
+      message: string
+      created_time: string
+      attachments?: { data: { image_data?: { url: string }; file_url?: string }[] }
+    }[] = (data.data ?? []).slice().reverse()
+
+    return rawMsgs.map((m) => {
+      const isPage = m.from?.id === this.igUserId
+      const attachment = m.attachments?.data?.[0]
+      const imageUrl = attachment?.image_data?.url || attachment?.file_url || undefined
+      const name = m.from?.username ? `@${m.from.username}` : (m.from?.name ?? (isPage ? "You" : "Unknown"))
+      return {
+        id: m.id,
+        fromId: m.from?.id ?? "",
+        fromName: name,
+        fromAvatar: undefined,
+        isPage,
+        content: m.message || (imageUrl ? "" : ""),
+        timestamp: new Date(m.created_time),
+        imageUrl,
+      }
     })
-    const data = await response.json()
-    if (data.error) throw new Error(data.error.message)
   }
 
-  async sendMessage(recipientId: string, content: string): Promise<void> {
-    const response = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/messages`, {
+  async replyToComment(commentId: string, content: string): Promise<void> {
+    const proof = this.appSecretProof()
+    const res = await fetch(`${GRAPH_API_BASE}/${commentId}/replies`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        recipient: { id: recipientId },
-        message: { text: content },
+        message: content,
         access_token: this.accessToken,
+        ...(proof ? { appsecret_proof: proof } : {}),
       }),
     })
-    const data = await response.json()
-    if (data.error) throw new Error(data.error.message)
+    const data = await res.json()
+    if (data.error) throw new Error(`Instagram API error (replyToComment): ${data.error.message}`)
+  }
+
+  async sendMessage(recipientId: string, content: string): Promise<void> {
+    const proof = this.appSecretProof()
+    const body: Record<string, unknown> = {
+      recipient: { id: recipientId },
+      message: { text: content },
+      access_token: this.accessToken,
+      ...(proof ? { appsecret_proof: proof } : {}),
+    }
+    const res = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    })
+    const data = await res.json()
+    if (data.error) {
+      if (this.isCapabilityError(data.error)) throw new Error("INSTAGRAM_MESSAGING_NOT_CONFIGURED")
+      throw new Error(`Instagram API error (sendMessage): ${data.error.message}`)
+    }
   }
 
   async disconnect(): Promise<void> {

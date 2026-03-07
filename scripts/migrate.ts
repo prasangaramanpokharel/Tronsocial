@@ -40,36 +40,20 @@ async function runMigrate(clean: boolean) {
       console.log("done")
     }
 
-    const statements = schema
-      .split(";")
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0)
-
-    let passed = 0
-    let failed = 0
-
-    for (const stmt of statements) {
-      const label = stmt.replace(/\s+/g, " ").slice(0, 72)
-      try {
-        await client.query(stmt)
-        console.log(`  \x1b[32m✓\x1b[0m ${label}`)
-        passed++
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err)
-        console.log(`  \x1b[31m✗\x1b[0m ${label}`)
-        console.log(`    \x1b[31m${msg}\x1b[0m`)
-        failed++
-      }
+    // Execute the entire schema as one query so that DO $$ ... $$ blocks
+    // (which contain internal semicolons) are never incorrectly split.
+    try {
+      await client.query(schema)
+      console.log(`  \x1b[32m✓\x1b[0m Schema applied successfully`)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      console.log(`  \x1b[31m✗\x1b[0m Schema apply failed`)
+      console.log(`    \x1b[31m${msg}\x1b[0m`)
+      process.exit(1)
     }
 
     console.log("")
-    if (failed > 0) {
-      console.log(`  Results: \x1b[32m${passed} passed\x1b[0m, \x1b[31m${failed} failed\x1b[0m`)
-    } else {
-      console.log(`  Results: \x1b[32m${passed} passed\x1b[0m, ${failed} failed`)
-    }
-
-    if (failed > 0) process.exit(1)
+    console.log(`  Results: \x1b[32m1 passed\x1b[0m, 0 failed`)
   } finally {
     await client.end()
   }

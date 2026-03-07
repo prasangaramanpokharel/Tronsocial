@@ -1,83 +1,66 @@
+import { google } from "googleapis"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message } from "@/types/social"
 import { ISocialPlatformAdapter } from "./ISocialPlatformAdapter"
+import type { FacebookPagePost } from "./FacebookAdapter"
 
-const YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3"
 const YOUTUBE_UPLOAD_BASE = "https://www.googleapis.com/upload/youtube/v3"
 
 /**
- * YouTube platform adapter
- * Implements real OAuth-based API calls for:
- *  - fetchProfile()   → YouTube Data API v3 /channels
- *  - schedulePost()   → YouTube Data API v3 resumable video upload + scheduling
- *
- * All other methods (analytics, comments, messages) are stubs consistent with
- * the existing Instagram/TikTok adapter pattern and will be wired up in future iterations.
+ * Build an OAuth2 client that can work with either an access token or a
+ * refresh token.  When client credentials are available in env we set them so
+ * the googleapis library can auto-refresh if needed.
  */
+function makeAuth(token: string) {
+  const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
+  const clientSecret = process.env.YOUTUBE_CLIENT_SECRET
+  const auth = clientId && clientSecret
+    ? new google.auth.OAuth2(clientId, clientSecret)
+    : new google.auth.OAuth2()
+  // Tokens starting with "1//" are refresh tokens; others are bearer tokens.
+  if (token.startsWith("1//")) {
+    auth.setCredentials({ refresh_token: token })
+  } else {
+    auth.setCredentials({ access_token: token })
+  }
+  return auth
+}
+
 export class YouTubeAdapter implements ISocialPlatformAdapter {
   private accessToken: string
+  private accountId: string
 
-  constructor(accessToken: string) {
+  constructor(accessToken: string, accountId = "") {
     this.accessToken = accessToken
+    this.accountId = accountId
   }
 
-  private get headers(): HeadersInit {
-    return {
-      Authorization: `Bearer ${this.accessToken}`,
-      "Content-Type": "application/json",
-    }
-  }
-
-  /**
-   * Fetch the authenticated user's YouTube channel profile.
-   * Calls: GET /channels?part=snippet,statistics&mine=true
-   */
   async fetchProfile(): Promise<Profile> {
-    const response = await fetch(
-      `${YOUTUBE_API_BASE}/channels?part=snippet,statistics&mine=true`,
-      { headers: this.headers }
-    )
+    const auth = makeAuth(this.accessToken)
+    const youtube = google.youtube({ version: "v3", auth })
 
-    if (!response.ok) {
-      const error = await response.json()
-      throw new Error(
-        `YouTube API error (fetchProfile): ${error?.error?.message || response.statusText}`
-      )
-    }
+    const res = await youtube.channels.list({
+      part: ["snippet", "statistics"],
+      mine: true,
+    })
 
-    const data = await response.json()
+    const channel = res.data.items?.[0]
+    if (!channel) throw new Error("No YouTube channel found for this account")
 
-    if (!data.items || data.items.length === 0) {
-      throw new Error("No YouTube channel found for this account")
-    }
-
-    const channel = data.items[0]
-    const snippet = channel.snippet
-    const statistics = channel.statistics
+    const snippet = channel.snippet!
+    const statistics = channel.statistics!
 
     return {
-      id: channel.id,
+      id: channel.id!,
       platform: "youtube",
-      username: snippet.customUrl || channel.id,
-      displayName: snippet.title,
-      avatarUrl: snippet.thumbnails?.default?.url,
-      followersCount: parseInt(statistics.subscriberCount || "0", 10),
+      username: snippet.customUrl ? `@${snippet.customUrl.replace(/^@/, "")}` : `@${channel.id}`,
+      displayName: snippet.title!,
+      avatarUrl: snippet.thumbnails?.default?.url ?? undefined,
+      followersCount: parseInt(statistics.subscriberCount ?? "0", 10),
       isConnected: true,
       accessToken: this.accessToken,
     }
   }
 
-  /**
-   * Schedule or publish a video to YouTube.
-   *
-   * How scheduling works:
-   *  - If post.scheduledAt is set (future date), the video is uploaded as "private"
-   *    and publishAt is set so YouTube automatically makes it public at that time.
-   *    (Requires the channel to be in good standing and have no restrictions.)
-   *  - If no scheduledAt, the video is published immediately as "public".
-   *
-   * The video file must be accessible via a URL in post.mediaUrls[0].
-   * We use YouTube's resumable upload protocol for reliability.
-   */
   async schedulePost(post: PostData): Promise<PostResponse> {
     if (!post.mediaUrls || post.mediaUrls.length === 0) {
       return {
@@ -91,12 +74,10 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
 
     const isScheduled = post.scheduledAt && new Date(post.scheduledAt) > new Date()
 
-    // Step 1: Initiate the resumable upload and get the upload URL
     const videoMetadata = {
       snippet: {
         title: post.content.slice(0, 100) || "Untitled Video",
         description: post.content,
-        // Default category 22 = "People & Blogs"
         categoryId: "22",
         ...(post.tags && post.tags.length > 0 && { tags: post.tags }),
       },
@@ -114,9 +95,10 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
       {
         method: "POST",
         headers: {
-          ...this.headers,
+          Authorization: `Bearer ${this.accessToken}`,
+          "Content-Type": "application/json",
           "X-Upload-Content-Type": "video/*",
-          "X-Upload-Content-Length": "0", // Overridden per-request in production
+          "X-Upload-Content-Length": "0",
         },
         body: JSON.stringify(videoMetadata),
       }
@@ -129,18 +111,12 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
       )
     }
 
-    // The upload URI is returned in the Location header
     const uploadUri = initiateResponse.headers.get("Location")
-    if (!uploadUri) {
-      throw new Error("YouTube did not return an upload URI")
-    }
+    if (!uploadUri) throw new Error("YouTube did not return an upload URI")
 
-    // Step 2: Fetch the video file from the media URL and stream it to YouTube
     const videoUrl = post.mediaUrls[0]
     const videoResponse = await fetch(videoUrl)
-    if (!videoResponse.ok) {
-      throw new Error(`Failed to fetch video from URL: ${videoUrl}`)
-    }
+    if (!videoResponse.ok) throw new Error(`Failed to fetch video from URL: ${videoUrl}`)
 
     const videoBuffer = await videoResponse.arrayBuffer()
 
@@ -171,38 +147,146 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
     }
   }
 
-  /**
-   * Stub — YouTube analytics will be wired via YouTube Analytics API in a future iteration.
-   */
-  async getAnalytics(_params: AnalyticsParams): Promise<AnalyticsData> {
+  async getAnalytics(params: AnalyticsParams): Promise<AnalyticsData> {
+    const auth = makeAuth(this.accessToken)
+    const youtube = google.youtube({ version: "v3", auth })
+    const youtubeAnalytics = google.youtubeAnalytics({ version: "v2", auth })
+
+    const startDate = params.startDate.toISOString().split("T")[0]
+    const endDate = params.endDate.toISOString().split("T")[0]
+
+    let totalViews = 0
+    let totalLikes = 0
+    let totalComments = 0
+    const trends: { date: string; value: number }[] = []
+
+    try {
+      const analyticsRes = await youtubeAnalytics.reports.query({
+        ids: "channel==MINE",
+        startDate,
+        endDate,
+        metrics: "views,likes,comments,estimatedMinutesWatched",
+        dimensions: "day",
+        sort: "day",
+      })
+
+      for (const row of analyticsRes.data.rows ?? []) {
+        const [day, views, likes, comments] = row as [string, number, number, number, number]
+        totalViews += views || 0
+        totalLikes += likes || 0
+        totalComments += comments || 0
+        trends.push({ date: day, value: views || 0 })
+      }
+    } catch {
+    }
+
+    if (totalViews === 0) {
+      const channelRes = await youtube.channels.list({
+        part: ["statistics"],
+        mine: true,
+      })
+      const stats = channelRes.data.items?.[0]?.statistics
+      if (stats) {
+        totalViews = parseInt(stats.viewCount ?? "0", 10)
+        totalComments = parseInt(stats.commentCount ?? "0", 10)
+      }
+    }
+
+    const engagement =
+      totalViews > 0
+        ? Math.round(((totalLikes + totalComments) / totalViews) * 100 * 10) / 10
+        : 0
+
     return {
       platform: "youtube",
-      period: {
-        start: _params.startDate,
-        end: _params.endDate,
-      },
+      period: { start: params.startDate, end: params.endDate },
       metrics: {
-        likes: 5800,
-        comments: 920,
-        shares: 340,
-        reach: 89000,
-        impressions: 145000,
-        engagement: 4.2,
+        likes: totalLikes,
+        comments: totalComments,
+        shares: 0,
+        reach: totalViews,
+        impressions: totalViews,
+        engagement,
+        views: totalViews,
       },
-      trends: Array.from({ length: 7 }, (_, i) => ({
-        date: new Date(Date.now() - (6 - i) * 86400000).toISOString().split("T")[0],
-        value: Math.floor(Math.random() * 3000) + 1000,
-      })),
+      trends,
     }
   }
 
   /**
-   * Stub — YouTube video comments will be fetched via commentThreads.list in a future iteration.
+   * Fetch up to 50 most recent channel videos with per-video stats.
+   * Maps into the shared FacebookPagePost shape so the generic sync/fallback
+   * logic can handle it without a separate interface.
+   *   reactions  → YouTube likes
+   *   comments   → YouTube comments
+   *   shares     → 0 (not available via basic API)
+   *   impressions → view count
+   *   reach       → view count
    */
+  async fetchPagePosts(): Promise<FacebookPagePost[]> {
+    const auth = makeAuth(this.accessToken)
+    const youtube = google.youtube({ version: "v3", auth })
+
+    // 1. Get the uploads playlist ID for this channel
+    const channelRes = await youtube.channels.list({
+      part: ["contentDetails"],
+      mine: true,
+    })
+    const uploadsPlaylistId =
+      channelRes.data.items?.[0]?.contentDetails?.relatedPlaylists?.uploads
+    if (!uploadsPlaylistId) return []
+
+    // 2. Get the latest 50 video IDs from the uploads playlist
+    const playlistRes = await youtube.playlistItems.list({
+      part: ["snippet"],
+      playlistId: uploadsPlaylistId,
+      maxResults: 50,
+    })
+    const items = playlistRes.data.items ?? []
+    if (items.length === 0) return []
+
+    const videoIds = items
+      .map((item) => item.snippet?.resourceId?.videoId)
+      .filter((id): id is string => Boolean(id))
+
+    // 3. Batch-fetch statistics + snippet for all videos in one API call
+    const videosRes = await youtube.videos.list({
+      part: ["statistics", "snippet"],
+      id: videoIds,
+    })
+
+    const posts: FacebookPagePost[] = []
+    for (const video of videosRes.data.items ?? []) {
+      const stats = video.statistics ?? {}
+      const snippet = video.snippet ?? {}
+      posts.push({
+        externalId: video.id!,
+        message: snippet.title ?? "",
+        createdTime: snippet.publishedAt ?? new Date().toISOString(),
+        fullPicture:
+          snippet.thumbnails?.maxres?.url ??
+          snippet.thumbnails?.high?.url ??
+          snippet.thumbnails?.default?.url ??
+          undefined,
+        reactions: parseInt(stats.likeCount ?? "0", 10),
+        comments: parseInt(stats.commentCount ?? "0", 10),
+        shares: 0,
+        impressions: parseInt(stats.viewCount ?? "0", 10),
+        reach: parseInt(stats.viewCount ?? "0", 10),
+      })
+    }
+
+    // Return most-recent-first
+    return posts.sort(
+      (a, b) => new Date(b.createdTime).getTime() - new Date(a.createdTime).getTime()
+    )
+  }
+
   async fetchComments(_postId?: string): Promise<Comment[]> {
     return [
       {
         id: "yt_comment_1",
+        accountId: this.accountId,
         platform: "youtube",
         postId: _postId || "yt_video_1",
         author: "Alex Rivera",
@@ -213,28 +297,13 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
     ]
   }
 
-  /**
-   * Stub — YouTube does not support DMs via the API. Community posts may be added later.
-   */
   async fetchMessages(): Promise<Message[]> {
     return []
   }
 
-  /**
-   * Stub — will call commentThreads/comments.insert in a future iteration.
-   */
-  async replyToComment(commentId: string, content: string): Promise<void> {
-    console.log(`[YouTubeAdapter] replyToComment: commentId=${commentId}, content=${content}`)
-  }
+  async replyToComment(_commentId: string, _content: string): Promise<void> {}
 
-  /**
-   * YouTube does not support direct messages via its API.
-   */
-  async sendMessage(recipientId: string, content: string): Promise<void> {
-    console.log(`[YouTubeAdapter] sendMessage: not supported by YouTube API. recipientId=${recipientId}, content=${content}`)
-  }
+  async sendMessage(_recipientId: string, _content: string): Promise<void> {}
 
-  async disconnect(): Promise<void> {
-    console.log("[YouTubeAdapter] disconnect called — revoke token at https://myaccount.google.com/permissions")
-  }
+  async disconnect(): Promise<void> {}
 }

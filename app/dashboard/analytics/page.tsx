@@ -1,344 +1,795 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect, useCallback, useMemo } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { TrendingUp, TrendingDown, Users, Heart, MessageSquare, Share2 } from "lucide-react"
-import { 
-  LineChart, 
-  Line, 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  Legend, 
-  ResponsiveContainer 
+import {
+  TrendingUp,
+  TrendingDown,
+  Users,
+  Heart,
+  MessageSquare,
+  Share2,
+  Eye,
+  BarChart2,
+  RefreshCw,
+  ThumbsUp,
+  Newspaper,
+  ArrowUpDown,
+  CalendarDays,
+  ImageIcon,
+} from "lucide-react"
+import {
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
 } from "recharts"
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  ChartLegend,
+  ChartLegendContent,
+  type ChartConfig,
+} from "@/components/ui/chart"
 import { formatCompactNumber, formatPercentage } from "@/utils/formatting"
+import { PlatformIcon } from "@/components/icons/platform-icons"
+import { useAccounts } from "@/contexts/AccountsContext"
 
-const engagementData = [
-  { date: "Feb 12", facebook: 1200, instagram: 1800, tiktok: 2400, youtube: 3100 },
-  { date: "Feb 13", facebook: 1400, instagram: 2100, tiktok: 2600, youtube: 3400 },
-  { date: "Feb 14", facebook: 1100, instagram: 1900, tiktok: 2200, youtube: 2900 },
-  { date: "Feb 15", facebook: 1600, instagram: 2300, tiktok: 2900, youtube: 3800 },
-  { date: "Feb 16", facebook: 1800, instagram: 2500, tiktok: 3100, youtube: 4200 },
-  { date: "Feb 17", facebook: 1500, instagram: 2200, tiktok: 2800, youtube: 3600 },
-  { date: "Feb 18", facebook: 1900, instagram: 2700, tiktok: 3300, youtube: 4500 },
-]
+interface AnalyticsMetrics {
+  likes: number
+  comments: number
+  shares: number
+  reach: number
+  impressions: number
+  followers: number
+  views: number
+  likesChange: number
+  commentsChange: number
+  sharesChange: number
+  followersChange: number
+}
 
-const metricsData = [
-  { name: "Likes", value: 8500, change: 12.5, icon: Heart, color: "text-pink-500" },
-  { name: "Comments", value: 1360, change: 8.2, icon: MessageSquare, color: "text-blue-500" },
-  { name: "Shares", value: 544, change: 15.3, icon: Share2, color: "text-green-500" },
-  { name: "Followers", value: 10350, change: 5.7, icon: Users, color: "text-purple-500" },
-]
+interface PlatformStat {
+  platform: string
+  followers: number
+  engagement: number
+  reach: number
+  views: number
+}
 
-const platformStats = [
-  {
-    platform: "Facebook",
-    followers: 12500,
-    engagement: 3.2,
-    reach: 45000,
-    color: "bg-blue-500",
-  },
-  {
-    platform: "Instagram",
-    followers: 34200,
-    engagement: 4.8,
-    reach: 78000,
-    color: "bg-pink-500",
-  },
-  {
-    platform: "TikTok",
-    followers: 56800,
-    engagement: 6.5,
-    reach: 125000,
-    color: "bg-black dark:bg-white",
-  },
-  {
-    platform: "YouTube",
-    followers: 89400,
-    engagement: 5.1,
-    reach: 210000,
-    color: "bg-red-600",
-  },
-]
+interface TopPost {
+  id: string
+  content: string
+  platform: string
+  publishedAt: string
+  mediaUrls: string[]
+  likes: number
+  comments: number
+  shares: number
+  reach: number
+  impressions: number
+}
 
-const topPosts = [
-  {
-    id: "1",
-    platform: "youtube",
-    content: "Full tutorial: Building a social media scheduler from scratch",
-    likes: 5800,
-    comments: 920,
-    shares: 340,
-    reach: 89000,
-  },
-  {
-    id: "2",
-    platform: "tiktok",
-    content: "Behind the scenes of our creative process",
-    likes: 3200,
-    comments: 450,
-    shares: 180,
-    reach: 45000,
-  },
-  {
-    id: "3",
-    platform: "instagram",
-    content: "Check out our latest products! Link in bio.",
-    likes: 2800,
-    comments: 320,
-    shares: 120,
-    reach: 38000,
-  },
-  {
-    id: "4",
-    platform: "facebook",
-    content: "Join our webinar tomorrow at 2 PM!",
-    likes: 1900,
-    comments: 280,
-    shares: 95,
-    reach: 28000,
-  },
-]
+interface TrendPoint {
+  date: string
+  facebook: number
+  instagram: number
+  tiktok: number
+  youtube: number
+}
+
+interface AnalyticsData {
+  metrics: AnalyticsMetrics
+  platformStats: PlatformStat[]
+  topPosts: TopPost[]
+  allPosts: TopPost[]
+  trends: TrendPoint[]
+}
+
+type PostSortKey = "date" | "reactions" | "reach" | "impressions" | "comments"
+
+// Proper platform display names (CSS capitalize gives wrong results for TikTok / YouTube)
+const platformDisplayNames: Record<string, string> = {
+  facebook: "Facebook",
+  instagram: "Instagram",
+  tiktok: "TikTok",
+  youtube: "YouTube",
+}
+
+// Platform brand colors
+const platformColors: Record<string, string> = {
+  facebook: "#1877F2",
+  instagram: "#E1306C",
+  tiktok: "#010101",
+  youtube: "#FF0000",
+}
+
+// Platform chart config for shadcn chart
+const chartConfig: ChartConfig = {
+  facebook: { label: "Facebook", color: "#1877F2" },
+  instagram: { label: "Instagram", color: "#E1306C" },
+  tiktok: { label: "TikTok", color: "#6d28d9" }, // purple for visibility in light mode
+  youtube: { label: "YouTube", color: "#FF0000" },
+}
+
+type ChartMetric = "engagement" | "impressions" | "reach"
 
 export default function AnalyticsPage() {
   const [timeRange, setTimeRange] = useState<"7d" | "30d" | "90d">("7d")
+  const [platformFilter, setPlatformFilter] = useState<string>("all")
+  const [chartMetric, setChartMetric] = useState<ChartMetric>("engagement")
+  const [data, setData] = useState<AnalyticsData | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSyncing, setIsSyncing] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [syncMessage, setSyncMessage] = useState<string | null>(null)
+  const [postSort, setPostSort] = useState<PostSortKey>("date")
+  const { accounts, isLoading: accountsLoading } = useAccounts()
+
+  // Derive connected platforms from context accounts (always up-to-date)
+  const connectedPlatforms = Array.from(new Set(accounts.map((a) => a.platform)))
+
+  // Merge platformStats from API with accounts from context so that connected
+  // platforms always appear even when no analytics have been collected yet.
+  const mergedPlatformStats = (data?.platformStats && data.platformStats.length > 0)
+    ? data.platformStats
+    : connectedPlatforms.map((p) => {
+        const accts = accounts.filter((a) => a.platform === p)
+        const followers = accts.reduce((sum, a) => sum + (a.followersCount ?? 0), 0)
+        return { platform: p, followers, engagement: 0, reach: 0, views: 0 }
+      })
+
+  const fetchAnalytics = useCallback(async (range: string, platform: string) => {
+    setIsLoading(true)
+    setError(null)
+    try {
+      const res = await fetch(`/api/v1/analytics?range=${range}&platform=${platform}`, {
+        credentials: "include",
+      })
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        throw new Error(body.message || `Request failed (${res.status})`)
+      }
+      const json: AnalyticsData = await res.json()
+      setData(json)
+    } catch (err: any) {
+      setError(err.message ?? "Failed to load analytics")
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  const handleRefresh = useCallback(async () => {
+    setIsSyncing(true)
+    setSyncMessage(null)
+    setError(null)
+    try {
+      const res = await fetch("/api/v1/sync", { method: "POST", credentials: "include" })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(body.error || `Sync failed (${res.status})`)
+      setSyncMessage(`Synced ${body.synced} account${body.synced !== 1 ? "s" : ""}${body.failed > 0 ? `, ${body.failed} failed` : ""}`)
+    } catch (err: any) {
+      setError(err.message ?? "Sync failed")
+    } finally {
+      setIsSyncing(false)
+    }
+    await fetchAnalytics(timeRange, platformFilter)
+  }, [timeRange, platformFilter, fetchAnalytics])
+
+  useEffect(() => {
+    fetchAnalytics(timeRange, platformFilter)
+  }, [timeRange, platformFilter, fetchAnalytics])
+
+  const metricCards = data
+    ? [
+        {
+          name: "Likes",
+          value: data.metrics.likes,
+          change: data.metrics.likesChange,
+          icon: Heart,
+          color: "text-pink-500",
+          bg: "bg-pink-500/10",
+        },
+        {
+          name: "Comments",
+          value: data.metrics.comments,
+          change: data.metrics.commentsChange,
+          icon: MessageSquare,
+          color: "text-blue-500",
+          bg: "bg-blue-500/10",
+        },
+        {
+          name: "Shares",
+          value: data.metrics.shares,
+          change: data.metrics.sharesChange,
+          icon: Share2,
+          color: "text-green-500",
+          bg: "bg-green-500/10",
+        },
+        {
+          name: "Followers",
+          value: data.metrics.followers,
+          change: data.metrics.followersChange,
+          icon: Users,
+          color: "text-purple-500",
+          bg: "bg-purple-500/10",
+        },
+        {
+          name: "Reach",
+          value: data.metrics.reach,
+          change: 0,
+          icon: Eye,
+          color: "text-orange-500",
+          bg: "bg-orange-500/10",
+        },
+        {
+          name: "Impressions",
+          value: data.metrics.impressions,
+          change: 0,
+          icon: BarChart2,
+          color: "text-cyan-500",
+          bg: "bg-cyan-500/10",
+        },
+        {
+          name: "Views",
+          value: data.metrics.views,
+          change: 0,
+          icon: Eye,
+          color: "text-red-500",
+          bg: "bg-red-500/10",
+        },
+      ]
+    : []
+
+  const rangeLabel = timeRange === "7d" ? "7 days" : timeRange === "30d" ? "30 days" : "90 days"
+
+  // Build synthetic daily chart data from allPosts when DB trends are empty
+  // (or when showing impressions/reach which trends doesn't track per-day)
+  const chartTrends = useMemo(() => {
+    if (chartMetric === "engagement" && (data?.trends?.length ?? 0) > 0) {
+      return data!.trends
+    }
+    const posts = data?.allPosts ?? []
+    if (posts.length === 0) return []
+    type DayRow = Record<string, number>
+    const dayMap: Record<string, DayRow> = {}
+    for (const post of posts) {
+      const day = post.publishedAt.slice(0, 10)
+      if (!dayMap[day]) dayMap[day] = { facebook: 0, instagram: 0, tiktok: 0, youtube: 0 }
+      let value = 0
+      if (chartMetric === "engagement") value = post.likes + post.comments + post.shares
+      else if (chartMetric === "impressions") value = post.impressions
+      else value = post.reach
+      dayMap[day][post.platform] = (dayMap[day][post.platform] ?? 0) + value
+    }
+    return Object.entries(dayMap)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, vals]) => ({
+        date,
+        facebook: vals.facebook ?? 0,
+        instagram: vals.instagram ?? 0,
+        tiktok: vals.tiktok ?? 0,
+        youtube: vals.youtube ?? 0,
+      }))
+  }, [data, chartMetric])
+
+  // Growth rate: compare first half vs second half totals
+  const growthRate = useMemo(() => {
+    if (chartTrends.length < 2) return null
+    const mid = Math.floor(chartTrends.length / 2)
+    const sum = (rows: typeof chartTrends) =>
+      rows.reduce(
+        (acc, row) =>
+          acc +
+          (platformFilter === "all"
+            ? row.facebook + row.instagram + row.tiktok + row.youtube
+            : (row as unknown as Record<string, number>)[platformFilter] ?? 0),
+        0
+      )
+    const prev = sum(chartTrends.slice(0, mid))
+    const curr = sum(chartTrends.slice(mid))
+    if (prev === 0 && curr === 0) return null
+    if (prev === 0) return 100
+    return Math.round(((curr - prev) / prev) * 100)
+  }, [chartTrends, platformFilter])
+
+  const activeLines =
+    platformFilter === "all"
+      ? connectedPlatforms.length > 0
+        ? connectedPlatforms
+        : (["facebook", "instagram", "tiktok", "youtube"] as string[])
+      : [platformFilter]
+
+  // Only show lines that have data
+  const linesWithData = activeLines.filter((p) =>
+    chartTrends.some((t) => (t as unknown as Record<string, number>)[p] > 0)
+  )
+  const chartLines = linesWithData.length > 0 ? linesWithData : activeLines
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="p-6 space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Analytics</h1>
-          <p className="text-muted-foreground mt-1">
-            Track your performance across all platforms
+          <h1 className="text-2xl font-bold tracking-tight">Analytics</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Track performance across your connected accounts
           </p>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
-            variant={timeRange === "7d" ? "default" : "outline"}
+            variant="outline"
             size="sm"
-            onClick={() => setTimeRange("7d")}
+            onClick={handleRefresh}
+            disabled={isLoading || isSyncing}
           >
-            7 Days
+            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isSyncing || isLoading ? "animate-spin" : ""}`} />
+            {isSyncing ? "Syncing…" : "Sync & Refresh"}
           </Button>
-          <Button
-            variant={timeRange === "30d" ? "default" : "outline"}
-            size="sm"
-            onClick={() => setTimeRange("30d")}
-          >
-            30 Days
-          </Button>
-          <Button
-            variant={timeRange === "90d" ? "default" : "outline"}
-            size="sm"
-            onClick={() => setTimeRange("90d")}
-          >
-            90 Days
-          </Button>
+
+          {/* Platform Filter */}
+          <div className="flex items-center gap-1 rounded-lg border bg-card p-1">
+            <button
+              onClick={() => setPlatformFilter("all")}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                platformFilter === "all"
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              All
+            </button>
+            {accountsLoading && connectedPlatforms.length === 0 ? (
+              <div className="flex items-center gap-1 px-2">
+                <div className="h-5 w-16 rounded bg-muted animate-pulse" />
+                <div className="h-5 w-16 rounded bg-muted animate-pulse" />
+              </div>
+            ) : (
+              connectedPlatforms.map((p) => (
+                <button
+                  key={p}
+                  onClick={() => setPlatformFilter(p)}
+                  className={`flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors ${
+                    platformFilter === p
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <PlatformIcon platform={p} size={14} />
+                  <span>{platformDisplayNames[p] ?? p}</span>
+                </button>
+              ))
+            )}
+          </div>
+
+          {/* Time Range Filter */}
+          <div className="flex items-center gap-1 rounded-lg border bg-card p-1">
+            {(["7d", "30d", "90d"] as const).map((r) => (
+              <button
+                key={r}
+                onClick={() => setTimeRange(r)}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  timeRange === r
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {r === "7d" ? "7D" : r === "30d" ? "30D" : "90D"}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
+      {syncMessage && (
+        <div className="rounded-lg border border-green-500/50 bg-green-500/10 p-4 text-sm text-green-700 dark:text-green-400">
+          {syncMessage}
+        </div>
+      )}
+
+      {error && (
+        <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
+          {error}
+        </div>
+      )}
+
       {/* Key Metrics */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {metricsData.map((metric) => (
-          <Card key={metric.name}>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">
-                {metric.name}
-              </CardTitle>
-              <metric.icon className={`h-4 w-4 ${metric.color}`} />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                {formatCompactNumber(metric.value)}
-              </div>
-              <div className="flex items-center gap-1 mt-1">
-                {metric.change >= 0 ? (
-                  <TrendingUp className="h-3 w-3 text-green-500" />
-                ) : (
-                  <TrendingDown className="h-3 w-3 text-destructive" />
-                )}
-                <span className={`text-xs ${metric.change >= 0 ? 'text-green-500' : 'text-destructive'}`}>
-                  {metric.change >= 0 ? '+' : ''}{formatPercentage(metric.change)}
-                </span>
-                <span className="text-xs text-muted-foreground ml-1">
-                  vs last period
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+      <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7">
+        {isLoading
+          ? Array.from({ length: 7 }).map((_, i) => (
+              <Card key={i} className="overflow-hidden">
+                <CardContent className="p-4">
+                  <div className="h-3 w-16 rounded bg-muted animate-pulse mb-3" />
+                  <div className="h-7 w-14 rounded bg-muted animate-pulse mb-2" />
+                  <div className="h-3 w-12 rounded bg-muted animate-pulse" />
+                </CardContent>
+              </Card>
+            ))
+          : metricCards.map((metric) => (
+              <Card key={metric.name} className="overflow-hidden">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-xs font-medium text-muted-foreground">{metric.name}</p>
+                    <div className={`h-7 w-7 rounded-lg ${metric.bg} flex items-center justify-center`}>
+                      <metric.icon className={`h-3.5 w-3.5 ${metric.color}`} />
+                    </div>
+                  </div>
+                  <div className="text-xl font-bold">{formatCompactNumber(metric.value)}</div>
+                  {metric.change !== 0 && (
+                    <div className="flex items-center gap-1 mt-1">
+                      {metric.change >= 0 ? (
+                        <TrendingUp className="h-3 w-3 text-green-500" />
+                      ) : (
+                        <TrendingDown className="h-3 w-3 text-destructive" />
+                      )}
+                      <span
+                        className={`text-xs ${
+                          metric.change >= 0 ? "text-green-500" : "text-destructive"
+                        }`}
+                      >
+                        {metric.change >= 0 ? "+" : ""}
+                        {formatPercentage(metric.change)}
+                      </span>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            ))}
       </div>
 
-      {/* Engagement Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Engagement Over Time</CardTitle>
-          <CardDescription>
-            Daily engagement across all platforms
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={engagementData}>
-              <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-              <XAxis 
-                dataKey="date" 
-                className="text-xs"
-                stroke="currentColor"
-              />
-              <YAxis 
-                className="text-xs"
-                stroke="currentColor"
-              />
-              <Tooltip 
-                contentStyle={{
-                  backgroundColor: "hsl(var(--card))",
-                  border: "1px solid hsl(var(--border))",
-                  borderRadius: "8px",
-                }}
-              />
-              <Legend />
-              <Line 
-                type="monotone" 
-                dataKey="facebook" 
-                stroke="#3b82f6" 
-                strokeWidth={2}
-                dot={{ r: 4 }}
-                activeDot={{ r: 6 }}
-              />
-              <Line 
-                type="monotone" 
-                dataKey="instagram" 
-                stroke="#ec4899" 
-                strokeWidth={2}
-                dot={{ r: 4 }}
-                activeDot={{ r: 6 }}
-              />
-              <Line 
-                type="monotone" 
-                dataKey="tiktok" 
-                stroke="#000000" 
-                strokeWidth={2}
-                dot={{ r: 4 }}
-                activeDot={{ r: 6 }}
-              />
-              <Line
-                type="monotone"
-                dataKey="youtube"
-                stroke="#FF0000"
-                strokeWidth={2}
-                dot={{ r: 4 }}
-                activeDot={{ r: 6 }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </CardContent>
-      </Card>
-
-      {/* Platform Stats */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {platformStats.map((stat) => (
-          <Card key={stat.platform}>
-            <CardHeader>
-              <div className="flex items-center gap-3">
-                <div className={`h-12 w-12 rounded-xl ${stat.color} flex items-center justify-center`}>
-                  <span className="text-white text-sm font-bold uppercase">
-                    {stat.platform.slice(0, 2)}
-                  </span>
-                </div>
-                <div>
-                  <CardTitle className="text-lg">{stat.platform}</CardTitle>
-                  <CardDescription>Platform metrics</CardDescription>
-                </div>
+      {/* Engagement Chart + Platform Stats */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* shadcn ChartContainer wrapping recharts LineChart */}
+        <Card className="lg:col-span-2">
+          <CardHeader className="pb-2">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div className="min-w-0">
+                <CardTitle className="text-base flex items-center gap-2 flex-wrap">
+                  Engagement Over Time
+                  {growthRate !== null && (
+                    <span
+                      className={`inline-flex items-center gap-0.5 text-xs font-semibold px-1.5 py-0.5 rounded-full ${
+                        growthRate >= 0
+                          ? "bg-green-500/15 text-green-600 dark:text-green-400"
+                          : "bg-destructive/15 text-destructive"
+                      }`}
+                    >
+                      {growthRate >= 0 ? (
+                        <TrendingUp className="h-3 w-3" />
+                      ) : (
+                        <TrendingDown className="h-3 w-3" />
+                      )}
+                      {growthRate >= 0 ? "+" : ""}{growthRate}%
+                    </span>
+                  )}
+                </CardTitle>
+                <CardDescription className="text-xs mt-0.5">
+                  Daily {chartMetric} · last {rangeLabel}
+                  {platformFilter !== "all" && (
+                    <span className="ml-1">· {platformDisplayNames[platformFilter] ?? platformFilter} only</span>
+                  )}
+                  {chartTrends.length > 0 && (data?.trends?.length ?? 0) === 0 && (
+                    <span className="ml-1 text-amber-600 dark:text-amber-400">· live data</span>
+                  )}
+                </CardDescription>
               </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div>
-                <p className="text-sm text-muted-foreground">Followers</p>
-                <p className="text-2xl font-bold">
-                  {formatCompactNumber(stat.followers)}
+
+              {/* Metric type selector */}
+              <div className="flex items-center gap-1 rounded-lg border bg-muted/40 p-1 self-start shrink-0">
+                {(["engagement", "impressions", "reach"] as ChartMetric[]).map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => setChartMetric(m)}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
+                      chartMetric === m
+                        ? "bg-background text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <div className="h-[280px] flex items-center justify-center">
+                <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+              </div>
+            ) : chartTrends.length === 0 ? (
+              <div className="h-[280px] flex flex-col items-center justify-center text-center gap-2">
+                <BarChart2 className="h-10 w-10 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">No {chartMetric} data for this period</p>
+                <p className="text-xs text-muted-foreground">
+                  Connect an account and publish posts to see analytics here
                 </p>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <p className="text-sm text-muted-foreground">Engagement</p>
-                  <p className="text-lg font-semibold">
-                    {formatPercentage(stat.engagement)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Reach</p>
-                  <p className="text-lg font-semibold">
-                    {formatCompactNumber(stat.reach)}
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+            ) : (
+              <ChartContainer config={chartConfig} className="h-[280px] w-full">
+                <LineChart data={chartTrends} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-border/50" />
+                  <XAxis
+                    dataKey="date"
+                    tick={{ fontSize: 11 }}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={(v) => {
+                      const d = new Date(v)
+                      return d.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+                    }}
+                    className="fill-muted-foreground"
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11 }}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={(v) => formatCompactNumber(v)}
+                    className="fill-muted-foreground"
+                  />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <ChartLegend content={<ChartLegendContent />} />
+                  {chartLines.map((platform) => (
+                    <Line
+                      key={platform}
+                      type="monotone"
+                      dataKey={platform}
+                      stroke={chartConfig[platform]?.color ?? platformColors[platform] ?? "#888"}
+                      strokeWidth={2.5}
+                      dot={chartTrends.length <= 14 ? { r: 3.5, fill: chartConfig[platform]?.color ?? platformColors[platform] ?? "#888" } : false}
+                      activeDot={{ r: 5 }}
+                    />
+                  ))}
+                </LineChart>
+              </ChartContainer>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Platform Stats */}
+        <div className="space-y-3">
+          <h2 className="text-sm font-semibold text-muted-foreground px-0.5">By Platform</h2>
+          {isLoading ? (
+            Array.from({ length: 3 }).map((_, i) => (
+              <Card key={i}>
+                <CardContent className="p-4">
+                  <div className="h-16 w-full rounded bg-muted animate-pulse" />
+                </CardContent>
+              </Card>
+            ))
+          ) : mergedPlatformStats.length === 0 ? (
+            <Card>
+              <CardContent className="p-6 text-center text-sm text-muted-foreground">
+                No platform data available.
+                <br />
+                Connect an account to get started.
+              </CardContent>
+            </Card>
+          ) : (
+            mergedPlatformStats.map((stat) => (
+              <Card key={stat.platform} className="overflow-hidden">
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-3 mb-3">
+                    <div
+                      className="h-9 w-9 rounded-lg flex items-center justify-center"
+                      style={{ backgroundColor: `${platformColors[stat.platform] ?? "#888"}15` }}
+                    >
+                      <PlatformIcon platform={stat.platform} size={24} />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold capitalize">{stat.platform}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {formatCompactNumber(stat.followers)} followers
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="rounded-md bg-muted/50 p-2">
+                      <p className="text-xs text-muted-foreground">Engagement</p>
+                      <p className="text-sm font-semibold">{formatPercentage(stat.engagement)}</p>
+                    </div>
+                    <div className="rounded-md bg-muted/50 p-2">
+                      <p className="text-xs text-muted-foreground">{stat.platform === "youtube" ? "Views" : "Reach"}</p>
+                      <p className="text-sm font-semibold">{formatCompactNumber(stat.platform === "youtube" ? stat.views : stat.reach)}</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))
+          )}
+        </div>
       </div>
 
-      {/* Top Posts */}
+      {/* All Posts */}
       <Card>
-        <CardHeader>
-          <CardTitle>Top Performing Posts</CardTitle>
-          <CardDescription>
-            Your best content from the past {timeRange === "7d" ? "7 days" : timeRange === "30d" ? "30 days" : "90 days"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {topPosts.map((post, index) => (
-              <div key={post.id} className="flex items-start gap-4 p-4 rounded-lg border">
-                <div className="flex items-center justify-center h-8 w-8 rounded-full bg-primary text-primary-foreground font-bold text-sm">
-                  {index + 1}
-                </div>
-                
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Badge variant="outline" className="capitalize">
-                      {post.platform}
-                    </Badge>
-                  </div>
-                  <p className="text-sm mb-3">{post.content}</p>
-                  
-                  <div className="grid grid-cols-4 gap-4">
-                    <div>
-                      <p className="text-xs text-muted-foreground">Likes</p>
-                      <p className="text-sm font-semibold">
-                        {formatCompactNumber(post.likes)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">Comments</p>
-                      <p className="text-sm font-semibold">
-                        {formatCompactNumber(post.comments)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">Shares</p>
-                      <p className="text-sm font-semibold">
-                        {formatCompactNumber(post.shares)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">Reach</p>
-                      <p className="text-sm font-semibold">
-                        {formatCompactNumber(post.reach)}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
+        <CardHeader className="pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Newspaper className="h-4 w-4 text-muted-foreground" />
+                All Posts
+                {!isLoading && (
+                  <Badge variant="secondary" className="text-xs font-normal">
+                    {(data?.allPosts ?? []).length}
+                  </Badge>
+                )}
+              </CardTitle>
+              <CardDescription className="text-xs mt-0.5">
+                Published posts
+                {platformFilter !== "all" && (
+                  <span className="ml-1">· {platformDisplayNames[platformFilter] ?? platformFilter} only</span>
+                )}
+              </CardDescription>
+            </div>
+
+            {/* Sort controls */}
+            <div className="flex items-center gap-1 rounded-lg border bg-muted/40 p-1 self-start">
+              <ArrowUpDown className="h-3 w-3 text-muted-foreground ml-1 shrink-0" />
+              {([
+                { key: "date",        label: "Newest" },
+                { key: "reactions",   label: "Reactions" },
+                { key: "reach",       label: "Reach" },
+                { key: "impressions", label: "Impressions" },
+                { key: "comments",    label: "Comments" },
+              ] as { key: PostSortKey; label: string }[]).map(({ key, label }) => (
+                <button
+                  key={key}
+                  onClick={() => setPostSort(key)}
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                    postSort === key
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="space-y-0 divide-y px-6 pb-6 pt-2">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="py-4 flex items-start gap-4">
+                  <div className="h-10 w-10 rounded-lg bg-muted animate-pulse shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-3 w-3/4 rounded bg-muted animate-pulse" />
+                    <div className="h-3 w-1/2 rounded bg-muted animate-pulse" />
+                    <div className="flex gap-3 mt-2">
+                      {Array.from({ length: 5 }).map((_, j) => (
+                        <div key={j} className="h-6 w-16 rounded bg-muted animate-pulse" />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (data?.allPosts ?? []).length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-center gap-2 px-6">
+              <Newspaper className="h-10 w-10 text-muted-foreground" />
+              <p className="text-sm text-muted-foreground">No published posts yet</p>
+              <p className="text-xs text-muted-foreground">
+                Posts you publish will appear here with their stats
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y">
+              {[...(data?.allPosts ?? [])]
+                .sort((a, b) => {
+                  if (postSort === "date") return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+                  if (postSort === "reactions") return (b.likes) - (a.likes)
+                  if (postSort === "reach") return b.reach - a.reach
+                  if (postSort === "impressions") return b.impressions - a.impressions
+                  if (postSort === "comments") return b.comments - a.comments
+                  return 0
+                })
+                .map((post) => {
+                  const totalReactions = post.likes + post.comments + (post.platform !== "youtube" ? post.shares : 0)
+                  const isYouTube = post.platform === "youtube"
+                  const isInstagram = post.platform === "instagram"
+                  const hasMedia = post.mediaUrls?.length > 0
+                  const pubDate = post.publishedAt
+                    ? new Date(post.publishedAt).toLocaleDateString("en-US", {
+                        month: "short", day: "numeric", year: "numeric",
+                        hour: "2-digit", minute: "2-digit",
+                      })
+                    : "—"
+
+                  return (
+                    <div key={post.id} className="flex items-start gap-4 px-6 py-4 hover:bg-muted/30 transition-colors">
+                      {/* Platform + media badge */}
+                      <div
+                        className="h-10 w-10 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
+                        style={{ backgroundColor: `${platformColors[post.platform] ?? "#888"}15` }}
+                      >
+                        {hasMedia ? (
+                          <ImageIcon className="h-4 w-4" style={{ color: platformColors[post.platform] ?? "#888" }} />
+                        ) : (
+                          <PlatformIcon platform={post.platform} size={20} />
+                        )}
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        {/* Platform + date */}
+                        <div className="flex items-center gap-2 mb-1">
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] h-4 px-1.5 gap-1"
+                            style={{
+                              borderColor: `${platformColors[post.platform] ?? "#888"}50`,
+                              color: platformColors[post.platform] ?? "#888",
+                            }}
+                          >
+                            <PlatformIcon platform={post.platform} size={10} />
+                            {platformDisplayNames[post.platform] ?? post.platform}
+                          </Badge>
+                          <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                            <CalendarDays className="h-3 w-3" />
+                            {pubDate}
+                          </span>
+                        </div>
+
+                        {/* Post content preview */}
+                        <p className="text-sm text-foreground line-clamp-2 mb-2.5 leading-snug">{post.content}</p>
+
+                        {/* Stats pills */}
+                        <div className="flex flex-wrap gap-2">
+                          {/* Likes / Reactions */}
+                          <div className="flex items-center gap-1 rounded-md bg-pink-500/10 px-2 py-1">
+                            <ThumbsUp className="h-3 w-3 text-pink-500" />
+                            <span className="text-xs font-semibold text-pink-600 dark:text-pink-400">{formatCompactNumber(post.likes)}</span>
+                            <span className="text-[10px] text-muted-foreground">
+                              {isYouTube || isInstagram ? "likes" : "reactions"}
+                            </span>
+                          </div>
+                          {/* Comments */}
+                          <div className="flex items-center gap-1 rounded-md bg-blue-500/10 px-2 py-1">
+                            <MessageSquare className="h-3 w-3 text-blue-500" />
+                            <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">{formatCompactNumber(post.comments)}</span>
+                            <span className="text-[10px] text-muted-foreground">comments</span>
+                          </div>
+                          {/* Shares (Facebook) / Saves (Instagram) / hidden for YouTube */}
+                          {!isYouTube && (
+                            <div className="flex items-center gap-1 rounded-md bg-green-500/10 px-2 py-1">
+                              <Share2 className="h-3 w-3 text-green-500" />
+                              <span className="text-xs font-semibold text-green-600 dark:text-green-400">{formatCompactNumber(post.shares)}</span>
+                              <span className="text-[10px] text-muted-foreground">{isInstagram ? "saves" : "shares"}</span>
+                            </div>
+                          )}
+                          {/* Views (YouTube) / Reach (Instagram + Facebook) */}
+                          <div className="flex items-center gap-1 rounded-md bg-orange-500/10 px-2 py-1">
+                            <Eye className="h-3 w-3 text-orange-500" />
+                            <span className="text-xs font-semibold text-orange-600 dark:text-orange-400">{formatCompactNumber(isYouTube ? post.impressions : post.reach)}</span>
+                            <span className="text-[10px] text-muted-foreground">{isYouTube ? "views" : "reach"}</span>
+                          </div>
+                          {/* Impressions — Facebook + Instagram (meaningful); hidden for YouTube since views=impressions */}
+                          {!isYouTube && (
+                            <div className="flex items-center gap-1 rounded-md bg-cyan-500/10 px-2 py-1">
+                              <BarChart2 className="h-3 w-3 text-cyan-500" />
+                              <span className="text-xs font-semibold text-cyan-600 dark:text-cyan-400">{formatCompactNumber(post.impressions)}</span>
+                              <span className="text-[10px] text-muted-foreground">impressions</span>
+                            </div>
+                          )}
+                          {totalReactions > 0 && (
+                            <div className="flex items-center gap-1 rounded-md bg-purple-500/10 px-2 py-1 ml-auto">
+                              <TrendingUp className="h-3 w-3 text-purple-500" />
+                              <span className="text-xs font-semibold text-purple-600 dark:text-purple-400">{formatCompactNumber(totalReactions)}</span>
+                              <span className="text-[10px] text-muted-foreground">total engagement</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

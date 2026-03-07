@@ -5,19 +5,17 @@ import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/AuthContext"
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth()
+  const { user, isLoading } = useAuth()
   const router = useRouter()
 
   useEffect(() => {
-    if (!isLoading && isAuthenticated) {
+    if (!isLoading && user) {
       router.replace("/dashboard")
     }
-  }, [isAuthenticated, isLoading, router])
+  }, [user, isLoading, router])
 
-  // Show nothing while checking auth state or if already authenticated
-  if (isLoading || isAuthenticated) {
-    return null
-  }
+  // While loading or redirecting, render nothing to avoid flash
+  if (isLoading || user) return null
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">

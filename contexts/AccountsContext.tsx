@@ -11,54 +11,87 @@ interface AccountsContextType {
   getAccountsByPlatform: (platform: Platform) => SocialAccount[]
   connectAccount: (credentials: ConnectionCredentials) => Promise<SocialAccount>
   isLoading: boolean
+  refreshAccounts: () => Promise<void>
 }
 
 const AccountsContext = createContext<AccountsContextType | undefined>(undefined)
+
+function dedupeByAccountId(list: SocialAccount[]): SocialAccount[] {
+  return list.reduce((acc: SocialAccount[], account) => {
+    const existingIndex = acc.findIndex((a) => a.accountId === account.accountId)
+    if (existingIndex >= 0) {
+      acc[existingIndex] = account // keep latest
+    } else {
+      acc.push(account)
+    }
+    return acc
+  }, [])
+}
+
+function parseAccountDates(acc: any): SocialAccount {
+  return {
+    ...acc,
+    connectedAt: new Date(acc.connectedAt),
+    lastSyncedAt: acc.lastSyncedAt ? new Date(acc.lastSyncedAt) : undefined,
+    tokenExpiresAt: acc.tokenExpiresAt ? new Date(acc.tokenExpiresAt) : undefined,
+  }
+}
 
 export function AccountsProvider({ children }: { children: React.ReactNode }) {
   const [accounts, setAccounts] = useState<SocialAccount[]>([])
   const [isLoading, setIsLoading] = useState(true)
 
-  useEffect(() => {
-    // Load accounts from localStorage
-    loadAccounts()
-  }, [])
+  const refreshAccounts = useCallback(async () => {
+    setIsLoading(true)
+    try {
+      // Fetch from DB (requires auth cookie)
+      const res = await fetch("/api/v1/social/accounts", { credentials: "include" })
+      if (res.ok) {
+        const dbAccounts: SocialAccount[] = (await res.json()).map(parseAccountDates)
+        // Merge: DB is authoritative; also pull any localStorage entries not yet in DB
+        let localAccounts: SocialAccount[] = []
+        try {
+          const stored = localStorage.getItem("connectedAccounts")
+          if (stored) localAccounts = JSON.parse(stored).map(parseAccountDates)
+        } catch {
+          // ignore
+        }
+        // DB accounts take precedence; add any local-only entries not yet synced
+        const dbIds = new Set(dbAccounts.map((a) => a.accountId))
+        const localOnly = localAccounts.filter((a) => !dbIds.has(a.accountId))
+        const merged = dedupeByAccountId([...dbAccounts, ...localOnly])
+        setAccounts(merged)
+        // Keep localStorage in sync
+        try {
+          localStorage.setItem("connectedAccounts", JSON.stringify(merged))
+        } catch {
+          // ignore
+        }
+        setIsLoading(false)
+        return
+      }
+    } catch {
+      // Network error or not authenticated — fall through to localStorage
+    }
 
-  const loadAccounts = () => {
+    // Fallback: load from localStorage only
     try {
       const stored = localStorage.getItem("connectedAccounts")
       if (stored) {
-        const parsed = JSON.parse(stored)
-        // Convert date strings back to Date objects
-        const accountsWithDates = parsed.map((acc: any) => ({
-          ...acc,
-          connectedAt: new Date(acc.connectedAt),
-          lastSyncedAt: acc.lastSyncedAt ? new Date(acc.lastSyncedAt) : undefined,
-          tokenExpiresAt: acc.tokenExpiresAt ? new Date(acc.tokenExpiresAt) : undefined,
-        }))
-        // Deduplicate by accountId, keeping the last entry for each
-        const deduped = accountsWithDates.reduce((acc: any[], account: any) => {
-          const existingIndex = acc.findIndex((a: any) => a.accountId === account.accountId)
-          if (existingIndex >= 0) {
-            acc[existingIndex] = account
-          } else {
-            acc.push(account)
-          }
-          return acc
-        }, [])
-        // Persist deduplicated list back to localStorage to clean up duplicates
-        if (deduped.length !== accountsWithDates.length) {
-          console.warn(`Removed ${accountsWithDates.length - deduped.length} duplicate account(s) from storage.`)
-          localStorage.setItem("connectedAccounts", JSON.stringify(deduped))
-        }
-        setAccounts(deduped)
+        const parsed = JSON.parse(stored).map(parseAccountDates)
+        setAccounts(dedupeByAccountId(parsed))
       }
     } catch (error) {
       console.error("Failed to load accounts:", error)
     } finally {
       setIsLoading(false)
     }
-  }
+    setIsLoading(false)
+  }, [])
+
+  useEffect(() => {
+    refreshAccounts()
+  }, [refreshAccounts])
 
   /**
    * addAccount - memoized with useCallback to prevent dependency loop
@@ -67,14 +100,11 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
    */
   const addAccount = useCallback((account: SocialAccount) => {
     setAccounts(prevAccounts => {
-      // Check if account with same accountId already exists
       const accountExists = prevAccounts.some(acc => acc.accountId === account.accountId)
-      
       if (accountExists) {
         console.warn(`Account with ID ${account.accountId} already exists. Skipping duplicate.`)
         return prevAccounts
       }
-      
       const updatedAccounts = [...prevAccounts, account]
       try {
         localStorage.setItem("connectedAccounts", JSON.stringify(updatedAccounts))
@@ -118,7 +148,6 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
   const connectAccount = async (credentials: ConnectionCredentials): Promise<SocialAccount> => {
     // TODO: Implement actual OAuth/API connection
     // This is a mock implementation
-    
     await new Promise(resolve => setTimeout(resolve, 1000))
 
     const newAccount: SocialAccount = {
@@ -137,9 +166,7 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
       lastSyncedAt: new Date(),
     }
 
-    // Use the memoized addAccount function
     addAccount(newAccount)
-    
     return newAccount
   }
 
@@ -153,6 +180,7 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
         getAccountsByPlatform,
         connectAccount,
         isLoading,
+        refreshAccounts,
       }}
     >
       {children}

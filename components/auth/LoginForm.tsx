@@ -52,17 +52,32 @@ export function LoginForm() {
     window.location.href = `https://www.tiktok.com/v2/auth/authorize/?client_key=${clientKey}&response_type=code&scope=${encodeURIComponent(scope)}&redirect_uri=${encodeURIComponent(redirectUri)}`
   }
 
+  const handleInstagramLogin = () => {
+    const appId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID
+    if (!appId) {
+      setError("Instagram login is not configured. Add NEXT_PUBLIC_FACEBOOK_APP_ID to .env")
+      return
+    }
+    const redirectUri = `${window.location.origin}/api/v1/auth/callback/instagram/login`
+    const scope = "public_profile,email,pages_show_list,pages_read_engagement,instagram_basic,instagram_content_publish,business_management"
+    window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`
+  }
+
   const handleYouTubeLogin = () => {
     const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
     if (!clientId) {
       setError("YouTube login is not configured. Add NEXT_PUBLIC_YOUTUBE_CLIENT_ID to .env")
       return
     }
-    const redirectUri = `${window.location.origin}/api/auth/callback/youtube`
+    const redirectUri = `${window.location.origin}/api/v1/auth/callback/youtube/login`
     const scope = [
+      "openid",
+      "email",
+      "profile",
       "https://www.googleapis.com/auth/youtube",
       "https://www.googleapis.com/auth/youtube.upload",
       "https://www.googleapis.com/auth/youtube.readonly",
+      "https://www.googleapis.com/auth/yt-analytics.readonly",
     ].join(" ")
     window.location.href =
       `https://accounts.google.com/o/oauth2/v2/auth` +
@@ -94,6 +109,16 @@ export function LoginForm() {
       >
         <PlatformIcon platform="tiktok" size={20} className="mr-2 rounded" />
         Continue with TikTok
+      </Button>
+
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full h-11"
+        onClick={handleInstagramLogin}
+      >
+        <PlatformIcon platform="instagram" size={20} className="mr-2 rounded" />
+        Continue with Instagram
       </Button>
 
       <Button

@@ -1,6 +1,6 @@
 import { Client } from "pg"
 
-const BASE = process.env.TEST_BASE_URL || "http://localhost:3000"
+const BASE = process.env.TEST_BASE_URL || "http://127.0.0.1:3000"
 
 let passed = 0
 let failed = 0
@@ -116,10 +116,14 @@ async function runPostsTests() {
   const stubAccountId = `facebook_test_stub_${Date.now()}`
   const client = newClient()
   let cleanupDone = false
+  const createdIds: string[] = []
 
   const cleanup = async () => {
     if (cleanupDone) return
     cleanupDone = true
+    for (const id of createdIds) {
+      await req("DELETE", `/api/v1/posts/${id}`).catch(() => {})
+    }
     try {
       await client.query("DELETE FROM social_accounts WHERE account_id = $1", [stubAccountId])
     } catch {}
@@ -149,35 +153,93 @@ async function runPostsTests() {
     })
     created.status === 201 ? ok("POST /posts draft → 201") : fail("POST /posts draft", `got ${created.status}: ${JSON.stringify(created.data)}`)
     const postId = (created.data.post as Record<string, unknown>)?.id as string | undefined
+    if (postId) createdIds.push(postId)
 
     if (!postId) {
       fail("POST /posts — no post.id in response")
     } else {
       const get = await req("GET", `/api/v1/posts/${postId}`)
-      get.status === 200 ? ok(`GET /posts/:id → 200`) : fail(`GET /posts/:id`, `got ${get.status}: ${JSON.stringify(get.data)}`)
+      get.status === 200 ? ok("GET /posts/:id → 200") : fail("GET /posts/:id", `got ${get.status}: ${JSON.stringify(get.data)}`)
+
+      const postRow = (get.data.post as Record<string, unknown>) ?? {}
+      postRow.status === "draft" ? ok("GET /posts/:id status is draft") : fail("GET /posts/:id status", `got ${JSON.stringify(postRow.status)}`)
+      Array.isArray(postRow.accountIds) ? ok("GET /posts/:id has accountIds array") : fail("GET /posts/:id accountIds", `got ${JSON.stringify(postRow.accountIds)}`)
 
       const patch = await req("PATCH", `/api/v1/posts/${postId}`, { content: "Updated content" })
-      patch.status === 200 ? ok(`PATCH /posts/:id → 200`) : fail(`PATCH /posts/:id`, `got ${patch.status}: ${JSON.stringify(patch.data)}`)
+      patch.status === 200 ? ok("PATCH /posts/:id → 200") : fail("PATCH /posts/:id", `got ${patch.status}: ${JSON.stringify(patch.data)}`)
+      const patched = (patch.data.post as Record<string, unknown>) ?? {}
+      patched.content === "Updated content" ? ok("PATCH /posts/:id content persisted") : fail("PATCH /posts/:id content", `got ${JSON.stringify(patched.content)}`)
 
       const del = await req("DELETE", `/api/v1/posts/${postId}`)
-      del.status === 200 ? ok(`DELETE /posts/:id → 200`) : fail(`DELETE /posts/:id`, `got ${del.status}: ${JSON.stringify(del.data)}`)
+      del.status === 200 ? ok("DELETE /posts/:id → 200") : fail("DELETE /posts/:id", `got ${del.status}: ${JSON.stringify(del.data)}`)
+      createdIds.splice(createdIds.indexOf(postId), 1)
 
       const gone = await req("GET", `/api/v1/posts/${postId}`)
-      gone.status === 404 ? ok(`GET /posts/:id after delete → 404`) : fail(`GET deleted post`, `got ${gone.status}`)
+      gone.status === 404 ? ok("GET /posts/:id after delete → 404") : fail("GET deleted post", `got ${gone.status}`)
     }
 
     const list = await req("GET", "/api/v1/posts?limit=10")
     list.status === 200 && Array.isArray(list.data.posts) ? ok("GET /posts list → 200 array") : fail("GET /posts list", `got ${list.status}: ${JSON.stringify(list.data)}`)
 
+    const draftPost = await req("POST", "/api/v1/posts", {
+      content: "Draft for listing " + Date.now(),
+      accountIds: [stubAccountId],
+      status: "draft",
+    })
+    const draftId = (draftPost.data.post as Record<string, unknown>)?.id as string | undefined
+    if (draftId) createdIds.push(draftId)
+
+    const scheduledAt = new Date(Date.now() + 86400000).toISOString()
     const scheduled = await req("POST", "/api/v1/posts", {
       content: "Scheduled post " + Date.now(),
       accountIds: [stubAccountId],
-      scheduledAt: new Date(Date.now() + 86400000).toISOString(),
+      scheduledAt,
     })
     scheduled.status === 201 ? ok("POST /posts scheduled → 201") : fail("POST /posts scheduled", `got ${scheduled.status}: ${JSON.stringify(scheduled.data)}`)
     const scheduledId = (scheduled.data.post as Record<string, unknown>)?.id as string | undefined
+    if (scheduledId) createdIds.push(scheduledId)
+
+    const scheduledRow = (scheduled.data.post as Record<string, unknown>) ?? {}
+    scheduledRow.status === "scheduled" ? ok("POST /posts scheduled status is 'scheduled'") : fail("POST /posts scheduled status", `got ${JSON.stringify(scheduledRow.status)}`)
+    scheduledRow.scheduledAt ? ok("POST /posts scheduled has scheduledAt") : fail("POST /posts scheduledAt missing", JSON.stringify(scheduledRow))
+
     if (scheduledId) {
-      await req("DELETE", `/api/v1/posts/${scheduledId}`)
+      const getScheduled = await req("GET", `/api/v1/posts/${scheduledId}`)
+      getScheduled.status === 200 ? ok("GET /posts/:id scheduled → 200") : fail("GET /posts/:id scheduled", `got ${getScheduled.status}`)
+      const sRow = (getScheduled.data.post as Record<string, unknown>) ?? {}
+      sRow.status === "scheduled" ? ok("GET /posts/:id scheduled status correct") : fail("GET /posts/:id scheduled status", `got ${JSON.stringify(sRow.status)}`)
+    }
+
+    const listAll = await req("GET", "/api/v1/posts?limit=50")
+    if (listAll.status === 200 && Array.isArray(listAll.data.posts)) {
+      const posts = listAll.data.posts as Record<string, unknown>[]
+      const hasDraft = draftId ? posts.some((p) => p.id === draftId) : true
+      const hasScheduled = scheduledId ? posts.some((p) => p.id === scheduledId) : true
+      hasDraft ? ok("GET /posts list contains draft post") : fail("GET /posts list missing draft")
+      hasScheduled ? ok("GET /posts list contains scheduled post") : fail("GET /posts list missing scheduled")
+    } else {
+      fail("GET /posts list", `got ${listAll.status}: ${JSON.stringify(listAll.data)}`)
+    }
+
+    const listScheduledOnly = await req("GET", "/api/v1/posts?status=scheduled&limit=50")
+    if (listScheduledOnly.status === 200 && Array.isArray(listScheduledOnly.data.posts)) {
+      const posts = listScheduledOnly.data.posts as Record<string, unknown>[]
+      const allScheduled = posts.every((p) => p.status === "scheduled")
+      allScheduled ? ok("GET /posts?status=scheduled returns only scheduled") : fail("GET /posts?status=scheduled has non-scheduled rows")
+      scheduledId && posts.some((p) => p.id === scheduledId)
+        ? ok("GET /posts?status=scheduled includes our scheduled post")
+        : scheduledId ? fail("GET /posts?status=scheduled missing our post") : undefined
+    } else {
+      fail("GET /posts?status=scheduled", `got ${listScheduledOnly.status}`)
+    }
+
+    const listDraftOnly = await req("GET", "/api/v1/posts?status=draft&limit=50")
+    if (listDraftOnly.status === 200 && Array.isArray(listDraftOnly.data.posts)) {
+      const posts = listDraftOnly.data.posts as Record<string, unknown>[]
+      const allDraft = posts.every((p) => p.status === "draft")
+      allDraft ? ok("GET /posts?status=draft returns only drafts") : fail("GET /posts?status=draft has non-draft rows")
+    } else {
+      fail("GET /posts?status=draft", `got ${listDraftOnly.status}`)
     }
 
     const missingAccount = await req("POST", "/api/v1/posts", {
@@ -199,7 +261,7 @@ async function runPostsTests() {
     noAccounts.status === 400 ? ok("POST /posts no accounts → 400") : fail("POST /posts no accounts", `got ${noAccounts.status}`)
   } finally {
     await cleanup()
-    ok("Cleaned up stub social_account")
+    ok("Cleaned up stub social_account and test posts")
   }
 }
 
