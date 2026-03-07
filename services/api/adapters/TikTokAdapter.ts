@@ -133,27 +133,36 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
   // -------------------------------------------------------------------------
   // schedulePost
   //
-  // Strategy (in order of preference):
-  //   1. If mediaUrls[0] is provided → PULL_FROM_URL via Inbox Upload
-  //      (does NOT require domain verification for URL-pull from Azure CDN if
-  //       domain is verified in TikTok portal; falls back gracefully)
-  //   2. Otherwise → throw — TikTok requires a video
-  //
-  // For Direct Post (video.publish scope) with PULL_FROM_URL:
-  //   POST /v2/post/publish/video/init/
-  //   Body: { post_info: { title, privacy_level, disable_duet, ... }, source_info: { source: "PULL_FROM_URL", video_url } }
-  //
-  // For Inbox Upload (video.upload scope) with PULL_FROM_URL:
-  //   POST /v2/post/publish/inbox/video/init/
-  //   Body: { source_info: { source: "PULL_FROM_URL", video_url } }
-  //
-  // We use Direct Post as primary path. If creator_info query fails (e.g. scope
-  // not granted), we fall back to Inbox Upload.
+  // Strategy:
+  //   - Image(s) → Photo Post via /v2/post/publish/content/init/
+  //     (scope: video.publish; sends up to 35 images as a carousel)
+  //   - Video    → Direct Post via /v2/post/publish/video/init/ (PULL_FROM_URL)
+  //     Falls back to Inbox Upload (/v2/post/publish/inbox/video/init/) if
+  //     creator_info query fails (e.g. scope not yet granted).
+  //   - No media + text only → Photo Post with empty images array is not
+  //     supported; we send a 1-image post only when images are provided,
+  //     otherwise fall through to video path which throws a helpful error.
   // -------------------------------------------------------------------------
+
+  /** Returns true if the URL looks like an image (by extension or common CDN pattern) */
+  private isImageUrl(url: string): boolean {
+    return /\.(jpg|jpeg|png|webp|gif)(\?|$)/i.test(url)
+  }
+
   async schedulePost(post: PostData): Promise<PostResponse> {
-    const videoUrl = post.mediaUrls?.[0]
+    const mediaUrls = post.mediaUrls ?? []
+    const imageUrls = mediaUrls.filter((u) => this.isImageUrl(u))
+    const videoUrl = mediaUrls.find((u) => !this.isImageUrl(u))
+
+    // --- Photo Post path ---
+    if (imageUrls.length > 0 && !videoUrl) {
+      return this.schedulePhotoPost(post, imageUrls)
+    }
+
+    // --- Video path (original logic) ---
     if (!videoUrl) {
-      throw new Error("TikTok requires a video URL to post")
+      // Text-only: TikTok doesn't support text-only posts via API
+      throw new Error("TikTok requires at least one image or video to post")
     }
 
     let publishId: string
@@ -258,6 +267,90 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
       platform: "tiktok",
       accountId: this.accountId,
       status: usedInboxFallback ? "scheduled" : "published",
+      externalId: externalPostId,
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // schedulePhotoPost — Photo Post via Content Posting API
+  // POST /v2/post/publish/content/init/
+  // Scope: video.publish
+  // Supports 1–35 images. Each image is pulled from a public URL.
+  // -------------------------------------------------------------------------
+  private async schedulePhotoPost(post: PostData, imageUrls: string[]): Promise<PostResponse> {
+    let creatorInfo: TikTokCreatorInfo
+    try {
+      creatorInfo = await this.queryCreatorInfo()
+    } catch {
+      // If creator_info fails (scope not granted), return a helpful error
+      throw new Error("TikTok photo posts require the video.publish scope. Please reconnect your TikTok account.")
+    }
+
+    const privacyLevel = creatorInfo.privacy_level_options?.[0] ?? "SELF_ONLY"
+
+    const initRes = await fetch(`${TIKTOK_API_BASE}/post/publish/content/init/`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.accessToken}`,
+        "Content-Type": "application/json; charset=UTF-8",
+      },
+      body: JSON.stringify({
+        post_info: {
+          title: (post.content || "Posted from Vibe Social").slice(0, 150),
+          privacy_level: privacyLevel,
+          disable_comment: creatorInfo.comment_disabled ?? false,
+          auto_add_music: true,
+        },
+        source_info: {
+          source: "PULL_FROM_URL",
+          photo_cover_index: 0,
+          photo_images: imageUrls.slice(0, 35),
+        },
+        post_mode: "DIRECT_POST",
+        media_type: "PHOTO",
+      }),
+    })
+    const initData = await initRes.json()
+    if (initData.error && initData.error.code !== "ok") {
+      throw new Error(initData.error.message || "TikTok photo post init failed")
+    }
+
+    const publishId: string = initData.data?.publish_id
+    if (!publishId) {
+      throw new Error("TikTok did not return a publish_id for photo post")
+    }
+
+    // Poll until terminal state
+    let finalStatus: TikTokPostStatus
+    try {
+      finalStatus = await this.pollPostStatus(publishId)
+    } catch {
+      return {
+        id: post.id || publishId,
+        platform: "tiktok",
+        accountId: this.accountId,
+        status: "scheduled",
+        externalId: publishId,
+      }
+    }
+
+    if (finalStatus.status === "FAILED") {
+      return {
+        id: post.id || publishId,
+        platform: "tiktok",
+        accountId: this.accountId,
+        status: "failed",
+        externalId: publishId,
+        error: finalStatus.fail_reason || "TikTok photo post failed",
+      }
+    }
+
+    const externalPostId = finalStatus.publicaly_available_post_id?.[0] ?? publishId
+    return {
+      id: post.id || externalPostId,
+      platform: "tiktok",
+      accountId: this.accountId,
+      status: "published",
       externalId: externalPostId,
     }
   }
