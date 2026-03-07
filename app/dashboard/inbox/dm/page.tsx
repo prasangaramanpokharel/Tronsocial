@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   MessageSquare,
   Send,
@@ -14,6 +15,9 @@ import {
   Paperclip,
   X,
   Image as ImageIcon,
+  Users,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react"
 import { formatRelativeTime } from "@/utils/formatting"
 import { Message, ThreadMessage, SocialAccount } from "@/types/social"
@@ -23,6 +27,29 @@ import { useAccounts } from "@/contexts/AccountsContext"
 const platformColors: Record<string, string> = {
   facebook: "bg-blue-500",
   instagram: "bg-pink-500",
+}
+
+// Emoji reaction display — max 3 types shown, then "+N more"
+function ReactionBar({ reactions }: { reactions: NonNullable<ThreadMessage["reactions"]> }) {
+  if (!reactions.length) return null
+  const shown = reactions.slice(0, 3)
+  const extra = reactions.slice(3).reduce((s, r) => s + r.count, 0)
+  return (
+    <div className="flex items-center gap-1 mt-1 flex-wrap">
+      {shown.map((r) => (
+        <span
+          key={r.emoji}
+          className="inline-flex items-center gap-0.5 rounded-full border bg-background px-1.5 py-0.5 text-[11px] shadow-sm"
+        >
+          <span>{r.emoji}</span>
+          {r.count > 1 && <span className="text-muted-foreground">{r.count}</span>}
+        </span>
+      ))}
+      {extra > 0 && (
+        <span className="text-[11px] text-muted-foreground">+{extra}</span>
+      )}
+    </div>
+  )
 }
 
 export default function DMPage() {
@@ -43,7 +70,17 @@ export default function DMPage() {
   const [replySuccess, setReplySuccess] = useState(false)
   const [attachedFile, setAttachedFile] = useState<File | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const bulkFileInputRef = useRef<HTMLInputElement>(null)
   const threadEndRef = useRef<HTMLDivElement>(null)
+
+  // Bulk send state
+  const [bulkMode, setBulkMode] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [bulkText, setBulkText] = useState("")
+  const [bulkFile, setBulkFile] = useState<File | null>(null)
+  const [isBulkSending, setIsBulkSending] = useState(false)
+  const [bulkResults, setBulkResults] = useState<{ sent: number; failed: number } | null>(null)
+  const [bulkError, setBulkError] = useState<string | null>(null)
 
   const connectedAccounts = accounts.filter(
     (a) => a.connectionStatus === "connected" && (a.platform === "facebook" || a.platform === "instagram")
@@ -58,6 +95,8 @@ export default function DMPage() {
     setThread([])
     setReplyText("")
     setAttachedFile(null)
+    setSelectedIds(new Set())
+    setBulkResults(null)
     try {
       const res = await fetch(
         `/api/v1/inbox/dm?accountId=${encodeURIComponent(account.accountId)}`,
@@ -71,8 +110,8 @@ export default function DMPage() {
       setMessages(
         (body.messages ?? []).map((m: Message) => ({ ...m, timestamp: new Date(m.timestamp) }))
       )
-    } catch (err: any) {
-      setError(err.message ?? "Failed to load messages")
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to load messages")
     } finally {
       setIsLoading(false)
     }
@@ -89,6 +128,7 @@ export default function DMPage() {
         content: msg.content,
         timestamp: new Date(msg.timestamp),
         imageUrl: msg.imageUrl,
+        reactions: msg.reactions,
       }])
       return
     }
@@ -104,8 +144,8 @@ export default function DMPage() {
       setThread(
         (body.thread ?? []).map((t: ThreadMessage) => ({ ...t, timestamp: new Date(t.timestamp) }))
       )
-    } catch (err: any) {
-      setThreadError(err.message ?? "Failed to load thread")
+    } catch (err: unknown) {
+      setThreadError(err instanceof Error ? err.message : "Failed to load thread")
     } finally {
       setThreadLoading(false)
     }
@@ -139,6 +179,7 @@ export default function DMPage() {
     selectedMessage.platform === "facebook" &&
     !isFbWindowExpired
 
+  // ── Single reply ──────────────────────────────────────────────────────────
   const handleReply = async () => {
     if (!replyText.trim() && !attachedFile) return
     if (!selectedMessage) return
@@ -165,8 +206,8 @@ export default function DMPage() {
         }
         const uploadData = await uploadRes.json()
         attachmentId = uploadData.attachmentId
-      } catch (err: any) {
-        setReplyError(err.message ?? "File upload failed")
+      } catch (err: unknown) {
+        setReplyError(err instanceof Error ? err.message : "File upload failed")
         setIsSending(false)
         setIsUploading(false)
         return
@@ -203,7 +244,7 @@ export default function DMPage() {
         isPage: true,
         content: replyText,
         timestamp: new Date(),
-        imageUrl: undefined,
+        imageUrl: attachedFile ? URL.createObjectURL(attachedFile) : undefined,
       }
       setThread((prev) => [...prev, sentMsg])
       setMessages((prev) =>
@@ -214,10 +255,101 @@ export default function DMPage() {
       if (fileInputRef.current) fileInputRef.current.value = ""
       setReplySuccess(true)
       setTimeout(() => setReplySuccess(false), 3000)
-    } catch (err: any) {
-      setReplyError(err.message ?? "Failed to send reply")
+    } catch (err: unknown) {
+      setReplyError(err instanceof Error ? err.message : "Failed to send reply")
     } finally {
       setIsSending(false)
+    }
+  }
+
+  // ── Bulk send ─────────────────────────────────────────────────────────────
+  const allSelected = messages.length > 0 && selectedIds.size === messages.length
+  const someSelected = selectedIds.size > 0 && !allSelected
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedIds(new Set())
+    } else {
+      setSelectedIds(new Set(messages.map((m) => m.id)))
+    }
+  }
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
+
+  const handleBulkSend = async () => {
+    if (!bulkText.trim() && !bulkFile) return
+    if (selectedIds.size === 0) return
+    if (!selectedAccount) return
+
+    setIsBulkSending(true)
+    setBulkError(null)
+    setBulkResults(null)
+
+    // Upload attachment once if provided (Facebook only)
+    let attachmentId: string | undefined
+    if (bulkFile && selectedAccount.platform === "facebook") {
+      try {
+        const form = new FormData()
+        form.append("file", bulkFile)
+        form.append("accountId", selectedAccount.accountId)
+        const uploadRes = await fetch("/api/v1/inbox/upload-attachment", {
+          method: "POST",
+          credentials: "include",
+          body: form,
+        })
+        if (!uploadRes.ok) {
+          const uploadBody = await uploadRes.json().catch(() => ({}))
+          throw new Error(uploadBody.message || "File upload failed")
+        }
+        const uploadData = await uploadRes.json()
+        attachmentId = uploadData.attachmentId
+      } catch (err: unknown) {
+        setBulkError(err instanceof Error ? err.message : "File upload failed")
+        setIsBulkSending(false)
+        return
+      }
+    }
+
+    const targets = messages.filter((m) => selectedIds.has(m.id))
+    let sent = 0
+    let failed = 0
+
+    await Promise.all(
+      targets.map(async (msg) => {
+        try {
+          const res = await fetch("/api/v1/inbox/reply", {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              accountId: msg.accountId,
+              type: "message",
+              targetId: msg.senderId ?? msg.id,
+              content: bulkText,
+              ...(attachmentId ? { attachmentId } : {}),
+            }),
+          })
+          if (!res.ok) throw new Error()
+          sent++
+        } catch {
+          failed++
+        }
+      })
+    )
+
+    setBulkResults({ sent, failed })
+    setIsBulkSending(false)
+    if (sent > 0) {
+      setSelectedIds(new Set())
+      setBulkText("")
+      setBulkFile(null)
+      if (bulkFileInputRef.current) bulkFileInputRef.current.value = ""
     }
   }
 
@@ -239,6 +371,7 @@ export default function DMPage() {
         </div>
       )}
 
+      {/* Account selector tabs */}
       <div className="flex flex-wrap gap-2">
         {connectedAccounts.map((account) => {
           const isSelected = selectedAccount?.accountId === account.accountId
@@ -263,295 +396,470 @@ export default function DMPage() {
       </div>
 
       {selectedAccount && (
-        <div className="grid gap-0 lg:grid-cols-3 rounded-xl border overflow-hidden" style={{ minHeight: 520 }}>
-          <div className="border-r flex flex-col">
-            <div className="flex items-center justify-between px-4 py-3 border-b bg-muted/30 shrink-0">
+        <div className="space-y-4">
+          {/* Bulk send panel */}
+          <div className="rounded-xl border overflow-hidden">
+            <button
+              onClick={() => setBulkMode((v) => !v)}
+              className="flex w-full items-center justify-between px-4 py-3 bg-muted/40 hover:bg-muted/60 transition-colors text-sm font-medium"
+            >
               <div className="flex items-center gap-2">
-                <PlatformIcon platform={selectedAccount.platform} size={15} />
-                <span className="font-semibold text-sm truncate max-w-[160px]">
-                  {selectedAccount.displayName || selectedAccount.username}
-                </span>
-                {unreadCount > 0 && (
-                  <Badge className="h-5 min-w-5 px-1 text-xs">{unreadCount}</Badge>
+                <Users className="h-4 w-4 text-muted-foreground" />
+                <span>Bulk Send</span>
+                {selectedIds.size > 0 && (
+                  <Badge variant="secondary" className="h-5 text-xs px-1.5">
+                    {selectedIds.size} selected
+                  </Badge>
                 )}
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7"
-                onClick={() => fetchMessages(selectedAccount)}
-                disabled={isLoading}
-                title="Refresh"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
-              </Button>
-            </div>
+              {bulkMode ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
+            </button>
 
-            {error && (
-              <div className="mx-3 mt-3 flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                <span>{error}</span>
-              </div>
-            )}
+            {bulkMode && (
+              <div className="p-4 border-t space-y-3">
+                <p className="text-xs text-muted-foreground">
+                  Select recipients from the conversation list, write a message, and send to all at once.
+                </p>
 
-            <div className="flex-1 divide-y overflow-y-auto">
-              {isLoading ? (
-                <div className="p-4 space-y-3">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <div key={i} className="h-14 rounded-lg bg-muted animate-pulse" />
-                  ))}
-                </div>
-              ) : igSetupRequired ? (
-                <div className="mx-3 mt-4 rounded-lg border border-amber-400/40 bg-amber-50 dark:bg-amber-950/30 p-4 text-xs text-amber-800 dark:text-amber-300 space-y-2.5">
-                  <div className="flex items-start gap-2">
+                {bulkResults && (
+                  <div className={`rounded-lg px-3 py-2 text-xs flex items-center gap-2 ${
+                    bulkResults.failed === 0
+                      ? "bg-green-500/10 border border-green-500/20 text-green-600"
+                      : "bg-amber-50 border border-amber-400/30 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400"
+                  }`}>
+                    <CheckCheck className="h-3.5 w-3.5 shrink-0" />
+                    Sent {bulkResults.sent} message{bulkResults.sent !== 1 ? "s" : ""}
+                    {bulkResults.failed > 0 && `, ${bulkResults.failed} failed`}
+                  </div>
+                )}
+
+                {bulkError && (
+                  <div className="rounded-lg bg-destructive/10 border border-destructive/20 px-3 py-2 text-xs text-destructive flex items-start gap-2">
                     <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                    <p className="font-semibold">Instagram Messaging permission required</p>
+                    {bulkError}
                   </div>
-                  <p className="leading-relaxed">
-                    The{" "}
-                    <code className="rounded bg-amber-100 dark:bg-amber-900/50 px-1 py-0.5">instagram_business_manage_messages</code>{" "}
-                    permission must be enabled in your Meta app before Instagram DMs can be read.
-                  </p>
-                  <ol className="list-decimal list-inside space-y-1 leading-relaxed">
-                    <li>Go to <strong>developers.facebook.com</strong> → your app</li>
-                    <li>Open <strong>App Review → Permissions and Features</strong></li>
-                    <li>Find <code className="rounded bg-amber-100 dark:bg-amber-900/50 px-1 py-0.5">instagram_business_manage_messages</code> → click <strong>Get advanced access</strong> or confirm it is enabled for testing</li>
-                    <li>Reconnect your Instagram account from the <strong>Accounts</strong> page to get a fresh token with the new scope</li>
-                  </ol>
-                </div>
-              ) : messages.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-                  <MessageSquare className="h-9 w-9 text-muted-foreground mb-3" />
-                  <p className="text-sm font-medium mb-1">No conversations</p>
-                  <p className="text-xs text-muted-foreground">
-                    {selectedAccount.platform === "instagram"
-                      ? "Instagram DM conversations will appear here"
-                      : "Messenger conversations for this page will appear here"}
-                  </p>
-                </div>
-              ) : (
-                messages.map((msg) => {
-                  const isSelected = selectedMessage?.id === msg.id
-                  return (
-                    <div
-                      key={msg.id}
-                      onClick={() => {
-                        setSelectedMessage(msg)
-                        setReplyError(null)
-                        setReplySuccess(false)
-                        setReplyText("")
-                        setAttachedFile(null)
-                      }}
-                      className={`flex items-start gap-3 px-4 py-3 cursor-pointer transition-colors ${
-                        isSelected
-                          ? "bg-primary/8 border-l-2 border-l-primary"
-                          : "hover:bg-muted/50"
-                      } ${!msg.isRead ? "bg-accent/30" : ""}`}
-                    >
-                      <div className="relative shrink-0">
-                        <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center overflow-hidden">
-                          {msg.senderAvatar ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={msg.senderAvatar} alt="avatar" className="h-full w-full object-cover" />
-                          ) : (
-                            <MessageSquare className="h-4 w-4 text-muted-foreground" />
-                          )}
-                        </div>
-                        <div className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-background ${platformColors[msg.platform] ?? "bg-gray-500"}`} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 mb-0.5">
-                          <p className="font-medium text-sm truncate">{msg.sender}</p>
-                          {!msg.isRead && <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />}
-                          <span className="text-[11px] text-muted-foreground ml-auto shrink-0">
-                            {formatRelativeTime(msg.timestamp)}
-                          </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground line-clamp-1">{msg.content}</p>
-                      </div>
-                    </div>
-                  )
-                })
-              )}
-            </div>
-          </div>
+                )}
 
-          <div className="lg:col-span-2 flex flex-col">
-            {selectedMessage ? (
-              <>
-                <div className="flex items-center gap-3 px-5 py-3 border-b bg-muted/30 shrink-0">
-                  <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center overflow-hidden shrink-0">
-                    {selectedMessage.senderAvatar ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={selectedMessage.senderAvatar} alt="avatar" className="h-full w-full object-cover" />
-                    ) : (
-                      <MessageSquare className="h-4 w-4 text-muted-foreground" />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-sm leading-none">{selectedMessage.sender}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5 capitalize">
-                      {selectedMessage.platform === "instagram" ? "Instagram" : "Facebook"} · {formatRelativeTime(selectedMessage.timestamp)}
-                    </p>
-                  </div>
+                <Textarea
+                  placeholder="Write your bulk message here…"
+                  value={bulkText}
+                  onChange={(e) => setBulkText(e.target.value)}
+                  className="min-h-[72px] resize-none text-sm"
+                />
+
+                <div className="flex items-center gap-2">
+                  {selectedAccount.platform === "facebook" && (
+                    <>
+                      <input
+                        ref={bulkFileInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/gif,image/webp"
+                        className="hidden"
+                        onChange={(e) => setBulkFile(e.target.files?.[0] ?? null)}
+                      />
+                      {bulkFile ? (
+                        <div className="flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs flex-1 min-w-0">
+                          <ImageIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          <span className="flex-1 truncate text-muted-foreground">{bulkFile.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBulkFile(null)
+                              if (bulkFileInputRef.current) bulkFileInputRef.current.value = ""
+                            }}
+                            className="shrink-0 text-muted-foreground hover:text-foreground"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => bulkFileInputRef.current?.click()}
+                          className="gap-1.5 h-8 text-xs"
+                        >
+                          <Paperclip className="h-3.5 w-3.5" />
+                          Attach Image
+                        </Button>
+                      )}
+                    </>
+                  )}
                   <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 shrink-0"
-                    onClick={() => fetchThread(selectedMessage)}
-                    disabled={threadLoading}
-                    title="Refresh thread"
+                    onClick={handleBulkSend}
+                    disabled={(!bulkText.trim() && !bulkFile) || selectedIds.size === 0 || isBulkSending}
+                    size="sm"
+                    className="ml-auto gap-1.5"
                   >
-                    <RefreshCw className={`h-3.5 w-3.5 ${threadLoading ? "animate-spin" : ""}`} />
+                    {isBulkSending ? (
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Send className="h-3.5 w-3.5" />
+                    )}
+                    {isBulkSending
+                      ? `Sending (${selectedIds.size})…`
+                      : selectedIds.size > 0
+                        ? `Send to ${selectedIds.size}`
+                        : "Send to selected"}
                   </Button>
                 </div>
-
-                <div className="flex-1 px-5 py-4 overflow-y-auto space-y-3">
-                  {threadLoading ? (
-                    <div className="space-y-3">
-                      {Array.from({ length: 3 }).map((_, i) => (
-                        <div key={i} className={`flex gap-2 ${i % 2 === 0 ? "" : "justify-end"}`}>
-                          <div className={`h-10 rounded-2xl bg-muted animate-pulse ${i % 2 === 0 ? "w-2/3" : "w-1/2"}`} />
-                        </div>
-                      ))}
-                    </div>
-                  ) : threadError ? (
-                    <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                      {threadError}
-                    </div>
-                  ) : (
-                    thread.map((msg) => (
-                      <div key={msg.id} className={`flex gap-2.5 ${msg.isPage ? "flex-row-reverse" : "flex-row"}`}>
-                        {!msg.isPage && (
-                          <div className="h-7 w-7 rounded-full bg-muted flex items-center justify-center overflow-hidden shrink-0 mt-1">
-                            {msg.fromAvatar ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={msg.fromAvatar} alt="avatar" className="h-full w-full object-cover" />
-                            ) : (
-                              <MessageSquare className="h-3.5 w-3.5 text-muted-foreground" />
-                            )}
-                          </div>
-                        )}
-                        <div className={`max-w-[72%] ${msg.isPage ? "items-end" : "items-start"} flex flex-col gap-1`}>
-                          <div className={`rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
-                            msg.isPage
-                              ? "bg-primary text-primary-foreground rounded-tr-sm"
-                              : "bg-muted rounded-tl-sm"
-                          }`}>
-                            {msg.imageUrl && (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={msg.imageUrl}
-                                alt="attachment"
-                                className="rounded-lg max-w-full mb-1.5 max-h-52 object-contain"
-                              />
-                            )}
-                            {msg.content && <span>{msg.content}</span>}
-                          </div>
-                          <span className="text-[10px] text-muted-foreground px-1">
-                            {formatRelativeTime(msg.timestamp)}
-                          </span>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                  <div ref={threadEndRef} />
-                </div>
-
-                <div className="px-5 py-4 border-t space-y-2.5 shrink-0">
-                  {isFbWindowExpired && (
-                    <div className="rounded-lg border border-amber-400/40 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-700 dark:text-amber-400 flex items-start gap-2">
-                      <Clock className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                      <span>24-hour window expired. Facebook only allows replies within 24 hours.</span>
-                    </div>
-                  )}
-                  {replySuccess && (
-                    <div className="rounded-lg bg-green-500/10 border border-green-500/20 px-3 py-2 text-xs text-green-600 flex items-center gap-2">
-                      <CheckCheck className="h-3.5 w-3.5" />
-                      Reply sent
-                    </div>
-                  )}
-                  {replyError && (
-                    <div className="rounded-lg bg-destructive/10 border border-destructive/20 px-3 py-2 text-xs text-destructive flex items-start gap-2">
-                      <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                      {replyError}
-                    </div>
-                  )}
-                  <Textarea
-                    placeholder={isFbWindowExpired ? "Reply window expired" : "Write a reply… (Ctrl+Enter to send)"}
-                    value={replyText}
-                    onChange={(e) => setReplyText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleReply()
-                    }}
-                    className="min-h-[72px] resize-none text-sm"
-                    disabled={isFbWindowExpired}
-                  />
-                  <div className="flex items-center gap-2">
-                    {canAttachImage && (
-                      <>
-                        <input
-                          ref={fileInputRef}
-                          type="file"
-                          accept="image/jpeg,image/png,image/gif,image/webp"
-                          className="hidden"
-                          onChange={(e) => setAttachedFile(e.target.files?.[0] ?? null)}
-                        />
-                        {attachedFile ? (
-                          <div className="flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs flex-1 min-w-0">
-                            <ImageIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                            <span className="flex-1 truncate text-muted-foreground">{attachedFile.name}</span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setAttachedFile(null)
-                                if (fileInputRef.current) fileInputRef.current.value = ""
-                              }}
-                              className="shrink-0 text-muted-foreground hover:text-foreground"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        ) : (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => fileInputRef.current?.click()}
-                            className="gap-1.5 h-8 text-xs"
-                          >
-                            <Paperclip className="h-3.5 w-3.5" />
-                            Attach
-                          </Button>
-                        )}
-                      </>
-                    )}
-                    <Button
-                      onClick={handleReply}
-                      disabled={(!replyText.trim() && !attachedFile) || isSending || isUploading || isFbWindowExpired}
-                      className="ml-auto gap-1.5"
-                      size="sm"
-                    >
-                      {isUploading || isSending ? (
-                        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Send className="h-3.5 w-3.5" />
-                      )}
-                      {isUploading ? "Uploading…" : isSending ? "Sending…" : "Send"}
-                    </Button>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="flex flex-col items-center justify-center h-full py-24 text-center px-8">
-                <MessageSquare className="h-12 w-12 text-muted-foreground/40 mb-4" />
-                <p className="text-sm font-medium text-muted-foreground">Select a conversation</p>
-                <p className="text-xs text-muted-foreground/70 mt-1">
-                  Choose a message from the list to view the full thread and reply
-                </p>
               </div>
             )}
+          </div>
+
+          {/* Conversation list + thread panel */}
+          <div className="grid gap-0 lg:grid-cols-3 rounded-xl border overflow-hidden" style={{ minHeight: 520 }}>
+            {/* Left: message list */}
+            <div className="border-r flex flex-col">
+              <div className="flex items-center justify-between px-4 py-3 border-b bg-muted/30 shrink-0">
+                <div className="flex items-center gap-2">
+                  {bulkMode && messages.length > 0 && (
+                    <Checkbox
+                      checked={allSelected}
+                      data-state={someSelected ? "indeterminate" : allSelected ? "checked" : "unchecked"}
+                      onCheckedChange={toggleSelectAll}
+                      aria-label="Select all"
+                      className="mr-1"
+                    />
+                  )}
+                  <PlatformIcon platform={selectedAccount.platform} size={15} />
+                  <span className="font-semibold text-sm truncate max-w-[160px]">
+                    {selectedAccount.displayName || selectedAccount.username}
+                  </span>
+                  {unreadCount > 0 && (
+                    <Badge className="h-5 min-w-5 px-1 text-xs">{unreadCount}</Badge>
+                  )}
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={() => fetchMessages(selectedAccount)}
+                  disabled={isLoading}
+                  title="Refresh"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
+                </Button>
+              </div>
+
+              {error && (
+                <div className="mx-3 mt-3 flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <div className="flex-1 divide-y overflow-y-auto">
+                {isLoading ? (
+                  <div className="p-4 space-y-3">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <div key={i} className="h-14 rounded-lg bg-muted animate-pulse" />
+                    ))}
+                  </div>
+                ) : igSetupRequired ? (
+                  <div className="mx-3 mt-4 rounded-lg border border-amber-400/40 bg-amber-50 dark:bg-amber-950/30 p-4 text-xs text-amber-800 dark:text-amber-300 space-y-2.5">
+                    <div className="flex items-start gap-2">
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                      <p className="font-semibold">Instagram Messaging permission required</p>
+                    </div>
+                    <p className="leading-relaxed">
+                      The{" "}
+                      <code className="rounded bg-amber-100 dark:bg-amber-900/50 px-1 py-0.5">instagram_business_manage_messages</code>{" "}
+                      permission must be enabled in your Meta app before Instagram DMs can be read.
+                    </p>
+                    <ol className="list-decimal list-inside space-y-1 leading-relaxed">
+                      <li>Go to <strong>developers.facebook.com</strong> → your app</li>
+                      <li>Open <strong>App Review → Permissions and Features</strong></li>
+                      <li>Find <code className="rounded bg-amber-100 dark:bg-amber-900/50 px-1 py-0.5">instagram_business_manage_messages</code> → click <strong>Get advanced access</strong></li>
+                      <li>Reconnect your Instagram account from the <strong>Accounts</strong> page</li>
+                    </ol>
+                  </div>
+                ) : messages.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
+                    <MessageSquare className="h-9 w-9 text-muted-foreground mb-3" />
+                    <p className="text-sm font-medium mb-1">No conversations</p>
+                    <p className="text-xs text-muted-foreground">
+                      {selectedAccount.platform === "instagram"
+                        ? "Instagram DM conversations will appear here"
+                        : "Messenger conversations for this page will appear here"}
+                    </p>
+                  </div>
+                ) : (
+                  messages.map((msg) => {
+                    const isActiveMsg = selectedMessage?.id === msg.id
+                    const isChecked = selectedIds.has(msg.id)
+                    return (
+                      <div
+                        key={msg.id}
+                        onClick={() => {
+                          if (bulkMode) {
+                            toggleSelect(msg.id)
+                          } else {
+                            setSelectedMessage(msg)
+                            setReplyError(null)
+                            setReplySuccess(false)
+                            setReplyText("")
+                            setAttachedFile(null)
+                          }
+                        }}
+                        className={`flex items-start gap-3 px-4 py-3 cursor-pointer transition-colors ${
+                          isActiveMsg && !bulkMode
+                            ? "bg-primary/8 border-l-2 border-l-primary"
+                            : isChecked
+                              ? "bg-primary/5 border-l-2 border-l-primary/50"
+                              : "hover:bg-muted/50"
+                        } ${!msg.isRead ? "bg-accent/30" : ""}`}
+                      >
+                        {bulkMode && (
+                          <Checkbox
+                            checked={isChecked}
+                            onCheckedChange={() => toggleSelect(msg.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            className="mt-1 shrink-0"
+                          />
+                        )}
+                        <div className="relative shrink-0">
+                          <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center overflow-hidden">
+                            {msg.senderAvatar ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={msg.senderAvatar} alt="avatar" className="h-full w-full object-cover" />
+                            ) : (
+                              <MessageSquare className="h-4 w-4 text-muted-foreground" />
+                            )}
+                          </div>
+                          <div className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-background ${platformColors[msg.platform] ?? "bg-gray-500"}`} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 mb-0.5">
+                            <p className="font-medium text-sm truncate">{msg.sender}</p>
+                            {!msg.isRead && <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />}
+                            <span className="text-[11px] text-muted-foreground ml-auto shrink-0">
+                              {formatRelativeTime(msg.timestamp)}
+                            </span>
+                          </div>
+                          <p className="text-xs text-muted-foreground line-clamp-1">
+                            {msg.imageUrl ? "📷 Image" : msg.videoUrl ? "🎥 Video" : msg.content}
+                          </p>
+                          {msg.reactions && msg.reactions.length > 0 && (
+                            <ReactionBar reactions={msg.reactions} />
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+            </div>
+
+            {/* Right: thread + reply */}
+            <div className="lg:col-span-2 flex flex-col">
+              {selectedMessage && !bulkMode ? (
+                <>
+                  <div className="flex items-center gap-3 px-5 py-3 border-b bg-muted/30 shrink-0">
+                    <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center overflow-hidden shrink-0">
+                      {selectedMessage.senderAvatar ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={selectedMessage.senderAvatar} alt="avatar" className="h-full w-full object-cover" />
+                      ) : (
+                        <MessageSquare className="h-4 w-4 text-muted-foreground" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-sm leading-none">{selectedMessage.sender}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5 capitalize">
+                        {selectedMessage.platform === "instagram" ? "Instagram" : "Facebook"} · {formatRelativeTime(selectedMessage.timestamp)}
+                      </p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 shrink-0"
+                      onClick={() => fetchThread(selectedMessage)}
+                      disabled={threadLoading}
+                      title="Refresh thread"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${threadLoading ? "animate-spin" : ""}`} />
+                    </Button>
+                  </div>
+
+                  <div className="flex-1 px-5 py-4 overflow-y-auto space-y-3">
+                    {threadLoading ? (
+                      <div className="space-y-3">
+                        {Array.from({ length: 3 }).map((_, i) => (
+                          <div key={i} className={`flex gap-2 ${i % 2 === 0 ? "" : "justify-end"}`}>
+                            <div className={`h-10 rounded-2xl bg-muted animate-pulse ${i % 2 === 0 ? "w-2/3" : "w-1/2"}`} />
+                          </div>
+                        ))}
+                      </div>
+                    ) : threadError ? (
+                      <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                        {threadError}
+                      </div>
+                    ) : (
+                      thread.map((msg) => (
+                        <div key={msg.id} className={`flex gap-2.5 ${msg.isPage ? "flex-row-reverse" : "flex-row"}`}>
+                          {!msg.isPage && (
+                            <div className="h-7 w-7 rounded-full bg-muted flex items-center justify-center overflow-hidden shrink-0 mt-1">
+                              {msg.fromAvatar ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={msg.fromAvatar} alt="avatar" className="h-full w-full object-cover" />
+                              ) : (
+                                <MessageSquare className="h-3.5 w-3.5 text-muted-foreground" />
+                              )}
+                            </div>
+                          )}
+                          <div className={`max-w-[72%] ${msg.isPage ? "items-end" : "items-start"} flex flex-col gap-1`}>
+                            <div className={`rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
+                              msg.isPage
+                                ? "bg-primary text-primary-foreground rounded-tr-sm"
+                                : "bg-muted rounded-tl-sm"
+                            }`}>
+                              {/* Image attachment */}
+                              {msg.imageUrl && (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={msg.imageUrl}
+                                  alt="attachment"
+                                  className="rounded-lg max-w-full mb-1.5 max-h-52 object-contain cursor-pointer"
+                                  onClick={() => window.open(msg.imageUrl, "_blank")}
+                                />
+                              )}
+                              {/* Video attachment */}
+                              {msg.videoUrl && (
+                                <video
+                                  src={msg.videoUrl}
+                                  controls
+                                  className="rounded-lg max-w-full mb-1.5 max-h-52"
+                                />
+                              )}
+                              {/* Sticker */}
+                              {msg.sticker && !msg.imageUrl && (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={msg.sticker} alt="sticker" className="max-h-20 mb-1" />
+                              )}
+                              {msg.content && <span>{msg.content}</span>}
+                            </div>
+                            {/* Reactions below the bubble */}
+                            {msg.reactions && msg.reactions.length > 0 && (
+                              <ReactionBar reactions={msg.reactions} />
+                            )}
+                            <span className="text-[10px] text-muted-foreground px-1">
+                              {formatRelativeTime(msg.timestamp)}
+                            </span>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                    <div ref={threadEndRef} />
+                  </div>
+
+                  <div className="px-5 py-4 border-t space-y-2.5 shrink-0">
+                    {isFbWindowExpired && (
+                      <div className="rounded-lg border border-amber-400/40 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-700 dark:text-amber-400 flex items-start gap-2">
+                        <Clock className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                        <span>24-hour window expired. Facebook only allows replies within 24 hours.</span>
+                      </div>
+                    )}
+                    {replySuccess && (
+                      <div className="rounded-lg bg-green-500/10 border border-green-500/20 px-3 py-2 text-xs text-green-600 flex items-center gap-2">
+                        <CheckCheck className="h-3.5 w-3.5" />
+                        Reply sent
+                      </div>
+                    )}
+                    {replyError && (
+                      <div className="rounded-lg bg-destructive/10 border border-destructive/20 px-3 py-2 text-xs text-destructive flex items-start gap-2">
+                        <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                        {replyError}
+                      </div>
+                    )}
+                    <Textarea
+                      placeholder={isFbWindowExpired ? "Reply window expired" : "Write a reply… (Ctrl+Enter to send)"}
+                      value={replyText}
+                      onChange={(e) => setReplyText(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleReply()
+                      }}
+                      className="min-h-[72px] resize-none text-sm"
+                      disabled={isFbWindowExpired}
+                    />
+                    <div className="flex items-center gap-2">
+                      {canAttachImage && (
+                        <>
+                          <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/jpeg,image/png,image/gif,image/webp"
+                            className="hidden"
+                            onChange={(e) => setAttachedFile(e.target.files?.[0] ?? null)}
+                          />
+                          {attachedFile ? (
+                            <div className="flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs flex-1 min-w-0">
+                              <ImageIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                              <span className="flex-1 truncate text-muted-foreground">{attachedFile.name}</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAttachedFile(null)
+                                  if (fileInputRef.current) fileInputRef.current.value = ""
+                                }}
+                                className="shrink-0 text-muted-foreground hover:text-foreground"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          ) : (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => fileInputRef.current?.click()}
+                              className="gap-1.5 h-8 text-xs"
+                            >
+                              <Paperclip className="h-3.5 w-3.5" />
+                              Attach
+                            </Button>
+                          )}
+                        </>
+                      )}
+                      <Button
+                        onClick={handleReply}
+                        disabled={(!replyText.trim() && !attachedFile) || isSending || isUploading || isFbWindowExpired}
+                        className="ml-auto gap-1.5"
+                        size="sm"
+                      >
+                        {isUploading || isSending ? (
+                          <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Send className="h-3.5 w-3.5" />
+                        )}
+                        {isUploading ? "Uploading…" : isSending ? "Sending…" : "Send"}
+                      </Button>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-col items-center justify-center h-full py-24 text-center px-8">
+                  <MessageSquare className="h-12 w-12 text-muted-foreground/40 mb-4" />
+                  {bulkMode ? (
+                    <>
+                      <p className="text-sm font-medium text-muted-foreground">Bulk Send Mode</p>
+                      <p className="text-xs text-muted-foreground/70 mt-1">
+                        Check conversations on the left, write your message above, then hit Send.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm font-medium text-muted-foreground">Select a conversation</p>
+                      <p className="text-xs text-muted-foreground/70 mt-1">
+                        Choose a message from the list to view the full thread and reply
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

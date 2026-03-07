@@ -115,6 +115,11 @@ export interface Comment {
   isRead: boolean
 }
 
+export interface MessageReaction {
+  emoji: string   // e.g. "❤️", "😂", "👍"
+  count: number
+}
+
 export interface ThreadMessage {
   id: string
   fromId: string
@@ -124,6 +129,10 @@ export interface ThreadMessage {
   content: string
   timestamp: Date
   imageUrl?: string
+  videoUrl?: string
+  audioUrl?: string
+  sticker?: string
+  reactions?: MessageReaction[]
 }
 
 export interface Message {
@@ -138,6 +147,8 @@ export interface Message {
   timestamp: Date
   isRead: boolean
   imageUrl?: string
+  videoUrl?: string
+  reactions?: MessageReaction[]
 }
 
 export interface MediaFile {
