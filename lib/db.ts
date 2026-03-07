@@ -1,16 +1,19 @@
 import { Pool } from "pg"
 
+// Derive the Postgres host from NEXT_PUBLIC_SUPABASE_URL.
+// e.g. https://ybjanwemycpgjoclnwvg.supabase.co → db.ybjanwemycpgjoclnwvg.supabase.co
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""
+const dbHost = supabaseUrl
+  ? `db.${supabaseUrl.replace(/^https?:\/\//, "")}`
+  : (process.env.DB_HOST ?? "localhost")
+
 const pool = new Pool({
-  host: process.env.DB_HOST,
+  host: dbHost,
   port: Number(process.env.DB_PORT) || 5432,
-  user: process.env.DB_USER,
+  user: process.env.DB_USER ?? "postgres",
   password: process.env.DB_PASSWORD,
-  database: process.env.DB_NAME,
-  ssl: process.env.DB_SSL_MODE === "require"
-    ? { rejectUnauthorized: false }
-    : process.env.DB_SSL_MODE === "disable"
-      ? false
-      : { rejectUnauthorized: false },
+  database: process.env.DB_NAME ?? "postgres",
+  ssl: { rejectUnauthorized: false },
 })
 
 export async function query<T = any>(text: string, params?: any[]): Promise<T[]> {
