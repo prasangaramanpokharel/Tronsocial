@@ -2,11 +2,7 @@
   "crons": [
     {
       "path": "/api/v1/cron/run",
-      "schedule": "* * * * *"
-    },
-    {
-      "path": "/api/v1/cron/reset",
-      "schedule": "*/10 * * * *"
+      "schedule": "0 10 * * *"
     }
   ]
 }

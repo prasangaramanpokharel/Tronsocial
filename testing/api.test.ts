@@ -23,7 +23,7 @@ function newClient(): Client {
     port: Number(process.env.DB_PORT) || 5432,
     user: process.env.DB_USER || "postgres",
     password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME || "socialmate",
+    database: process.env.DB_NAME || "SMMAssistant",
     ssl: process.env.DB_SSL_MODE === "require" ? { rejectUnauthorized: false } : false,
   })
 }
