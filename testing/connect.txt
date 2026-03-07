@@ -4,6 +4,6 @@ DB_PLATFORM=postgres
 DB_PORT=5432          # PostgreSQL default port
 DB_USER=postgres      # PostgreSQL default user
 DB_PASSWORD=123456    # Your PostgreSQL password
-DB_NAME=socialmate
+DB_NAME=SMMAssistant
 DB_TIMEZONE=Australia/Melbourne
 DB_SSL_MODE=disable
