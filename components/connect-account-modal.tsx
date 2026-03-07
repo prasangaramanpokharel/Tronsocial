@@ -94,7 +94,9 @@ export function ConnectAccountModal({
       const redirectUri = `${window.location.origin}/api/v1/auth/callback/facebook`
       const scope =
         "pages_show_list,pages_read_engagement,pages_manage_metadata,pages_read_user_content,pages_manage_posts,pages_manage_engagement,read_insights,pages_messaging,business_management"
-      oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scope}&response_type=code`
+      const state = crypto.randomUUID()
+      sessionStorage.setItem("fb_oauth_state", state)
+      oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code&state=${state}`
     } else if (selectedPlatform === "instagram") {
       const appId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID
       if (!appId) {
@@ -104,7 +106,9 @@ export function ConnectAccountModal({
       const redirectUri = `${window.location.origin}/api/v1/auth/callback/instagram`
       const scope =
         "pages_show_list,pages_read_engagement,pages_manage_metadata,instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights,instagram_manage_messages,business_management"
-      oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`
+      const state = crypto.randomUUID()
+      sessionStorage.setItem("ig_oauth_state", state)
+      oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code&state=${state}`
     } else if (selectedPlatform === "tiktok") {
       const clientKey = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_KEY
       if (!clientKey) {
@@ -129,6 +133,8 @@ export function ConnectAccountModal({
         "https://www.googleapis.com/auth/youtube.readonly",
         "https://www.googleapis.com/auth/yt-analytics.readonly",
       ].join(" ")
+      const state = crypto.randomUUID()
+      sessionStorage.setItem("yt_oauth_state", state)
       oauthUrl =
         `https://accounts.google.com/o/oauth2/v2/auth` +
         `?client_id=${encodeURIComponent(clientId)}` +
@@ -136,7 +142,8 @@ export function ConnectAccountModal({
         `&response_type=code` +
         `&scope=${encodeURIComponent(scope)}` +
         `&access_type=offline` +
-        `&prompt=consent`
+        `&prompt=consent` +
+        `&state=${state}`
     }
 
     if (oauthUrl) window.location.href = oauthUrl

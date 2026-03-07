@@ -37,8 +37,10 @@ export function LoginForm() {
       return
     }
     const redirectUri = `${window.location.origin}/api/v1/auth/callback/facebook/login`
-    const scope = "public_profile,pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,pages_read_user_content"
-    window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`
+    const scope = "public_profile,email,pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,pages_read_user_content,pages_manage_engagement"
+    const state = crypto.randomUUID()
+    sessionStorage.setItem("fb_oauth_state", state)
+    window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code&state=${state}`
   }
 
   const handleTikTokLogin = () => {
@@ -61,8 +63,10 @@ export function LoginForm() {
       return
     }
     const redirectUri = `${window.location.origin}/api/v1/auth/callback/instagram/login`
-    const scope = "public_profile,pages_show_list,pages_read_engagement,instagram_basic,instagram_content_publish,business_management"
-    window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`
+    const scope = "public_profile,email,pages_show_list,pages_read_engagement,pages_manage_metadata,instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights,instagram_manage_messages,business_management"
+    const state = crypto.randomUUID()
+    sessionStorage.setItem("ig_oauth_state", state)
+    window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code&state=${state}`
   }
 
   const handleYouTubeLogin = () => {
@@ -81,6 +85,8 @@ export function LoginForm() {
       "https://www.googleapis.com/auth/youtube.readonly",
       "https://www.googleapis.com/auth/yt-analytics.readonly",
     ].join(" ")
+    const state = crypto.randomUUID()
+    sessionStorage.setItem("yt_oauth_state", state)
     window.location.href =
       `https://accounts.google.com/o/oauth2/v2/auth` +
       `?client_id=${encodeURIComponent(clientId)}` +
@@ -88,47 +94,28 @@ export function LoginForm() {
       `&response_type=code` +
       `&scope=${encodeURIComponent(scope)}` +
       `&access_type=offline` +
-      `&prompt=consent`
+      `&prompt=consent` +
+      `&state=${state}`
   }
 
   return (
     <div className="space-y-4">
-      <Button
-        type="button"
-        variant="outline"
-        className="w-full h-11"
-        onClick={handleFacebookLogin}
-      >
+      <Button type="button" variant="outline" className="w-full h-11" onClick={handleFacebookLogin}>
         <PlatformIcon platform="facebook" size={20} className="mr-2 rounded" />
         Continue with Facebook
       </Button>
 
-      <Button
-        type="button"
-        variant="outline"
-        className="w-full h-11"
-        onClick={handleTikTokLogin}
-      >
+      <Button type="button" variant="outline" className="w-full h-11" onClick={handleTikTokLogin}>
         <PlatformIcon platform="tiktok" size={20} className="mr-2 rounded" />
         Continue with TikTok
       </Button>
 
-      <Button
-        type="button"
-        variant="outline"
-        className="w-full h-11"
-        onClick={handleInstagramLogin}
-      >
+      <Button type="button" variant="outline" className="w-full h-11" onClick={handleInstagramLogin}>
         <PlatformIcon platform="instagram" size={20} className="mr-2 rounded" />
         Continue with Instagram
       </Button>
 
-      <Button
-        type="button"
-        variant="outline"
-        className="w-full h-11"
-        onClick={handleYouTubeLogin}
-      >
+      <Button type="button" variant="outline" className="w-full h-11" onClick={handleYouTubeLogin}>
         <PlatformIcon platform="youtube" size={20} className="mr-2 rounded" />
         Continue with YouTube
       </Button>
@@ -144,9 +131,7 @@ export function LoginForm() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
-          <p className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">
-            {error}
-          </p>
+          <p className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">{error}</p>
         )}
         <div className="space-y-2">
           <Label htmlFor="email">Email</Label>

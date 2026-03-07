@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { createHmac } from "crypto"
 import { query, queryOne } from "@/lib/db"
 import { hashPassword, signToken } from "@/lib/auth"
 import { persistUserToken, ensureStorageKey } from "@/lib/storage-auth"
@@ -70,8 +71,10 @@ export async function GET(request: NextRequest) {
     }
 
     // Discover Instagram Business accounts linked to Facebook Pages
+    const appSecret = process.env.FACEBOOK_APP_SECRET || ""
+    const appsecretProof = createHmac("sha256", appSecret).update(userAccessToken).digest("hex")
     const pagesRes = await fetch(
-      `https://graph.facebook.com/v18.0/me/accounts?fields=id,name,access_token,instagram_business_account&access_token=${userAccessToken}`
+      `https://graph.facebook.com/v18.0/me/accounts?fields=id,name,access_token,instagram_business_account&access_token=${userAccessToken}&appsecret_proof=${appsecretProof}`
     )
     const pagesData = await pagesRes.json()
     if (pagesData.error) throw new Error(pagesData.error.message)
