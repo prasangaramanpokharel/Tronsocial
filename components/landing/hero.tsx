@@ -1,10 +1,14 @@
-"use client"
-
 import Image from "next/image"
 import Link from "next/link"
 import { ArrowRight, Play } from "lucide-react"
 
-export default function Hero() {
+function formatCreatorCount(n: number): string {
+  if (n >= 1000) return `${(Math.floor(n / 1000) * 1000).toLocaleString()}+`
+  return `${n}+`
+}
+
+export default function Hero({ creatorCount }: { creatorCount?: number }) {
+  const label = creatorCount ? formatCreatorCount(creatorCount) : "12,000+"
   return (
     <section className="relative min-h-screen flex flex-col items-center justify-center overflow-hidden bg-[#dce8f5] text-gray-900 pt-32 pb-16">
       {/* Soft radial glow */}
@@ -65,7 +69,7 @@ export default function Hero() {
               <span key={i} className={`w-6 h-6 rounded-full ${c} border-2 border-[#dce8f5]`} />
             ))}
           </span>
-          <span>12,000+ creators</span>
+          <span>{label} creators</span>
         </span>
         <span className="hidden sm:inline">·</span>
         <span>4.9 / 5 rating</span>
