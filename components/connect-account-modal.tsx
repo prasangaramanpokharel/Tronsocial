@@ -50,7 +50,7 @@ const platformConfig: Record<
     name: "TikTok",
     description: "Connect your TikTok account to schedule videos and view analytics.",
     permissions: ["Upload videos", "View analytics", "Manage account"],
-    comingSoon: true,
+    comingSoon: false,
     gradientFrom: "from-gray-800",
     gradientTo: "to-black",
   },
@@ -112,8 +112,10 @@ export function ConnectAccountModal({
         return
       }
       const redirectUri = `${window.location.origin}/api/v1/auth/callback/tiktok`
-      const scope = "user.info.basic,video.list,video.publish"
-      oauthUrl = `https://www.tiktok.com/v2/auth/authorize/?client_key=${clientKey}&response_type=code&scope=${encodeURIComponent(scope)}&redirect_uri=${encodeURIComponent(redirectUri)}`
+      const scope = "user.info.basic,user.info.profile,user.info.stats,video.list,video.upload,video.publish"
+      const state = crypto.randomUUID()
+      sessionStorage.setItem("tiktok_oauth_state", state)
+      oauthUrl = `https://www.tiktok.com/v2/auth/authorize/?client_key=${clientKey}&response_type=code&scope=${encodeURIComponent(scope)}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}`
     } else if (selectedPlatform === "youtube") {
       const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
       if (!clientId) {
@@ -246,6 +248,32 @@ export function ConnectAccountModal({
                 <code className="block bg-amber-500/10 rounded px-2 py-1 font-mono text-[11px] break-all select-all">
                   {typeof window !== "undefined" ? window.location.origin : "http://localhost:3000"}
                   /api/v1/auth/callback/{selectedPlatform}
+                </code>
+              </div>
+            </div>
+          )}
+
+          {/* TikTok developer setup note */}
+          {selectedPlatform === "tiktok" && (
+            <div className="flex items-start gap-2 text-xs bg-amber-500/10 border border-amber-500/25 rounded-lg p-3">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-600" />
+              <div className="space-y-1 text-amber-800 dark:text-amber-300">
+                <p className="font-semibold">Developer setup required</p>
+                <p>
+                  In your{" "}
+                  <a
+                    href="https://developers.tiktok.com/apps"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-2 hover:no-underline"
+                  >
+                    TikTok Developer Portal
+                  </a>
+                  , under <strong>Login Kit &gt; Redirect URI (Web)</strong>, add:
+                </p>
+                <code className="block bg-amber-500/10 rounded px-2 py-1 font-mono text-[11px] break-all select-all">
+                  {typeof window !== "undefined" ? window.location.origin : "http://localhost:3000"}
+                  /api/v1/auth/callback/tiktok
                 </code>
               </div>
             </div>

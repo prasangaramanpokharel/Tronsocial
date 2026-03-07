@@ -29,6 +29,7 @@ export async function GET(request: NextRequest) {
   try {
     const redirectUri = `${appUrl}/api/v1/auth/callback/tiktok/login`
 
+    // Exchange code for access token
     const tokenRes = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -48,15 +49,12 @@ export async function GET(request: NextRequest) {
     const tokenExpiresAt: Date | null = tokenData.expires_in
       ? new Date(Date.now() + Number(tokenData.expires_in) * 1000)
       : null
-
-    // open_id is returned in the token response itself
     const tiktokOpenId: string = tokenData.open_id
 
+    // Fetch TikTok profile
     const profileRes = await fetch(
-      "https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,display_name,avatar_url",
-      {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      }
+      "https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,display_name,avatar_url,follower_count",
+      { headers: { Authorization: `Bearer ${accessToken}` } }
     )
     const profileData = await profileRes.json()
     if (profileData.error && profileData.error.code !== "ok") {
@@ -67,11 +65,23 @@ export async function GET(request: NextRequest) {
     const tiktokId: string = userData?.open_id || tiktokOpenId
     const tiktokUsername: string = userData?.display_name || `tiktok_${tiktokId}`
     const tiktokAvatar: string | null = userData?.avatar_url || null
+    const followersCount: number = userData?.follower_count || 0
+    const accountId = `tiktok_${tiktokId}`
 
-    let user = await queryOne<{ id: string; email: string; name: string; avatar_url: string | null; role: string }>(
-      "SELECT id, email, name, avatar_url, role FROM users WHERE email LIKE $1",
-      [`%tiktok_${tiktokId}%`]
+    // Find existing account → get its user, or find/create user by TikTok email pattern
+    const existingAccount = await queryOne<{ user_id: string }>(
+      "SELECT user_id FROM social_accounts WHERE account_id = $1",
+      [accountId]
     )
+
+    let user: { id: string; email: string; name: string; avatar_url: string | null; role: string } | null = null
+
+    if (existingAccount) {
+      user = await queryOne<{ id: string; email: string; name: string; avatar_url: string | null; role: string }>(
+        "SELECT id, email, name, avatar_url, role FROM users WHERE id = $1",
+        [existingAccount.user_id]
+      )
+    }
 
     if (!user) {
       const email = `tiktok_${tiktokId}@vibesocial.app`
@@ -88,18 +98,21 @@ export async function GET(request: NextRequest) {
       user = rows[0]
     }
 
+    // Upsert social account — always link to the current user
     await query(
-      `INSERT INTO social_accounts (user_id, account_id, platform, username, display_name, avatar_url, access_token, refresh_token, token_expires_at, connection_status)
-       VALUES ($1, $2, 'tiktok', $3, $4, $5, $6, $7, $8, 'connected')
+      `INSERT INTO social_accounts (user_id, account_id, platform, username, display_name, avatar_url, followers_count, access_token, refresh_token, token_expires_at, connection_status)
+       VALUES ($1, $2, 'tiktok', $3, $4, $5, $6, $7, $8, $9, 'connected')
        ON CONFLICT (account_id) DO UPDATE SET
+         user_id = EXCLUDED.user_id,
          access_token = EXCLUDED.access_token,
          refresh_token = EXCLUDED.refresh_token,
          token_expires_at = EXCLUDED.token_expires_at,
          display_name = EXCLUDED.display_name,
-         avatar_url = COALESCE(social_accounts.avatar_url, EXCLUDED.avatar_url),
+         followers_count = EXCLUDED.followers_count,
+         avatar_url = COALESCE(EXCLUDED.avatar_url, social_accounts.avatar_url),
          connection_status = 'connected',
          last_synced_at = NOW()`,
-      [user.id, `tiktok_${tiktokId}`, tiktokUsername, tiktokUsername, tiktokAvatar, accessToken, refreshToken, tokenExpiresAt]
+      [user.id, accountId, tiktokUsername, tiktokUsername, tiktokAvatar, followersCount, accessToken, refreshToken, tokenExpiresAt]
     )
 
     const jwtToken = await signToken({
@@ -110,7 +123,6 @@ export async function GET(request: NextRequest) {
       avatarUrl: user.avatar_url ?? undefined,
     })
 
-    // Persist latest token and provision storage key
     await Promise.all([
       persistUserToken(user.id, jwtToken),
       ensureStorageKey(user.id),
@@ -132,3 +144,4 @@ export async function GET(request: NextRequest) {
     )
   }
 }
+
