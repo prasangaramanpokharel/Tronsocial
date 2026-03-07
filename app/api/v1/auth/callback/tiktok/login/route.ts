@@ -51,9 +51,9 @@ export async function GET(request: NextRequest) {
       : null
     const tiktokOpenId: string = tokenData.open_id
 
-    // Fetch TikTok profile
+    // Fetch TikTok profile (user.info.basic + user.info.stats scopes)
     const profileRes = await fetch(
-      "https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,display_name,avatar_url",
+      "https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,display_name,avatar_url,follower_count,following_count",
       { headers: { Authorization: `Bearer ${accessToken}` } }
     )
     const profileData = await profileRes.json()

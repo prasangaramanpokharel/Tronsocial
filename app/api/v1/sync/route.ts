@@ -96,6 +96,14 @@ async function syncAccountAnalytics(account: SocialAccountRow): Promise<void> {
     ]
   )
 
+  // Keep social_accounts.followers_count in sync with latest fetched value
+  if (followersCount > 0) {
+    await query(
+      `UPDATE social_accounts SET followers_count = $1, last_synced_at = NOW() WHERE account_id = $2`,
+      [followersCount, account.account_id]
+    )
+  }
+
   // Sync per-post stats when the adapter supports it (currently Facebook)
   if (typeof adapter.fetchPagePosts === "function") {
     try {
