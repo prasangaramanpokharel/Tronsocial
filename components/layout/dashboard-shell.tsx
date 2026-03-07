@@ -3,7 +3,7 @@
 import Link from "next/link"
 import NextImage from "next/image"
 import { usePathname } from "next/navigation"
-import { Bell, Plus, Search, UserRound } from "lucide-react"
+import { Bell, Plus, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ThemeToggle } from "@/components/theme-toggle"
@@ -46,6 +46,9 @@ function useBreadcrumbs() {
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { user } = useAuth()
   const crumbs = useBreadcrumbs()
+  const initials = user?.name
+    ? user.name.split(" ").filter(Boolean).slice(0, 2).map((n) => n[0].toUpperCase()).join("")
+    : "?"
 
   return (
     <div className="flex flex-1 flex-col h-screen overflow-hidden">
@@ -121,9 +124,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                          height={28}
                          className="h-7 w-7 rounded-full object-cover"
                        />
-                      ) : (
-                        <UserRound className="h-4 w-4 text-primary-foreground" />
-                      )}
+                       ) : (
+                         <span className="text-[10px] font-bold text-primary-foreground">{initials}</span>
+                       )}
                    </div>
                  </Link>
               </TooltipTrigger>
