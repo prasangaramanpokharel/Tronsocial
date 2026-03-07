@@ -6,7 +6,7 @@ export default function LoginPage() {
     <div className="space-y-6">
       <AuthHeader
         title="Welcome back"
-        subtitle="Sign in to your SocialMate account"
+        subtitle="Sign in to your SMMAssistant account"
       />
       <LoginForm />
       <p className="text-center text-sm text-muted-foreground">

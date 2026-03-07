@@ -47,19 +47,32 @@ export async function GET(request: NextRequest) {
           account.page_id ?? undefined
         )
 
-        const externalIds = postIdsByAccount[account.account_id] || []
+        const dbPostIds = postIdsByAccount[account.account_id] || []
 
-        const commentResults = await Promise.all(
-          externalIds.map((postId) =>
-            adapter.fetchComments(postId).catch(() => [] as Comment[])
+        if (account.platform === "instagram") {
+          const igAdapter = adapter as import("@/services/api/adapters/InstagramAdapter").InstagramAdapter
+          const [comments, messages] = await Promise.all([
+            igAdapter.fetchAllComments(dbPostIds).catch(() => [] as Comment[]),
+            igAdapter.fetchMessages().catch(() => [] as Message[]),
+          ])
+          allComments.push(...comments)
+          allMessages.push(...messages)
+        } else {
+          const commentResults = await Promise.all(
+            dbPostIds.map((postId) =>
+              adapter.fetchComments(postId)
+                .then((cs) => cs.map((c) => ({ ...c, accountId: account.account_id })))
+                .catch(() => [] as Comment[])
+            )
           )
-        )
-        for (const batch of commentResults) allComments.push(...batch)
+          for (const batch of commentResults) allComments.push(...batch)
 
-        const messages = await adapter.fetchMessages().catch(() => [] as Message[])
-        allMessages.push(...messages)
+          const messages = await adapter.fetchMessages()
+            .then((ms) => ms.map((m) => ({ ...m, accountId: account.account_id })))
+            .catch(() => [] as Message[])
+          allMessages.push(...messages)
+        }
       } catch {
-        // skip accounts that fail entirely
       }
     })
   )

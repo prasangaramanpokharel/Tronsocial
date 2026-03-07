@@ -88,10 +88,18 @@ export async function executePost(postId: string): Promise<ExecuteResult> {
     )
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
+    const cronHeaders = { "x-cron-secret": process.env.CRON_SECRET || "" }
     fetch(`${appUrl}/api/v1/cron/sync-stats`, {
       method: "POST",
-      headers: { "x-cron-secret": process.env.CRON_SECRET || "" },
-    }).catch(() => undefined)
+      headers: cronHeaders,
+    })
+      .then(() =>
+        fetch(`${appUrl}/api/v1/cron/sync-analytics`, {
+          method: "POST",
+          headers: cronHeaders,
+        })
+      )
+      .catch(() => undefined)
 
     return { postId, status: "published", externalId: lastExternalId }
   } catch (err) {

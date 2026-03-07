@@ -124,7 +124,7 @@ export async function POST(req: NextRequest) {
      JOIN social_accounts sa ON sa.account_id = ANY(p.account_ids)
      WHERE p.status = 'published'
        AND p.external_id IS NOT NULL
-        AND p.platform IN ('facebook', 'instagram', 'tiktok')
+        AND p.platform IN ('facebook', 'instagram', 'tiktok', 'youtube')
        AND p.published_at >= NOW() - INTERVAL '90 days'
      ORDER BY p.published_at DESC
      LIMIT 200`

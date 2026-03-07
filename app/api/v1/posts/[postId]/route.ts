@@ -45,7 +45,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return NextResponse.json({ message: "Published posts cannot be edited" }, { status: 400 })
   }
 
-  const body: { content?: string; scheduledAt?: string | null; mediaUrls?: string[] } = await request.json()
+  const body: { content?: string; scheduledAt?: string | null; mediaUrls?: string[]; status?: string } = await request.json()
 
   const fields: string[] = []
   const values: unknown[] = []
@@ -61,6 +61,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (body.mediaUrls !== undefined) {
     fields.push(`media_urls = $${values.length + 1}`)
     values.push(body.mediaUrls)
+  }
+  if (body.status === "scheduled" && existing.status === "failed") {
+    fields.push(`status = $${values.length + 1}`)
+    values.push("scheduled")
+    fields.push(`error_message = NULL`)
   }
 
   if (fields.length === 0) {

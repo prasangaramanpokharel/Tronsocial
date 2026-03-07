@@ -5,7 +5,6 @@ import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 
 /**
- * Refreshes a Google/YouTube OAuth access token using the stored refresh token.
  * Returns the new access token and its expiry ISO string, or null if refresh fails.
  */
 async function refreshGoogleToken(
@@ -121,7 +120,11 @@ export async function POST(request: NextRequest) {
           }
         }
 
-        const adapter = AdapterFactory.getAdapter(platform, accessToken, accountId)
+        const adapter = AdapterFactory.getAdapter(platform, accessToken, accountId,
+          // For Facebook, the accountId format is "facebook_{pageId}" — extract and pass the pageId
+          // so the adapter posts to the correct Page endpoint instead of /me/feed.
+          platform === "facebook" ? accountId.split("_").slice(1).join("_") : undefined
+        )
 
         // Call adapter to publish / schedule the post
         const response = await adapter.schedulePost({
@@ -157,6 +160,25 @@ export async function POST(request: NextRequest) {
               isScheduled ? null : new Date().toISOString(),
             ]
           )
+
+          // Fire-and-forget: trigger stats + analytics sync after an immediate publish
+          if (!isScheduled && process.env.CRON_SECRET) {
+            const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
+            const cronHeaders = {
+              "x-cron-secret": process.env.CRON_SECRET,
+            }
+            fetch(`${appUrl}/api/v1/cron/sync-stats`, {
+              method: "POST",
+              headers: cronHeaders,
+            })
+              .then(() =>
+                fetch(`${appUrl}/api/v1/cron/sync-analytics`, {
+                  method: "POST",
+                  headers: cronHeaders,
+                })
+              )
+              .catch(() => undefined)
+          }
         } catch (dbErr) {
           // DB persistence failure should not fail the overall response
           console.error("[publish] Failed to persist post to DB:", dbErr)

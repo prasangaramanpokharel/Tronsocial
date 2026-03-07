@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "skills": {
+    "social-content": {
+      "source": "coreyhaines31/marketingskills",
+      "sourceType": "github",
+      "computedHash": "9ed34ccfb465a526f2a737129c933a1054985932e64d0055dfd74ed645d86f88"
+    }
+  }
+}

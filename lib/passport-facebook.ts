@@ -1,19 +1,4 @@
-/**
- * passport-facebook strategy helper
- *
- * Wraps FacebookStrategy so it can be called directly inside Next.js App
- * Router route handlers without Express or a session store.
- *
- * Two functions are exported:
- *
- *   exchangeFacebookCode(code, redirectUri)
- *     → trades the OAuth code for { accessToken, refreshToken, profile }
- *
- *   getFacebookPages(accessToken)
- *     → fetches the user's Facebook Pages via Graph API
- */
-
-import { Strategy as FacebookStrategy } from "passport-facebook"
+import { createHmac } from "crypto"
 
 export interface FacebookProfile {
   id: string
@@ -37,76 +22,79 @@ export interface FacebookAuthResult {
 }
 
 /**
- * Exchange an OAuth authorization code for tokens + profile using
- * passport-facebook's built-in OAuth2 machinery.
+ * Exchange an authorization code for an access token + user profile.
+ * Uses the Graph API directly — no passport.js strategy needed.
  */
-export function exchangeFacebookCode(
+export async function exchangeFacebookCode(
   code: string,
   redirectUri: string
 ): Promise<FacebookAuthResult> {
-  return new Promise((resolve, reject) => {
-    const clientID = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID
-    const clientSecret = process.env.FACEBOOK_APP_SECRET
+  const clientId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID
+  const clientSecret = process.env.FACEBOOK_APP_SECRET
 
-    if (!clientID || !clientSecret) {
-      return reject(new Error("Facebook app credentials not configured"))
-    }
+  if (!clientId || !clientSecret) {
+    throw new Error("Facebook app credentials not configured")
+  }
 
-    const strategy = new FacebookStrategy(
-      {
-        clientID,
-        clientSecret,
-        callbackURL: redirectUri,
-        profileFields: ["id", "displayName", "photos", "email"],
-        enableProof: true,
-      },
-      (accessToken, refreshToken, profile, done) => {
-        done(null, { accessToken, refreshToken, profile })
-      }
-    )
+  // Step 1: Exchange code for access token
+  const tokenUrl = new URL("https://graph.facebook.com/v18.0/oauth/access_token")
+  tokenUrl.searchParams.set("client_id", clientId)
+  tokenUrl.searchParams.set("client_secret", clientSecret)
+  tokenUrl.searchParams.set("redirect_uri", redirectUri)
+  tokenUrl.searchParams.set("code", code)
 
-    // Directly use the OAuth2 client embedded in the strategy to exchange the code
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const oauth2 = (strategy as any)._oauth2
+  const tokenRes = await fetch(tokenUrl.toString())
+  const tokenData = await tokenRes.json()
 
-    oauth2.getOAuthAccessToken(
-      code,
-      { grant_type: "authorization_code", redirect_uri: redirectUri },
-      (err: Error | null, accessToken: string, refreshToken: string) => {
-        if (err) return reject(new Error(err.message || "Token exchange failed"))
+  if (tokenData.error) {
+    throw new Error(tokenData.error.message || "Failed to exchange code for token")
+  }
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        strategy.userProfile(accessToken, (profileErr: unknown, profile: any) => {
-          if (profileErr) return reject(profileErr)
+  const accessToken: string = tokenData.access_token
+  if (!accessToken) throw new Error("No access_token in Facebook response")
 
-          const email: string | null =
-            (profile.emails && profile.emails[0]?.value) || null
-          const avatarUrl: string | null =
-            (profile.photos && profile.photos[0]?.value) || null
+  // Step 2: Get user profile
+  const appsecretProof = createHmac("sha256", clientSecret).update(accessToken).digest("hex")
 
-          resolve({
-            accessToken,
-            refreshToken: refreshToken || null,
-            profile: {
-              id: profile.id as string,
-              displayName: profile.displayName as string,
-              email,
-              avatarUrl,
-            },
-          })
-        })
-      }
-    )
-  })
+  const profileUrl = new URL("https://graph.facebook.com/v18.0/me")
+  profileUrl.searchParams.set("fields", "id,name,email,picture.type(large)")
+  profileUrl.searchParams.set("access_token", accessToken)
+  profileUrl.searchParams.set("appsecret_proof", appsecretProof)
+
+  const profileRes = await fetch(profileUrl.toString())
+  const profileData = await profileRes.json()
+
+  if (profileData.error) {
+    throw new Error(profileData.error.message || "Failed to fetch Facebook profile")
+  }
+
+  return {
+    accessToken,
+    refreshToken: null, // Facebook doesn't issue refresh tokens for standard OAuth
+    profile: {
+      id: profileData.id as string,
+      displayName: (profileData.name as string) || "",
+      email: (profileData.email as string | undefined) ?? null,
+      avatarUrl: (profileData.picture?.data?.url as string | undefined) ?? null,
+    },
+  }
 }
 
 /**
- * Fetch Facebook Pages owned by the authenticated user.
+ * Fetch all Facebook Pages managed by the user.
  */
 export async function getFacebookPages(accessToken: string): Promise<FacebookPage[]> {
-  const res = await fetch(
-    `https://graph.facebook.com/v18.0/me/accounts?fields=id,name,access_token,followers_count,picture.type(large)&access_token=${accessToken}`
-  )
+  const appSecret = process.env.FACEBOOK_APP_SECRET
+  if (!appSecret) throw new Error("FACEBOOK_APP_SECRET not configured")
+
+  const appsecretProof = createHmac("sha256", appSecret).update(accessToken).digest("hex")
+
+  const url = new URL("https://graph.facebook.com/v18.0/me/accounts")
+  url.searchParams.set("fields", "id,name,access_token,followers_count,picture.type(large)")
+  url.searchParams.set("access_token", accessToken)
+  url.searchParams.set("appsecret_proof", appsecretProof)
+
+  const res = await fetch(url.toString())
   const data = await res.json()
   if (data.error) throw new Error(data.error.message || "Failed to fetch Facebook pages")
 

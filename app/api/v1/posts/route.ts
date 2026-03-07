@@ -3,6 +3,7 @@ import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query, queryOne } from "@/lib/db"
 import { AdapterFactory } from "@/services/api/adapters"
 import type { PostData, PostResponse } from "@/types/social"
+import { checkPostLimit, hasFeature } from "@/lib/feature-gate"
 
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)
@@ -44,6 +45,72 @@ export async function POST(request: NextRequest) {
   }
   if (!body.accountIds || body.accountIds.length === 0) {
     return NextResponse.json({ message: "At least one account must be selected" }, { status: 400 })
+  }
+
+  const userId = payload.sub
+
+  // ── Feature gates ──────────────────────────────────────────────────────────
+
+  // Gate: scheduling requires post:schedule feature
+  if (body.scheduledAt && body.status !== "draft") {
+    const canSchedule = await hasFeature(userId, "post:schedule")
+    if (!canSchedule) {
+      return NextResponse.json(
+        {
+          message: "Scheduling posts requires a Pro plan or higher. Upgrade to unlock post scheduling.",
+          upgradeRequired: true,
+          feature: "post:schedule",
+        },
+        { status: 403 }
+      )
+    }
+  }
+
+  // Gate: multiple accounts requires accounts:multiple feature
+  if (body.accountIds.length > 1) {
+    const canMultiple = await hasFeature(userId, "accounts:multiple")
+    if (!canMultiple) {
+      return NextResponse.json(
+        {
+          message: "Posting to multiple accounts at once requires a Pro plan or higher.",
+          upgradeRequired: true,
+          feature: "accounts:multiple",
+        },
+        { status: 403 }
+      )
+    }
+  }
+
+  // Gate: media upload requires storage:upload feature
+  if (body.mediaUrls && body.mediaUrls.length > 0 && body.mediaSource === "local") {
+    const canUpload = await hasFeature(userId, "storage:upload")
+    if (!canUpload) {
+      return NextResponse.json(
+        {
+          message: "Uploading media files requires a Pro plan or higher.",
+          upgradeRequired: true,
+          feature: "storage:upload",
+        },
+        { status: 403 }
+      )
+    }
+  }
+
+  // Gate: monthly post limit (drafts don't count against limit)
+  if (body.status !== "draft") {
+    const limitCheck = await checkPostLimit(userId)
+    if (!limitCheck.allowed) {
+      return NextResponse.json(
+        {
+          message: `You've used ${limitCheck.used}/${limitCheck.limit} posts this month on the ${limitCheck.planName} plan. Upgrade to Pro for up to 500 posts per month.`,
+          upgradeRequired: true,
+          used: limitCheck.used,
+          limit: limitCheck.limit,
+          planName: limitCheck.planName,
+        },
+        { status: 429 }
+      )
+    }
   }
 
   const firstAccount = await queryOne<{ platform: string }>(

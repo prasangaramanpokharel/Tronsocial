@@ -1,21 +1,67 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
+import { Badge } from "@/components/ui/badge"
 import { useAuth } from "@/contexts/AuthContext"
 import { useAccounts } from "@/contexts/AccountsContext"
+import { usePlan } from "@/hooks/usePlan"
+import { Camera, PlugZap, Check, Crown, Users } from "lucide-react"
+import Link from "next/link"
+
+const PLAN_COLORS: Record<string, string> = {
+  Free: "bg-muted text-muted-foreground",
+  Pro: "bg-blue-500/15 text-blue-600",
+  Team: "bg-purple-500/15 text-purple-600",
+}
+
+const PLAN_ICONS: Record<string, React.ElementType> = {
+  Free: PlugZap,
+  Pro: Crown,
+  Team: Users,
+}
+
+const PLANS = [
+  {
+    name: "Free",
+    price: "रू 0",
+    desc: "Perfect to get started",
+    features: ["5 posts/month", "1 account", "Basic analytics"],
+  },
+  {
+    name: "Pro",
+    price: "रू 2,599",
+    desc: "For serious creators",
+    features: ["500 posts/month", "10 accounts", "Schedule posts", "Advanced analytics", "Media uploads"],
+    highlight: true,
+  },
+  {
+    name: "Team",
+    price: "रू 6,699",
+    desc: "For growing teams",
+    features: ["5,000 posts/month", "50 accounts", "All Pro features", "Team collaboration", "Priority support"],
+  },
+]
 
 export default function SettingsPage() {
   const { user, refreshUser } = useAuth()
   const { accounts } = useAccounts()
+  const { plan, usage, isLoading: planLoading, refresh: refreshPlan } = usePlan()
 
+  // Profile
   const [name, setName] = useState("")
   const [savingProfile, setSavingProfile] = useState(false)
   const [profileMsg, setProfileMsg] = useState("")
 
+  // Avatar
+  const [avatarUploading, setAvatarUploading] = useState(false)
+  const [avatarMsg, setAvatarMsg] = useState("")
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  // Password
   const [currentPassword, setCurrentPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
@@ -44,6 +90,31 @@ export default function SettingsPage() {
       }
     } finally {
       setSavingProfile(false)
+    }
+  }
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (file.size > 2 * 1024 * 1024) {
+      setAvatarMsg("File must be under 2MB.")
+      return
+    }
+    setAvatarUploading(true)
+    setAvatarMsg("")
+    try {
+      const form = new FormData()
+      form.append("avatar", file)
+      const res = await fetch("/api/v1/auth/me/avatar", { method: "POST", body: form })
+      if (res.ok) {
+        await refreshUser()
+        setAvatarMsg("Avatar updated.")
+      } else {
+        const data = await res.json().catch(() => ({}))
+        setAvatarMsg(data.message || "Upload failed.")
+      }
+    } finally {
+      setAvatarUploading(false)
     }
   }
 
@@ -79,24 +150,83 @@ export default function SettingsPage() {
   }
 
   const connectedCount = accounts.filter((a) => a.connectionStatus === "connected").length
+  const planName = plan?.name ?? "Free"
+  const planColorClass = PLAN_COLORS[planName] ?? PLAN_COLORS.Free
+  const PlanIcon = PLAN_ICONS[planName] ?? PlugZap
+  const postLimit = plan?.postLimit ?? 5
+  const scheduledLimit = plan?.scheduledLimit ?? 0
+  const accountLimit = plan?.accountLimit ?? 1
+  const postsUsed = usage?.postsThisMonth ?? 0
+  const scheduledUsed = usage?.scheduledPosts ?? 0
+  const usagePct = postLimit > 0 ? Math.min(100, Math.round((postsUsed / postLimit) * 100)) : 0
+
+  const initials = user?.name
+    ? user.name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)
+    : "?"
 
   return (
     <div className="p-6 space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Settings</h1>
         <p className="text-muted-foreground text-sm mt-0.5">
-          Manage your account settings and preferences
+          Manage your account, billing, and preferences
         </p>
       </div>
 
-      <div className="grid gap-6 max-w-2xl">
-        {/* Profile */}
+      <div className="grid gap-6">
+
+        {/* ── Profile with avatar ─────────────────────────────────────── */}
         <Card>
           <CardHeader>
             <CardTitle>Profile</CardTitle>
-            <CardDescription>Update your personal information</CardDescription>
+            <CardDescription>Update your personal information and photo</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-5">
+            {/* Avatar */}
+            <div className="flex items-center gap-4">
+              <div className="relative group">
+                <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden ring-2 ring-border">
+                  {user?.avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={user.avatarUrl} alt={user.name} className="h-16 w-16 object-cover" />
+                  ) : (
+                    <span className="text-xl font-bold text-primary">{initials}</span>
+                  )}
+                </div>
+                <button
+                  onClick={() => fileRef.current?.click()}
+                  disabled={avatarUploading}
+                  className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"
+                  title="Change avatar"
+                >
+                  <Camera className="size-5 text-white" />
+                </button>
+              </div>
+              <div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={avatarUploading}
+                >
+                  {avatarUploading ? "Uploading..." : "Change Photo"}
+                </Button>
+                <p className="text-xs text-muted-foreground mt-1">JPG, PNG or WebP — max 2MB</p>
+                {avatarMsg && (
+                  <p className={`text-xs mt-1 ${avatarMsg.includes("updated") ? "text-primary" : "text-destructive"}`}>
+                    {avatarMsg}
+                  </p>
+                )}
+              </div>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={handleAvatarChange}
+              />
+            </div>
+
             <div className="space-y-2">
               <Label htmlFor="name">Name</Label>
               <Input
@@ -124,7 +254,189 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
-        {/* Change password */}
+        {/* ── Plan & Usage ────────────────────────────────────────────── */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Subscription &amp; Billing</CardTitle>
+                <CardDescription>Your current plan and usage</CardDescription>
+              </div>
+              <Badge className={`${planColorClass} border-0 gap-1`}>
+                <PlanIcon className="size-3" />
+                {planName}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {planLoading ? (
+              <div className="space-y-2">
+                <div className="h-4 rounded bg-muted animate-pulse w-1/2" />
+                <div className="h-3 rounded bg-muted animate-pulse w-3/4" />
+              </div>
+            ) : (
+              <>
+                {/* Usage bars */}
+                <div className="space-y-4">
+                  {/* Posts */}
+                  <div>
+                    <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
+                      <span className="font-medium text-foreground">Posts this month</span>
+                      <span>{postsUsed} / {postLimit === 999999 ? "Unlimited" : postLimit}</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-muted overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          usagePct >= 90 ? "bg-destructive" : usagePct >= 70 ? "bg-orange-500" : "bg-primary"
+                        }`}
+                        style={{ width: `${usagePct}%` }}
+                      />
+                    </div>
+                    {usagePct >= 90 && (
+                      <p className="text-xs text-destructive mt-1">
+                        You&apos;re almost at your limit. Upgrade to keep posting.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Scheduled */}
+                  {scheduledLimit > 0 && (
+                    <div>
+                      <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
+                        <span className="font-medium text-foreground">Scheduled posts</span>
+                        <span>{scheduledUsed} / {scheduledLimit === 999999 ? "Unlimited" : scheduledLimit}</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-muted overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-primary transition-all"
+                          style={{ width: `${scheduledLimit > 0 ? Math.min(100, Math.round((scheduledUsed / scheduledLimit) * 100)) : 0}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Accounts */}
+                  <div>
+                    <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
+                      <span className="font-medium text-foreground">Connected accounts</span>
+                      <span>{connectedCount} / {accountLimit === 999999 ? "Unlimited" : accountLimit}</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-muted overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-primary transition-all"
+                        style={{ width: `${accountLimit > 0 ? Math.min(100, Math.round((connectedCount / accountLimit) * 100)) : 0}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Plan price */}
+                <div className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-4 py-3">
+                  <div>
+                    <p className="text-sm font-medium">{planName} Plan</p>
+                    <p className="text-xs text-muted-foreground">
+                      {plan ? `रू ${plan.price.toLocaleString()}/month` : "Free forever"}
+                    </p>
+                  </div>
+                  {planName !== "Team" && (
+                    <Button
+                      size="sm"
+                      variant={planName === "Free" ? "default" : "outline"}
+                      asChild
+                    >
+                      <Link href="/dashboard/settings">
+                        <PlugZap className="size-3.5" />
+                        {planName === "Free" ? "Upgrade" : "Change Plan"}
+                      </Link>
+                    </Button>
+                  )}
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* ── Upgrade CTA — only for Free/Pro ─────────────────────────── */}
+        {!planLoading && planName !== "Team" && (
+          <Card className="border-primary/30 bg-primary/5">
+            <CardContent className="pt-6">
+              <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+                <div className="flex-1">
+                  <p className="font-semibold text-sm">
+                    {planName === "Free" ? "Unlock all features with Pro" : "Need more? Upgrade to Team"}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {planName === "Free"
+                      ? "Schedule posts, upload media, and connect up to 10 accounts."
+                      : "Collaborate with your team and scale to 5,000 posts/month."}
+                  </p>
+                </div>
+                <Button size="sm" asChild>
+                  <Link href="/dashboard/settings">
+                    <Crown className="size-3.5" />
+                    {planName === "Free" ? "Try Pro — रू 2,599/mo" : "Try Team — रू 6,699/mo"}
+                  </Link>
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* ── Plans comparison ─────────────────────────────────────────── */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Available Plans</CardTitle>
+            <CardDescription>Choose the plan that fits your needs</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {PLANS.map((p) => {
+                const isCurrent = p.name === planName
+                return (
+                  <div
+                    key={p.name}
+                    className={`rounded-xl border p-4 space-y-3 ${
+                      isCurrent
+                        ? "border-primary bg-primary/5"
+                        : p.highlight
+                        ? "border-blue-300 bg-blue-50/50 dark:bg-blue-950/20"
+                        : "border-border"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-0.5">
+                        <p className="font-semibold text-sm">{p.name}</p>
+                        {isCurrent && (
+                          <Badge variant="outline" className="text-[10px] px-1.5 py-0.5 border-primary text-primary">
+                            Current
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-lg font-bold">{p.price}<span className="text-xs font-normal text-muted-foreground">/mo</span></p>
+                      <p className="text-xs text-muted-foreground">{p.desc}</p>
+                    </div>
+                    <ul className="space-y-1">
+                      {p.features.map((f) => (
+                        <li key={f} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Check className="size-3 text-primary shrink-0" />
+                          {f}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )
+              })}
+            </div>
+            <p className="text-xs text-muted-foreground mt-3 text-center">
+              To upgrade, contact{" "}
+              <a href="mailto:support@smmassistant.io" className="underline underline-offset-2">
+                support@smmassistant.io
+              </a>
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* ── Change password ──────────────────────────────────────────── */}
         <Card>
           <CardHeader>
             <CardTitle>Change Password</CardTitle>
@@ -179,11 +491,11 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
-        {/* Account summary */}
+        {/* ── Account summary ──────────────────────────────────────────── */}
         <Card>
           <CardHeader>
             <CardTitle>Account Summary</CardTitle>
-            <CardDescription>Overview of your connected platforms</CardDescription>
+            <CardDescription>Overview of your account</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
             <div className="flex items-center justify-between">
@@ -194,10 +506,16 @@ export default function SettingsPage() {
               <span className="text-sm">Account role</span>
               <span className="font-semibold capitalize">{user?.role ?? "—"}</span>
             </div>
+            <div className="flex items-center justify-between">
+              <span className="text-sm">Member since</span>
+              <span className="font-semibold text-sm">
+                {user ? new Date((user as { createdAt?: string }).createdAt ?? Date.now()).toLocaleDateString() : "—"}
+              </span>
+            </div>
           </CardContent>
         </Card>
 
-        {/* Danger zone */}
+        {/* ── Danger zone ──────────────────────────────────────────────── */}
         <Card>
           <CardHeader>
             <CardTitle>Danger Zone</CardTitle>
@@ -205,7 +523,11 @@ export default function SettingsPage() {
           </CardHeader>
           <CardContent>
             <p className="text-sm text-muted-foreground mb-4">
-              To delete your account, please contact support.
+              To delete your account, please contact{" "}
+              <a href="mailto:support@smmassistant.io" className="underline underline-offset-2">
+                support@smmassistant.io
+              </a>
+              .
             </p>
             <Button variant="destructive" disabled>
               Delete Account

@@ -3,6 +3,12 @@ import * as fs from "fs"
 import * as path from "path"
 
 const DROP_SQL = `
+  DROP TABLE IF EXISTS ticket_assignments CASCADE;
+  DROP TABLE IF EXISTS tickets CASCADE;
+  DROP TABLE IF EXISTS subscription_enrollments CASCADE;
+  DROP TABLE IF EXISTS subscription_features CASCADE;
+  DROP TABLE IF EXISTS features CASCADE;
+  DROP TABLE IF EXISTS subscriptions CASCADE;
   DROP TABLE IF EXISTS storage_keys CASCADE;
   DROP TABLE IF EXISTS user_tokens CASCADE;
   DROP TABLE IF EXISTS post_stats CASCADE;
@@ -12,7 +18,21 @@ const DROP_SQL = `
   DROP TABLE IF EXISTS users CASCADE;
 `
 
-const TABLES = ["users", "social_accounts", "posts", "post_stats", "account_analytics", "user_tokens", "storage_keys"]
+const TABLES = [
+  "users",
+  "social_accounts",
+  "posts",
+  "post_stats",
+  "account_analytics",
+  "user_tokens",
+  "storage_keys",
+  "subscriptions",
+  "features",
+  "subscription_features",
+  "subscription_enrollments",
+  "tickets",
+  "ticket_assignments",
+]
 
 async function getClient(): Promise<Client> {
   const client = new Client({
@@ -40,36 +60,20 @@ async function runMigrate(clean: boolean) {
       console.log("done")
     }
 
-    const statements = schema
-      .split(";")
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0)
-
-    let passed = 0
-    let failed = 0
-
-    for (const stmt of statements) {
-      const label = stmt.replace(/\s+/g, " ").slice(0, 72)
-      try {
-        await client.query(stmt)
-        console.log(`  \x1b[32m✓\x1b[0m ${label}`)
-        passed++
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err)
-        console.log(`  \x1b[31m✗\x1b[0m ${label}`)
-        console.log(`    \x1b[31m${msg}\x1b[0m`)
-        failed++
-      }
+    // Execute the entire schema as one query so that DO $$ ... $$ blocks
+    // (which contain internal semicolons) are never incorrectly split.
+    try {
+      await client.query(schema)
+      console.log(`  \x1b[32m✓\x1b[0m Schema applied successfully`)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      console.log(`  \x1b[31m✗\x1b[0m Schema apply failed`)
+      console.log(`    \x1b[31m${msg}\x1b[0m`)
+      process.exit(1)
     }
 
     console.log("")
-    if (failed > 0) {
-      console.log(`  Results: \x1b[32m${passed} passed\x1b[0m, \x1b[31m${failed} failed\x1b[0m`)
-    } else {
-      console.log(`  Results: \x1b[32m${passed} passed\x1b[0m, ${failed} failed`)
-    }
-
-    if (failed > 0) process.exit(1)
+    console.log(`  Results: \x1b[32m1 passed\x1b[0m, 0 failed`)
   } finally {
     await client.end()
   }

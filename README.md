@@ -1,267 +1,282 @@
-# Vibe Social - Multi-Tenant Social Media Management Platform
+# Vibe Social
 
-A modern, production-ready social media management SaaS platform built with Next.js. Users connect their Facebook Pages, Instagram accounts, and TikTok profiles through **your platform's OAuth integration** to schedule, post, and analyze content.
+All-in-one social media management platform. Schedule, publish, and analyze content across Instagram, TikTok, YouTube, and Facebook from a single dashboard.
 
-## 🎯 Platform Architecture
-
-**Multi-Tenant SaaS Model:**
-- **YOU** (platform owner) create ONE Facebook App
-- **ALL USERS** connect through your app via OAuth
-- Users **do NOT** need their own API credentials
-- Each user manages their own connected social accounts
-- Similar to Buffer, Hootsuite, Later, etc.
-
-📖 **[Read Full Architecture Documentation →](./ARCHITECTURE.md)**
-
-## Features
-
-### Core Functionality
-
-- **Multi-Platform Support**: Manage Facebook, Instagram, and TikTok from one dashboard
-- **Post Composer**: Create and schedule posts with media upload and multi-platform targeting
-- **Content Scheduler**: Calendar and timeline views for managing scheduled content
-- **Analytics Dashboard**: Track engagement, reach, and performance metrics across platforms
-- **Engagement Inbox**: Unified inbox for comments and messages from all platforms
-- **Account Management**: Connect and manage multiple social media accounts
-
-### Technical Highlights
-
-- **Adapter Pattern**: Clean abstraction layer for platform-specific API integrations
-- **Dependency Injection**: Testable, modular architecture with swappable adapters
-- **Type Safety**: Full TypeScript implementation
-- **Modern UI**: shadcn/ui components with Tailwind CSS
-- **Dark Mode**: Seamless theme switching
-- **Responsive Design**: Mobile and desktop optimized
+---
 
 ## Tech Stack
 
-- **Framework**: Next.js 15 (App Router)
-- **Language**: TypeScript
-- **Styling**: Tailwind CSS
-- **UI Components**: shadcn/ui
-- **Data Fetching**: TanStack Query (React Query)
-- **Charts**: Recharts
-- **Date Handling**: date-fns
-- **Theme**: next-themes
+| Layer | Technology |
+|---|---|
+| Framework | Next.js 15 (App Router) |
+| Language | TypeScript |
+| Styling | Tailwind CSS + shadcn/ui |
+| Database | PostgreSQL (`pg`) |
+| Auth | JWT (jose) + bcrypt |
+| Scheduling | Vercel Cron Jobs |
+| File Storage | Azure Blob Storage |
+| Deployment | Vercel |
+
+---
+
+## Prerequisites
+
+Before you begin, make sure you have:
+
+- **Node.js** v20 or later
+- **npm** v10 or later
+- **PostgreSQL** v14 or later (local or hosted)
+- A **Vercel** account (for deployment)
+
+---
+
+## Local Setup
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/your-org/vibe-social.git
+cd vibe-social
+```
+
+### 2. Install dependencies
+
+```bash
+npm install
+```
+
+### 3. Create your environment file
+
+Copy the example below into a new file named `.env` at the project root:
+
+```env
+# ── Database ──────────────────────────────────────────────────────────────────
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=postgres
+DB_PASSWORD=your_password
+DB_NAME=socialmate
+DB_SSL_MODE=        # set to "require" for hosted DBs (e.g. Supabase, Railway)
+
+# ── Auth ──────────────────────────────────────────────────────────────────────
+JWT_SECRET=change_me_to_a_long_random_string
+
+# ── Cron ──────────────────────────────────────────────────────────────────────
+# Generate with: openssl rand -hex 32
+CRON_SECRET=change_me_to_a_long_random_string
+
+# ── Azure Blob Storage ────────────────────────────────────────────────────────
+AZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=https;AccountName=...
+AZURE_STORAGE_CONTAINER=uploads
+
+# ── Social Platform OAuth ─────────────────────────────────────────────────────
+FACEBOOK_APP_ID=
+FACEBOOK_APP_SECRET=
+INSTAGRAM_CLIENT_ID=
+INSTAGRAM_CLIENT_SECRET=
+YOUTUBE_CLIENT_ID=
+YOUTUBE_CLIENT_SECRET=
+
+# ── App URL ───────────────────────────────────────────────────────────────────
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+```
+
+### 4. Create the database
+
+```bash
+# Using psql — create the database first
+psql -U postgres -c "CREATE DATABASE socialmate;"
+```
+
+### 5. Run migrations
+
+Applies the full schema (idempotent — safe to re-run):
+
+```bash
+npm run migrate
+```
+
+Verify all tables were created:
+
+```bash
+npm run migrate:status
+```
+
+### 6. Seed demo user (optional)
+
+Creates a demo account for local testing:
+
+```bash
+npm run seed
+```
+
+Demo credentials:
+
+```
+email:    demo@vibesocial.app
+password: Demo1234!
+```
+
+### 7. Start the dev server
+
+```bash
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+---
+
+## Database Scripts
+
+| Command | Description |
+|---|---|
+| `npm run migrate` | Apply schema — safe to re-run, does not drop data |
+| `npm run migrate:clean` | Drop all tables, then re-apply schema from scratch |
+| `npm run migrate:status` | Check which tables exist in the database |
+| `npm run seed` | Insert a demo user into the database |
+
+---
+
+## Cron (Local Dev Only)
+
+For local development you can run the scheduler as a background process using `node-cron`:
+
+```bash
+npm run cron
+```
+
+This starts two jobs:
+
+| Job | Schedule | Description |
+|---|---|---|
+| Publish due posts | every minute | Claims and publishes all scheduled posts |
+| Reset stuck posts | every 10 min | Moves posts stuck in `processing` back to `scheduled` |
+
+> **Note:** This process must be running alongside `npm run dev` for scheduled posts to be published locally. On Vercel, cron jobs are handled automatically — see the Deployment section below.
+
+---
+
+## Deployment (Vercel)
+
+### 1. Push to GitHub and import the project in Vercel
+
+Connect your repository at [vercel.com/new](https://vercel.com/new).
+
+### 2. Set environment variables
+
+In **Vercel → Project → Settings → Environment Variables**, add every key from your `.env` file. The most critical ones:
+
+| Variable | Notes |
+|---|---|
+| `DB_HOST` | Your hosted Postgres host |
+| `DB_PORT` | Usually `5432` |
+| `DB_USER` | Database user |
+| `DB_PASSWORD` | Database password |
+| `DB_NAME` | Database name |
+| `DB_SSL_MODE` | Set to `require` for hosted DBs |
+| `JWT_SECRET` | Long random string |
+| `CRON_SECRET` | Long random string — must match what Vercel sends |
+| `AZURE_STORAGE_CONNECTION_STRING` | Azure Blob Storage connection string |
+| `AZURE_STORAGE_CONTAINER` | Azure container name |
+| `NEXT_PUBLIC_APP_URL` | Your production URL e.g. `https://vibesocial.app` |
+
+Generate secrets securely:
+
+```bash
+openssl rand -hex 32
+```
+
+### 3. Run migrations against your production database
+
+```bash
+DB_HOST=your-prod-host DB_PASSWORD=your-prod-pass DB_SSL_MODE=require npm run migrate
+```
+
+Or set your `.env` to point at production temporarily, run the migrate, then revert.
+
+### 4. Deploy
+
+Push to `main` — Vercel builds and deploys automatically.
+
+### 5. Cron jobs on Vercel
+
+`vercel.json` configures two cron jobs that Vercel calls automatically:
+
+```json
+{
+  "crons": [
+    { "path": "/api/v1/cron/run",   "schedule": "* * * * *"    },
+    { "path": "/api/v1/cron/reset", "schedule": "*/10 * * * *" }
+  ]
+}
+```
+
+Vercel sends `Authorization: Bearer <CRON_SECRET>` with each call. Both routes reject requests without a valid secret.
+
+**To verify cron is working after deploy:**
+- Go to **Vercel Dashboard → Logs**
+- Filter by `/api/v1/cron/run`
+- You should see a `200` response every minute
+
+If you see `401`, the `CRON_SECRET` environment variable is missing or mismatched.
+
+---
 
 ## Project Structure
 
 ```
-/Users/redmen/Projects/vibeCoding/
-├── app/                          # Next.js App Router
-│   ├── dashboard/               # Dashboard pages
-│   │   ├── accounts/           # Account management
-│   │   ├── analytics/          # Analytics & reporting
-│   │   ├── composer/           # Post composer
-│   │   ├── inbox/              # Engagement inbox
-│   │   ├── schedule/           # Content scheduler
-│   │   └── settings/           # User settings
-│   ├── globals.css             # Global styles
-│   └── layout.tsx              # Root layout
-├── components/                  # React components
-│   ├── ui/                     # shadcn/ui components
-│   ├── layout/                 # Layout components
-│   ├── providers.tsx           # App providers
-│   └── theme-provider.tsx      # Theme provider
-├── services/                    # Business logic
-│   └── api/
-│       └── adapters/           # Platform adapters
-│           ├── ISocialPlatformAdapter.ts
-│           ├── FacebookAdapter.ts
-│           ├── InstagramAdapter.ts
-│           ├── TikTokAdapter.ts
-│           └── AdapterFactory.ts
-├── contexts/                    # React contexts
-│   └── AuthContext.tsx         # Authentication context
-├── hooks/                       # Custom hooks
-├── types/                       # TypeScript types
-│   ├── auth.ts                 # Auth types
-│   └── social.ts               # Social media types
-├── utils/                       # Utility functions
-│   ├── formatting.ts           # Formatting utilities
-│   └── scheduling.ts           # Scheduling utilities
-└── lib/
-    └── utils.ts                # Helper functions
+app/
+  (home)/           # Public landing pages (layout with navbar + footer)
+    terms/          # /terms — Terms and Conditions
+    privacy/        # /privacy — Privacy Policy
+  (auth)/           # Login and register pages
+  dashboard/        # Protected app pages
+  api/v1/           # REST API routes
+    auth/           # login, register, logout, me
+    posts/          # CRUD for scheduled posts
+    social/         # Connected social accounts
+    cron/           # run (every minute), reset (every 10 min)
+    storage/        # File upload and retrieval
+    inbox/          # DMs and comment inbox
+
+components/
+  landing/          # Landing page sections (header, hero, footer, etc.)
+  ui/               # shadcn/ui primitives
+
+lib/
+  db.ts             # PostgreSQL pool
+  schema.sql        # Full database schema
+
+services/
+  cron/
+    scheduler.ts    # runScheduler() + resetStuckPosts()
+    execute.ts      # executePost() — platform adapters
+
+scripts/
+  migrate.ts        # Database migration runner
+  seed-demo-user.ts # Demo user seeder
+  run-cron.ts       # Local node-cron runner (dev only)
 ```
 
-## Quick Start
+---
 
-### 1. Installation
+## Available Scripts
 
-```bash
-# Clone and install
-git clone <repository-url>
-cd vibeCoding
-npm install
-```
+| Script | Description |
+|---|---|
+| `npm run dev` | Start development server at localhost:3000 |
+| `npm run build` | Production build |
+| `npm run start` | Start production server |
+| `npm run lint` | Run ESLint |
+| `npm run migrate` | Apply database schema |
+| `npm run migrate:clean` | Drop all tables and re-apply schema |
+| `npm run migrate:status` | Check database table status |
+| `npm run seed` | Seed demo user |
+| `npm run cron` | Run scheduler locally (dev only) |
 
-### 2. Configure Your Platform's Facebook App
-
-**📖 [Follow Complete Setup Guide →](./FACEBOOK_OAUTH_SETUP.md)**
-
-Quick version:
-1. Create Facebook App at https://developers.facebook.com/apps
-2. Add Facebook Login product
-3. Configure OAuth redirect: `http://localhost:3000/api/auth/callback/facebook`
-4. Copy your App ID and App Secret
-
-### 3. Environment Setup
-
-```bash
-# Copy example environment file
-cp .env.example .env.local
-
-# Edit .env.local with your credentials:
-# NEXT_PUBLIC_FACEBOOK_APP_ID=your_app_id_here
-# FACEBOOK_APP_SECRET=your_app_secret_here
-# NEXT_PUBLIC_APP_URL=http://localhost:3000
-```
-
-### 4. Start Development Server
-
-```bash
-npm run dev
-# Open http://localhost:3000
-```
-
-### 5. Test OAuth Connection
-
-1. Navigate to **Accounts** page
-2. Click **"Connect Account"**
-3. Click **"Connect with Facebook"**
-4. Authorize your Facebook Pages
-5. Pages appear automatically!
-
-### Build for Production
-
-```bash
-npm run build
-npm start
-```
-
-## Architecture
-
-### Adapter Pattern
-
-The application uses the Adapter Pattern to abstract platform-specific API integrations:
-
-```typescript
-interface ISocialPlatformAdapter {
-  fetchProfile(): Promise<Profile>
-  schedulePost(post: PostData): Promise<PostResponse>
-  getAnalytics(params: AnalyticsParams): Promise<AnalyticsData>
-  fetchComments(postId?: string): Promise<Comment[]>
-  fetchMessages(): Promise<Message[]>
-  replyToComment(commentId: string, content: string): Promise<void>
-  sendMessage(recipientId: string, content: string): Promise<void>
-  disconnect(): Promise<void>
-}
-```
-
-Each platform (Facebook, Instagram, TikTok) implements this interface, allowing:
-- Easy testing with mock adapters
-- Clean separation of concerns
-- Simple addition of new platforms
-
-### Dependency Injection
-
-The `AdapterFactory` manages adapter instances and provides dependency injection:
-
-```typescript
-const adapter = AdapterFactory.getAdapter(platform, accessToken)
-const profile = await adapter.fetchProfile()
-```
-
-## Current Implementation Status
-
-### Completed Features
-
-- Project setup with Next.js, TypeScript, and Tailwind CSS
-- shadcn/ui component library integration
-- Full folder structure with features, services, adapters
-- Platform adapter interface and implementations (Facebook, Instagram, TikTok)
-- Authentication system with context and hooks
-- Dashboard layout with navigation and theme toggle
-- Social accounts connection and management UI
-- Post composer with media upload and preview
-- Scheduler with calendar and timeline views
-- Engagement inbox for comments and messages
-- Analytics pages with charts and metrics
-- React Query setup for data fetching
-- Utility functions for scheduling and formatting
-
-### TODO: Real API Integration
-
-Current adapters use mock data. To integrate with real APIs:
-
-1. **Facebook Graph API**
-   - Update `FacebookAdapter` in `services/api/adapters/FacebookAdapter.ts`
-   - Add OAuth flow in account connection page
-   - Reference: https://developers.facebook.com/docs/graph-api
-
-2. **Instagram Graph API**
-   - Update `InstagramAdapter` in `services/api/adapters/InstagramAdapter.ts`
-   - Configure Instagram Business Account
-   - Reference: https://developers.facebook.com/docs/instagram-api
-
-3. **TikTok API**
-   - Update `TikTokAdapter` in `services/api/adapters/TikTokAdapter.ts`
-   - Register for TikTok for Developers
-   - Reference: https://developers.tiktok.com/
-
-4. **Environment Variables**
-   - Create `.env.local`:
-   ```
-   NEXT_PUBLIC_FACEBOOK_APP_ID=your_app_id
-   NEXT_PUBLIC_INSTAGRAM_APP_ID=your_app_id
-   NEXT_PUBLIC_TIKTOK_CLIENT_KEY=your_client_key
-   ```
-
-### Team Collaboration (Future)
-
-To implement team features:
-- Add role-based access control (RBAC)
-- Implement approval workflows
-- Add team member management UI
-- Create permission system in `types/auth.ts`
-
-## Key Files Reference
-
-- **Adapters**: `services/api/adapters/*.ts`
-- **Types**: `types/social.ts`, `types/auth.ts`
-- **Utils**: `utils/formatting.ts`, `utils/scheduling.ts`
-- **Dashboard**: `app/dashboard/**/page.tsx`
-- **Components**: `components/ui/*.tsx`
-
-## Development Tips
-
-1. **Adding a New Platform**:
-   - Create adapter implementing `ISocialPlatformAdapter`
-   - Add to `AdapterFactory`
-   - Update platform types in `types/social.ts`
-
-2. **Customizing UI**:
-   - All UI components in `components/ui/` are customizable
-   - Modify theme in `app/globals.css`
-   - Adjust Tailwind config in `tailwind.config.js`
-
-3. **Testing Adapters**:
-   ```typescript
-   import { FacebookAdapter } from '@/services/api/adapters'
-   const adapter = new FacebookAdapter('test_token')
-   const profile = await adapter.fetchProfile()
-   ```
-
-## Contributing
-
-This is a scaffold/starter project. To extend:
-
-1. Replace mock data with real API calls
-2. Implement OAuth flows for each platform
-3. Add comprehensive error handling
-4. Implement data persistence layer
-5. Add unit and integration tests
+---
 
 ## License
 
-MIT
+Private — all rights reserved.

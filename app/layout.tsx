@@ -6,8 +6,8 @@ import { Providers } from "@/components/providers";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Vibe Social - Social Media Management Dashboard",
-  description: "Unified platform to schedule, post, and analyze content across Facebook, Instagram, and TikTok",
+  title: "SMMAssistant - Social Media Management Dashboard",
+  description: "Unified platform to schedule, post, and analyze content across Facebook, Instagram, YouTube and TikTok",
 };
 
 export default function RootLayout({

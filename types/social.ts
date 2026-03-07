@@ -95,6 +95,7 @@ export interface AnalyticsData {
     reach: number
     impressions: number
     engagement: number
+    views?: number
   }
   trends?: {
     date: string
@@ -104,6 +105,7 @@ export interface AnalyticsData {
 
 export interface Comment {
   id: string
+  accountId: string
   platform: Platform
   postId: string
   author: string
@@ -113,14 +115,29 @@ export interface Comment {
   isRead: boolean
 }
 
+export interface ThreadMessage {
+  id: string
+  fromId: string
+  fromName: string
+  fromAvatar?: string
+  isPage: boolean
+  content: string
+  timestamp: Date
+  imageUrl?: string
+}
+
 export interface Message {
   id: string
+  conversationId?: string
+  accountId: string
   platform: Platform
+  senderId?: string
   sender: string
   senderAvatar?: string
   content: string
   timestamp: Date
   isRead: boolean
+  imageUrl?: string
 }
 
 export interface MediaFile {
