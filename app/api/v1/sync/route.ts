@@ -35,8 +35,8 @@ async function resolveYouTubeAccessToken(account: SocialAccountRow): Promise<str
   }
 
   await query(
-    `UPDATE social_accounts SET last_synced_at = NOW() WHERE account_id = $1`,
-    [account.account_id]
+    `UPDATE social_accounts SET access_token = $1, last_synced_at = NOW() WHERE account_id = $2`,
+    [data.access_token, account.account_id]
   )
 
   return data.access_token as string
@@ -96,7 +96,6 @@ async function syncAccountAnalytics(account: SocialAccountRow): Promise<void> {
     ]
   )
 
-  // Keep social_accounts.followers_count in sync with latest fetched value
   if (followersCount > 0) {
     await query(
       `UPDATE social_accounts SET followers_count = $1, last_synced_at = NOW() WHERE account_id = $2`,
@@ -104,12 +103,10 @@ async function syncAccountAnalytics(account: SocialAccountRow): Promise<void> {
     )
   }
 
-  // Sync per-post stats when the adapter supports it (currently Facebook)
   if (typeof adapter.fetchPagePosts === "function") {
     try {
       const pagePosts = await adapter.fetchPagePosts()
       for (const post of pagePosts) {
-        // Upsert the post into our posts table (keyed on external_id)
         const rows = await query<{ id: string }>(
           `INSERT INTO posts
              (user_id, platform, account_ids, content, status, external_id, published_at, created_at, updated_at)
@@ -133,7 +130,6 @@ async function syncAccountAnalytics(account: SocialAccountRow): Promise<void> {
         const postId = rows[0]?.id
         if (!postId) continue
 
-        // Upsert post_stats (one row per account per post, refreshed each sync)
         await query(
           `INSERT INTO post_stats
              (post_id, account_id, platform, likes, comments, shares, reach, impressions, fetched_at)
@@ -157,9 +153,7 @@ async function syncAccountAnalytics(account: SocialAccountRow): Promise<void> {
           ]
         )
       }
-    } catch (err) {
-      // Non-fatal: page post sync failure should not fail the whole sync
-      console.error(`[sync] fetchPagePosts failed for ${account.account_id}:`, err)
+    } catch {
     }
   }
 }

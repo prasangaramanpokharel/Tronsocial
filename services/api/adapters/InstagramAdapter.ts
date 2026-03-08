@@ -346,7 +346,6 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       const res: Response = await fetch(url)
       const data: any = await res.json()
       if (data.error) {
-        console.error("Instagram fetchPagePosts error:", data.error.message)
         break
       }
 
@@ -383,7 +382,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       )
 
       allPosts.push(...mediaBatch)
-      url = allPosts.length < 50 ? (data.paging?.next ?? null) : null
+      url = data.paging?.next ?? null
     }
 
     return allPosts.sort(

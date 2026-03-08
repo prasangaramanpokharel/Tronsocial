@@ -14,7 +14,6 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
     }
   }, [user, isLoading, router])
 
-  // While loading or redirecting, render nothing to avoid flash
   if (isLoading || user) return null
 
   return (

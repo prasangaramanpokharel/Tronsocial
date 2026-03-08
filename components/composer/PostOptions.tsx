@@ -25,7 +25,6 @@ export function PostOptions({
     <div className="rounded-lg border p-4 space-y-3">
       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Post Options</p>
 
-      {/* Recurring toggle */}
       <div className="flex items-start gap-3">
         <button
           onClick={onToggleRecurring}
@@ -68,7 +67,6 @@ export function PostOptions({
         </div>
       </div>
 
-      {/* Evergreen toggle */}
       <div className="flex items-start gap-3">
         <button
           onClick={onToggleEvergreen}

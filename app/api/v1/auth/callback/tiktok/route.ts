@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from "next/server"
 import { query } from "@/lib/db"
-import { verifyToken } from "@/lib/auth"
+import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const errorDescription = searchParams.get("error_description")
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "")
+  const appUrl = `${request.nextUrl.protocol}//${request.nextUrl.host}`
 
-  const authToken = request.cookies.get("auth_token")?.value
+  const authToken = getTokenFromRequest(request)
   if (!authToken) {
     return NextResponse.redirect(new URL(`/login?error=unauthorized`, appUrl))
   }
@@ -47,7 +47,6 @@ export async function GET(request: NextRequest) {
   try {
     const redirectUri = `${appUrl}/api/v1/auth/callback/tiktok`
 
-    // Exchange code for access token
     const tokenRes = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -69,7 +68,6 @@ export async function GET(request: NextRequest) {
       : null
     const tiktokOpenId: string = tokenData.open_id
 
-    // Fetch TikTok profile (user.info.basic + user.info.stats scopes)
     const profileRes = await fetch(
       "https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,display_name,avatar_url,follower_count,following_count",
       { headers: { Authorization: `Bearer ${accessToken}` } }
@@ -112,4 +110,3 @@ export async function GET(request: NextRequest) {
     )
   }
 }
-

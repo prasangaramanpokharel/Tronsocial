@@ -152,7 +152,6 @@ export function ConnectAccountModal({
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[460px] p-0 overflow-hidden">
-        {/* Gradient header */}
         <div className={`bg-gradient-to-br ${config.gradientFrom} ${config.gradientTo} p-6`}>
           <div className="flex items-center gap-3 mb-3">
             <div className="h-12 w-12 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
@@ -171,7 +170,6 @@ export function ConnectAccountModal({
         </div>
 
         <div className="p-5 space-y-4">
-          {/* Platform picker (only shown when not pre-selected) */}
           {!initialPlatform && (
             <div>
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
@@ -201,7 +199,6 @@ export function ConnectAccountModal({
             </div>
           )}
 
-          {/* Permissions */}
           <div>
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
               Permissions Required
@@ -216,7 +213,6 @@ export function ConnectAccountModal({
             </div>
           </div>
 
-          {/* Connect button */}
           <Button
             className="w-full gap-2"
             onClick={handleOAuthFlow}
@@ -233,7 +229,6 @@ export function ConnectAccountModal({
             )}
           </Button>
 
-          {/* Facebook / Instagram developer setup note */}
           {(selectedPlatform === "facebook" || selectedPlatform === "instagram") && (
             <div className="flex items-start gap-2 text-xs bg-amber-500/10 border border-amber-500/25 rounded-lg p-3">
               <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-600" />
@@ -260,7 +255,6 @@ export function ConnectAccountModal({
             </div>
           )}
 
-          {/* TikTok developer setup note */}
           {selectedPlatform === "tiktok" && (
             <div className="flex items-start gap-2 text-xs bg-amber-500/10 border border-amber-500/25 rounded-lg p-3">
               <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-600" />
@@ -286,7 +280,6 @@ export function ConnectAccountModal({
             </div>
           )}
 
-          {/* Privacy note */}
           <div className="flex items-start gap-2 text-xs text-muted-foreground bg-muted/50 rounded-lg p-3">
             <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-muted-foreground" />
             <p>

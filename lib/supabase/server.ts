@@ -1,52 +1,28 @@
-import { createServerClient } from "@supabase/ssr"
-import { cookies } from "next/headers"
+import pool from "@/lib/db"
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY!
-
-/**
- * Create a Supabase client for use in Server Components.
- * Reads from cookies and is used for server-side data fetching.
- */
-export async function createServerComponentClient() {
-  const cookieStore = await cookies()
-
-  return createServerClient(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      getAll() {
-        return cookieStore.getAll()
-      },
-      setAll(cookiesToSet) {
-        try {
-          cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set(name, value, options)
-          )
-        } catch {
-          // Called from a Server Component — safe to ignore.
-          // Middleware handles session refresh.
-        }
-      },
+function createSupabaseLike() {
+  return {
+    from(table: string) {
+      return {
+        select(_columns: string, _opts?: { count?: string; head?: boolean }) {
+          return pool
+            .query(`SELECT COUNT(*) FROM "${table}"`)
+            .then((result) => ({
+              count: parseInt(result.rows[0].count, 10) as number | null,
+              data: null,
+              error: null,
+            }))
+            .catch((error) => ({ count: null, data: null, error }))
+        },
+      }
     },
-  })
+  }
 }
 
-/**
- * Create a Supabase client for use in Route Handlers.
- * Can read and write cookies.
- */
-export async function createRouteHandlerClient() {
-  const cookieStore = await cookies()
+export async function createServerComponentClient() {
+  return createSupabaseLike()
+}
 
-  return createServerClient(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      getAll() {
-        return cookieStore.getAll()
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value, options }) =>
-          cookieStore.set(name, value, options)
-        )
-      },
-    },
-  })
+export async function createRouteHandlerClient() {
+  return createSupabaseLike()
 }

@@ -1,8 +1,3 @@
-/**
- * Google Drive Integration Service
- * Handles file uploads and management with Google Drive
- */
-
 import { DriveConfig, MediaFile } from "@/types/social"
 
 const GOOGLE_DRIVE_API = "https://www.googleapis.com/drive/v3"
@@ -17,9 +12,6 @@ export class GoogleDriveService {
     this.folderId = config.folderId
   }
 
-  /**
-   * Initialize OAuth flow for Google Drive
-   */
   static getAuthUrl(redirectUri: string, clientId: string): string {
     const scope = "https://www.googleapis.com/auth/drive.file"
     const params = new URLSearchParams({
@@ -30,13 +22,9 @@ export class GoogleDriveService {
       access_type: "offline",
       prompt: "consent",
     })
-    
     return `https://accounts.google.com/o/oauth2/v2/auth?${params}`
   }
 
-  /**
-   * Exchange authorization code for access token
-   */
   static async exchangeCodeForToken(
     code: string,
     clientId: string,
@@ -45,9 +33,7 @@ export class GoogleDriveService {
   ): Promise<{ accessToken: string; refreshToken: string }> {
     const response = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         code,
         client_id: clientId,
@@ -69,19 +55,14 @@ export class GoogleDriveService {
     }
   }
 
-  /**
-   * Upload file to Google Drive
-   */
   async uploadFile(file: File, filename?: string): Promise<MediaFile> {
     try {
-      // Create file metadata
       const metadata = {
         name: filename || file.name,
         mimeType: file.type,
         ...(this.folderId && { parents: [this.folderId] }),
       }
 
-      // Upload file
       const formData = new FormData()
       formData.append(
         "metadata",
@@ -93,9 +74,7 @@ export class GoogleDriveService {
         `${GOOGLE_UPLOAD_API}/files?uploadType=multipart&fields=id,name,mimeType,size,webViewLink,thumbnailLink`,
         {
           method: "POST",
-          headers: {
-            Authorization: `Bearer ${this.accessToken}`,
-          },
+          headers: { Authorization: `Bearer ${this.accessToken}` },
           body: formData,
         }
       )
@@ -106,11 +85,7 @@ export class GoogleDriveService {
       }
 
       const data = await response.json()
-
-      // Make file publicly accessible
       await this.makeFilePublic(data.id)
-
-      // Get public URL
       const publicUrl = `https://drive.google.com/uc?export=view&id=${data.id}`
 
       return {
@@ -123,14 +98,10 @@ export class GoogleDriveService {
         uploadedAt: new Date(),
       }
     } catch (error) {
-      console.error("Google Drive upload failed:", error)
       throw error
     }
   }
 
-  /**
-   * Make file publicly accessible
-   */
   private async makeFilePublic(fileId: string): Promise<void> {
     await fetch(`${GOOGLE_DRIVE_API}/files/${fileId}/permissions`, {
       method: "POST",
@@ -138,16 +109,10 @@ export class GoogleDriveService {
         Authorization: `Bearer ${this.accessToken}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        role: "reader",
-        type: "anyone",
-      }),
+      body: JSON.stringify({ role: "reader", type: "anyone" }),
     })
   }
 
-  /**
-   * List files in folder
-   */
   async listFiles(pageSize: number = 50): Promise<MediaFile[]> {
     try {
       const query = this.folderId
@@ -162,9 +127,7 @@ export class GoogleDriveService {
       })
 
       const response = await fetch(`${GOOGLE_DRIVE_API}/files?${params}`, {
-        headers: {
-          Authorization: `Bearer ${this.accessToken}`,
-        },
+        headers: { Authorization: `Bearer ${this.accessToken}` },
       })
 
       if (!response.ok) {
@@ -183,35 +146,25 @@ export class GoogleDriveService {
         uploadedAt: new Date(file.createdTime),
       }))
     } catch (error) {
-      console.error("Failed to list Google Drive files:", error)
       throw error
     }
   }
 
-  /**
-   * Delete file from Google Drive
-   */
   async deleteFile(fileId: string): Promise<void> {
     try {
       const response = await fetch(`${GOOGLE_DRIVE_API}/files/${fileId}`, {
         method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${this.accessToken}`,
-        },
+        headers: { Authorization: `Bearer ${this.accessToken}` },
       })
 
       if (!response.ok) {
         throw new Error("Failed to delete file")
       }
     } catch (error) {
-      console.error("Failed to delete Google Drive file:", error)
       throw error
     }
   }
 
-  /**
-   * Create folder in Google Drive
-   */
   async createFolder(folderName: string): Promise<string> {
     try {
       const metadata = {
@@ -236,7 +189,6 @@ export class GoogleDriveService {
       const data = await response.json()
       return data.id
     } catch (error) {
-      console.error("Failed to create Google Drive folder:", error)
       throw error
     }
   }

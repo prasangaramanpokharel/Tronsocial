@@ -1,12 +1,6 @@
-import { createBrowserClient } from "@supabase/ssr"
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY!
-
-/**
- * Create a Supabase client for use in Client Components.
- * Automatically handles session refresh.
- */
+// Browser-side Supabase client stub
+// This project uses a direct PostgreSQL connection on the server side.
+// If you need client-side Supabase functionality, install @supabase/ssr and @supabase/supabase-js.
 export function createClient() {
-  return createBrowserClient(supabaseUrl, supabaseAnonKey)
+  throw new Error("Supabase browser client is not configured. Use server-side pg queries instead.")
 }

@@ -3,15 +3,11 @@ import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 import { checkPostLimit } from "@/lib/feature-gate"
 
-// POST /api/v1/posts/bulk
-// Body: { rows: Array<{ platform, content, scheduled_at, tags? }> }
-// OR multipart with a CSV file (columns: platform,content,scheduled_at,tags)
 export async function POST(request: NextRequest) {
   const token = getTokenFromRequest(request)
   const payload = token ? await verifyToken(token) : null
   if (!payload) return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
 
-  // Parse CSV text or JSON body
   let rows: Array<{ platform: string; content: string; scheduled_at: string; tags?: string }> = []
 
   const contentType = request.headers.get("content-type") ?? ""
@@ -33,7 +29,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: "No rows provided" }, { status: 400 })
   }
 
-  // Check post limit
   const limitCheck = await checkPostLimit(payload.sub)
   if (!limitCheck.allowed) {
     return NextResponse.json({ message: "Post limit reached for your plan" }, { status: 403 })
@@ -76,7 +71,7 @@ export async function POST(request: NextRequest) {
         [
           payload.sub,
           row.platform.toLowerCase(),
-          "{}",
+          [],
           row.content.trim(),
           tags,
           scheduledAt,
@@ -106,7 +101,6 @@ function parseCSV(text: string): Array<{ platform: string; content: string; sche
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i].trim()
     if (!line) continue
-    // Simple CSV parse (handles quoted fields with commas inside)
     const values = parseCSVLine(line)
     const row: Record<string, string> = {}
     header.forEach((h, idx) => {

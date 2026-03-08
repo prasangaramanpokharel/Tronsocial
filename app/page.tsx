@@ -7,12 +7,14 @@ import Pricing from "@/components/landing/Pricing"
 import FAQ from "@/components/landing/faq"
 import CTA from "@/components/landing/CTA"
 import Footer from "@/components/landing/footer"
-import { queryOne } from "@/lib/db"
+import { CookieConsent } from "@/components/cookies/onboarding"
+import { createServerComponentClient } from "@/lib/supabase/server"
 
 async function getCreatorCount(): Promise<number> {
   try {
-    const row = await queryOne<{ count: string }>("SELECT COUNT(*)::text AS count FROM users")
-    return parseInt(row?.count ?? "0", 10)
+    const supabase = await createServerComponentClient()
+    const { count } = await supabase.from("users").select("*", { count: "exact", head: true })
+    return count ?? 0
   } catch {
     return 0
   }
@@ -31,6 +33,7 @@ export default async function Home() {
       <FAQ />
       <CTA creatorCount={creatorCount} />
       <Footer />
+      <CookieConsent />
     </main>
   )
 }

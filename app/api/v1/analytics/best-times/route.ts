@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 
-// GET /api/v1/analytics/best-times
-// Returns top posting days/times by engagement from published posts
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)
   const payload = token ? await verifyToken(token) : null
@@ -13,9 +11,8 @@ export async function GET(request: NextRequest) {
   const range = searchParams.get("range") ?? "30d"
   const days = range === "7d" ? 7 : range === "90d" ? 90 : 30
 
-  // Aggregate engagement by day-of-week and hour from published_at
   const rows = await query<{
-    dow: number        // 0=Sun ... 6=Sat
+    dow: number
     hour: number
     post_count: number
     total_engagement: number
@@ -40,7 +37,6 @@ export async function GET(request: NextRequest) {
 
   const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
-  // Top 5 best time slots
   const bestTimes = rows.slice(0, 5).map((r) => ({
     day: DAY_NAMES[r.dow],
     dow: r.dow,
@@ -51,7 +47,6 @@ export async function GET(request: NextRequest) {
     totalEngagement: r.total_engagement,
   }))
 
-  // Best days overall (sum all hours per day)
   const dayAgg: Record<number, { total: number; count: number }> = {}
   for (const r of rows) {
     if (!dayAgg[r.dow]) dayAgg[r.dow] = { total: 0, count: 0 }
@@ -68,7 +63,6 @@ export async function GET(request: NextRequest) {
     .sort((a, b) => b.avgEngagement - a.avgEngagement)
     .slice(0, 3)
 
-  // Heatmap: 7x24 grid of avg engagement
   const heatmap: Array<{ dow: number; hour: number; value: number }> = rows.map((r) => ({
     dow: r.dow,
     hour: r.hour,

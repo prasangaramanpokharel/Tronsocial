@@ -3,9 +3,6 @@ import { query, queryOne } from "@/lib/db"
 import { requireAdmin, isNextResponse } from "@/lib/admin-auth"
 import bcrypt from "bcryptjs"
 
-// ── PATCH /api/v1/admin/users/[id] ──────────────────────────────────────────
-// Allows admins to change a user's role, subscription enrollment, or password.
-
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -32,13 +29,11 @@ export async function PATCH(
 
   if (body.subscriptionId !== undefined) {
     if (body.subscriptionId === null) {
-      // Remove enrollment
       await query(
         "UPDATE subscription_enrollments SET is_active = FALSE, updated_at = NOW() WHERE user_id = $1",
         [id]
       )
     } else {
-      // Upsert enrollment
       await query(
         `INSERT INTO subscription_enrollments (user_id, subscription_id, is_active)
          VALUES ($1, $2, TRUE)
@@ -80,8 +75,6 @@ export async function PATCH(
   })
 }
 
-// ── DELETE /api/v1/admin/users/[id] ─────────────────────────────────────────
-
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -91,7 +84,6 @@ export async function DELETE(
 
   const { id } = await params
 
-  // Prevent self-deletion
   if (auth.sub === id) {
     return NextResponse.json({ message: "You cannot delete your own account via admin" }, { status: 400 })
   }

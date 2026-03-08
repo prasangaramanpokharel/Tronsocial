@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, useCallback } from "react"
+import Image from "next/image"
 import { AlertCircle, Search, ChevronDown, KeyRound, X } from "lucide-react"
 import { useDebounce } from "@/hooks/use-debounce"
 
@@ -35,8 +36,6 @@ const ROLE_COLORS: Record<string, string> = {
   admin: "bg-blue-500/10 text-blue-600",
   member: "bg-muted text-muted-foreground",
 }
-
-// ── Reset Password Modal ─────────────────────────────────────────────────────
 
 function ResetPasswordModal({
   user,
@@ -167,8 +166,6 @@ function ResetPasswordModal({
   )
 }
 
-// ── User Row ─────────────────────────────────────────────────────────────────
-
 function UserRow({
   user,
   plans,
@@ -231,23 +228,19 @@ function UserRow({
 
   return (
     <div className="grid grid-cols-[auto_1fr_auto_auto_auto_auto] gap-3 px-4 py-3 items-center bg-card hover:bg-muted/20 transition-colors border-b border-border last:border-0">
-      {/* Avatar */}
       <div className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-bold shrink-0">
         {user.avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={user.avatarUrl} alt={user.name} className="size-8 rounded-full object-cover" />
+          <Image src={user.avatarUrl} alt={user.name} width={32} height={32} className="size-8 rounded-full object-cover" />
         ) : (
           initials
         )}
       </div>
 
-      {/* Name / email */}
       <div className="min-w-0">
         <p className="text-sm font-medium truncate">{user.name}</p>
         <p className="text-xs text-muted-foreground truncate">{user.email}</p>
       </div>
 
-      {/* Plan dropdown */}
       <div className="relative">
         <button
           onClick={() => setPlanOpen((p) => !p)}
@@ -278,7 +271,6 @@ function UserRow({
         )}
       </div>
 
-      {/* Role dropdown */}
       <div className="relative">
         <button
           onClick={() => setRoleOpen((p) => !p)}
@@ -303,7 +295,6 @@ function UserRow({
         )}
       </div>
 
-      {/* Reset Password */}
       <button
         onClick={() => onResetPassword(user)}
         title="Reset password"
@@ -312,15 +303,12 @@ function UserRow({
         <KeyRound className="size-3.5" />
       </button>
 
-      {/* Joined */}
       <time className="text-xs text-muted-foreground shrink-0">
         {new Date(user.createdAt).toLocaleDateString()}
       </time>
     </div>
   )
 }
-
-// ── Page ─────────────────────────────────────────────────────────────────────
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<AdminUser[]>([])
@@ -335,11 +323,10 @@ export default function AdminUsersPage() {
 
   const debouncedSearch = useDebounce(search, 300)
 
-  // Load available plans once
   useEffect(() => {
     apiFetch<Array<{ id: string; name: string; price: number }>>("/api/v1/admin/subscriptions")
       .then((data) => setPlans(data.map((s) => ({ id: s.id, name: s.name, price: s.price }))))
-      .catch(() => {/* non-fatal */})
+      .catch(() => {})
   }, [])
 
   const load = useCallback(async () => {
@@ -382,7 +369,6 @@ export default function AdminUsersPage() {
         </p>
       </div>
 
-      {/* Search */}
       <div className="flex items-center gap-3">
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
@@ -436,7 +422,6 @@ export default function AdminUsersPage() {
         </div>
       )}
 
-      {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center justify-center gap-2">
           <button
@@ -457,7 +442,6 @@ export default function AdminUsersPage() {
         </div>
       )}
 
-      {/* Reset Password Modal */}
       {resetTarget && (
         <ResetPasswordModal
           user={resetTarget}

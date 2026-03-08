@@ -18,19 +18,11 @@ import { PlatformIcon } from "@/components/icons/platform-icons"
 import type { PostRecord } from "@/app/api/posts/route"
 import Link from "next/link"
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 interface DashboardData {
   posts: PostRecord[]
   isLoading: boolean
   error: string | null
 }
-
-// ---------------------------------------------------------------------------
-// Data hook
-// ---------------------------------------------------------------------------
 
 function usePostsData(): DashboardData {
   const [posts, setPosts] = useState<PostRecord[]>([])
@@ -38,7 +30,7 @@ function usePostsData(): DashboardData {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    fetch("/api/posts", { credentials: "include" })
+    fetch("/api/v1/posts", { credentials: "include" })
       .then(async (res) => {
         if (!res.ok) throw new Error(`Request failed (${res.status})`)
         const json = await res.json()
@@ -51,17 +43,12 @@ function usePostsData(): DashboardData {
   return { posts, isLoading, error }
 }
 
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
 const PLAN_COLORS: Record<string, string> = {
   Free: "bg-muted text-muted-foreground",
   Pro: "bg-blue-500/15 text-blue-600",
   Team: "bg-purple-500/15 text-purple-600",
 }
 
-// Template definitions — each produces 3 CSV rows Mon/Wed/Fri of next week
 interface Template {
   id: string
   label: string
@@ -73,8 +60,7 @@ interface Template {
 
 function getNextWeekDate(offsetDays: number): string {
   const d = new Date()
-  // move to next Monday
-  const day = d.getDay() // 0=Sun,1=Mon,...
+  const day = d.getDay()
   const daysUntilMonday = day === 0 ? 1 : 8 - day
   d.setDate(d.getDate() + daysUntilMonday + offsetDays)
   d.setHours(10, 0, 0, 0)
@@ -156,10 +142,6 @@ const TEMPLATES: Template[] = [
   },
 ]
 
-// ---------------------------------------------------------------------------
-// Onboarding steps
-// ---------------------------------------------------------------------------
-
 interface OnboardingStep {
   id: string
   label: string
@@ -181,7 +163,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
     label: "Pick a content template",
     description: "Start with a ready-made posting schedule",
     href: "#template",
-    checkFn: () => false, // handled via modal open
+    checkFn: () => false,
   },
   {
     id: "schedule",
@@ -192,7 +174,6 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
   },
 ]
 
-// Playbooks strip
 const PLAYBOOKS = [
   {
     id: "listen",
@@ -222,10 +203,6 @@ const PLAYBOOKS = [
     bg: "bg-green-500/10",
   },
 ]
-
-// ---------------------------------------------------------------------------
-// Template Picker Modal
-// ---------------------------------------------------------------------------
 
 interface TemplatePickerProps {
   open: boolean
@@ -320,10 +297,6 @@ function TemplatePicker({ open, onClose, onApplied }: TemplatePickerProps) {
   )
 }
 
-// ---------------------------------------------------------------------------
-// Main Page
-// ---------------------------------------------------------------------------
-
 export default function DashboardPage() {
   const { user } = useAuth()
   const { accounts, isLoading: accountsLoading } = useAccounts()
@@ -388,8 +361,8 @@ export default function DashboardPage() {
   const firstName = user?.name?.split(" ")[0] ?? "there"
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
+    <div className="p-6">
+      <div className="max-w-6xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Welcome back, {firstName}</h1>
         <p className="text-sm text-muted-foreground mt-0.5">
@@ -403,7 +376,6 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Onboarding banner */}
       {showOnboarding && !templateApplied && (
         <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-5">
           <h2 className="font-semibold text-base mb-1">Get started in 3 steps</h2>
@@ -446,7 +418,6 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Plan usage banner */}
       {!planLoading && (
         <div className={`rounded-xl border p-4 flex items-center gap-4 flex-wrap ${
           usagePct >= 90
@@ -493,7 +464,6 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Playbooks strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {PLAYBOOKS.map((pb) => (
           <Link key={pb.id} href={pb.href} className="group">
@@ -511,7 +481,6 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      {/* Stat cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat) => (
           <Card key={stat.name} className="relative overflow-hidden">
@@ -541,7 +510,6 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-5">
-        {/* Recent posts */}
         <Card className="lg:col-span-3">
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
@@ -623,7 +591,6 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        {/* Connected accounts */}
         <Card className="lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
@@ -673,12 +640,12 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      {/* Template picker modal */}
       <TemplatePicker
         open={templateOpen}
         onClose={() => setTemplateOpen(false)}
         onApplied={() => setTemplateApplied(true)}
       />
+      </div>
     </div>
   )
 }

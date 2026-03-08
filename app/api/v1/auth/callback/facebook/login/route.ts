@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const errorDescription = searchParams.get("error_description")
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "")
+  const appUrl = `${request.nextUrl.protocol}//${request.nextUrl.host}`
 
   if (error) {
     return NextResponse.redirect(
@@ -24,7 +24,6 @@ export async function GET(request: NextRequest) {
   try {
     const redirectUri = `${appUrl}/api/v1/auth/callback/facebook/login`
 
-    // Exchange code for tokens + profile via passport-facebook strategy
     const { accessToken, profile } = await exchangeFacebookCode(code, redirectUri)
 
     const fbId = profile.id
@@ -32,7 +31,6 @@ export async function GET(request: NextRequest) {
     const fbEmail = profile.email
     const avatarUrl = profile.avatarUrl
 
-    // Find or create user
     let user = fbEmail
       ? await queryOne<{ id: string; email: string; name: string; avatar_url: string | null; role: string }>(
           "SELECT id, email, name, avatar_url, role FROM users WHERE email = $1",
@@ -55,7 +53,6 @@ export async function GET(request: NextRequest) {
       user = rows[0]
     }
 
-    // Fetch Facebook Pages and store each as a social account
     const pages = await getFacebookPages(accessToken)
 
     if (pages.length === 0) {

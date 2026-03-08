@@ -44,29 +44,14 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
   const refreshAccounts = useCallback(async () => {
     setIsLoading(true)
     try {
-      // Fetch from DB (requires auth cookie)
       const res = await fetch("/api/v1/social/accounts", { credentials: "include" })
       if (res.ok) {
         const dbAccounts: SocialAccount[] = (await res.json()).map(parseAccountDates)
-        // Merge: DB is authoritative; also pull any localStorage entries not yet in DB
-        let localAccounts: SocialAccount[] = []
+        // DB is authoritative — do NOT merge localStorage (would leak other users' accounts)
+        setAccounts(dbAccounts)
         try {
-          const stored = localStorage.getItem("connectedAccounts")
-          if (stored) localAccounts = JSON.parse(stored).map(parseAccountDates)
-        } catch {
-          // ignore
-        }
-        // DB accounts take precedence; add any local-only entries not yet synced
-        const dbIds = new Set(dbAccounts.map((a) => a.accountId))
-        const localOnly = localAccounts.filter((a) => !dbIds.has(a.accountId))
-        const merged = dedupeByAccountId([...dbAccounts, ...localOnly])
-        setAccounts(merged)
-        // Keep localStorage in sync
-        try {
-          localStorage.setItem("connectedAccounts", JSON.stringify(merged))
-        } catch {
-          // ignore
-        }
+          localStorage.setItem("connectedAccounts", JSON.stringify(dbAccounts))
+        } catch { /* ignore */ }
         setIsLoading(false)
         return
       }
@@ -74,7 +59,7 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
       // Network error or not authenticated — fall through to localStorage
     }
 
-    // Fallback: load from localStorage only
+    // Fallback: load from localStorage only (offline / unauthenticated)
     try {
       const stored = localStorage.getItem("connectedAccounts")
       if (stored) {
@@ -86,7 +71,6 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsLoading(false)
     }
-    setIsLoading(false)
   }, [])
 
   useEffect(() => {

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, Suspense, useRef } from "react"
+import Image from "next/image"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -33,8 +34,6 @@ function AccountsContent() {
 
   const oauthProcessedRef = useRef(false)
 
-  // Handle OAuth redirect result — accounts are already saved to DB by the callback route,
-  // so we just refresh from DB and show a notification.
   useEffect(() => {
     const success = searchParams.get("success")
     const error = searchParams.get("error")
@@ -84,7 +83,6 @@ function AccountsContent() {
     }
   }
 
-  // Group by platform
   const grouped = Object.entries(platformInfo).map(([platform, info]) => ({
     platform: platform as Platform,
     name: info.name,
@@ -94,8 +92,8 @@ function AccountsContent() {
   const hasAccounts = accounts.length > 0
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Notification */}
+    <div className="p-6">
+      <div className="max-w-6xl mx-auto space-y-6">
       {notification && (
         <div
           className={`flex items-center gap-3 rounded-lg border p-3.5 text-sm ${
@@ -116,7 +114,6 @@ function AccountsContent() {
         </div>
       )}
 
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Connected Accounts</h1>
@@ -130,7 +127,6 @@ function AccountsContent() {
         </Button>
       </div>
 
-      {/* Available platforms grid */}
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
         {grouped.map(({ platform, name, accounts: platformAccounts }) => {
           const count = platformAccounts.length
@@ -163,7 +159,6 @@ function AccountsContent() {
         })}
       </div>
 
-      {/* Connected accounts */}
       {!hasAccounts ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-16">
@@ -196,12 +191,13 @@ function AccountsContent() {
                     <div className="relative shrink-0">
                       <PlatformIcon platform={account.platform} size={40} />
                       {account.avatarUrl && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={account.avatarUrl}
-                          alt={account.displayName}
-                          className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full border-2 border-card object-cover"
-                        />
+                          <Image
+                            src={account.avatarUrl}
+                            alt={account.displayName}
+                            width={20}
+                            height={20}
+                            className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full border-2 border-card object-cover"
+                          />
                       )}
                     </div>
 
@@ -261,7 +257,6 @@ function AccountsContent() {
                     </div>
                   </div>
 
-                  {/* Last synced info */}
                   {account.lastSyncedAt && (
                     <p className="text-[10px] text-muted-foreground mt-2 pl-[56px]">
                       Last synced:{" "}
@@ -285,6 +280,7 @@ function AccountsContent() {
         onClose={() => setIsConnectModalOpen(false)}
         platform={selectedPlatform}
       />
+    </div>
     </div>
   )
 }

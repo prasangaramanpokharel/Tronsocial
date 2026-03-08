@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 
-// GET /api/v1/analytics/growth
-// Returns followers over time per platform from account_analytics
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)
   const payload = token ? await verifyToken(token) : null
@@ -13,7 +11,6 @@ export async function GET(request: NextRequest) {
   const range = searchParams.get("range") ?? "30d"
   const days = range === "7d" ? 7 : range === "90d" ? 90 : 30
 
-  // Get all social account IDs for this user
   const accounts = await query<{ account_id: string; platform: string }>(
     `SELECT account_id, platform FROM social_accounts WHERE user_id = $1`,
     [payload.sub]
@@ -25,7 +22,6 @@ export async function GET(request: NextRequest) {
 
   const accountIds = accounts.map((a) => a.account_id)
 
-  // Fetch daily follower counts grouped by date
   const rows = await query<{ date: string; platform: string; followers: number }>(
     `SELECT
        aa.date::text AS date,
@@ -40,7 +36,6 @@ export async function GET(request: NextRequest) {
     [accountIds, days.toString()]
   )
 
-  // Pivot: { date, facebook, instagram, tiktok, youtube }
   const dateMap: Record<string, Record<string, number>> = {}
   for (const row of rows) {
     if (!dateMap[row.date]) dateMap[row.date] = {}
@@ -49,7 +44,6 @@ export async function GET(request: NextRequest) {
 
   const platforms = Array.from(new Set(accounts.map((a) => a.platform)))
 
-  // Fill in gaps with previous value (forward-fill)
   const sortedDates = Object.keys(dateMap).sort()
   const lastKnown: Record<string, number> = {}
   const growth = sortedDates.map((date) => {
@@ -63,7 +57,6 @@ export async function GET(request: NextRequest) {
     return row
   })
 
-  // If no data in analytics table, return current follower counts as a single point
   if (growth.length === 0) {
     const today = new Date().toISOString().slice(0, 10)
     const currentFollowers = await query<{ platform: string; total: number }>(

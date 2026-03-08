@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const errorDescription = searchParams.get("error_description")
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "")
+  const appUrl = `${request.nextUrl.protocol}//${request.nextUrl.host}`
 
   if (error) {
     return NextResponse.redirect(
@@ -45,10 +45,8 @@ export async function GET(request: NextRequest) {
   try {
     const redirectUri = `${appUrl}/api/v1/auth/callback/instagram`
 
-    // Exchange code via passport-facebook (Instagram Business uses Facebook OAuth)
     const { accessToken: userAccessToken } = await exchangeFacebookCode(code, redirectUri)
 
-    // Discover Instagram Business accounts linked to Facebook Pages
     const proof = appSecretProof(userAccessToken, appSecret)
     const pagesRes = await fetch(
       `https://graph.facebook.com/v18.0/me/accounts?fields=id,name,access_token,instagram_business_account&access_token=${userAccessToken}&appsecret_proof=${proof}`

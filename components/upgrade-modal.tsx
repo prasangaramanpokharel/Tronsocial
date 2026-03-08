@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button"
 interface UpgradeModalProps {
   open: boolean
   onClose: () => void
-  /** Optional feature that triggered the modal, for contextual messaging */
   trigger?: "post:schedule" | "storage:upload" | "accounts:multiple" | "post_limit" | string
 }
 
@@ -151,10 +150,9 @@ export function UpgradeModal({ open, onClose, trigger }: UpgradeModalProps) {
                         ? "bg-blue-600 hover:bg-blue-700 text-white"
                         : "bg-purple-600 hover:bg-purple-700 text-white"
                     }`}
-                    onClick={() => {
-                      // TODO: route to billing page
-                      onClose()
-                    }}
+                     onClick={() => {
+                       onClose()
+                     }}
                   >
                     {plan.cta}
                   </Button>

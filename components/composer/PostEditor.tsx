@@ -1,6 +1,7 @@
 "use client"
 
 import { useRef } from "react"
+import Image from "next/image"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select"
@@ -105,7 +106,6 @@ export function PostEditor({
           />
         )}
 
-        {/* Media previews */}
         {mediaFiles.length > 0 && (
           <div className="px-3 pb-2">
             <div className="flex gap-2 flex-wrap">
@@ -113,8 +113,7 @@ export function PostEditor({
                 <div key={index} className="relative group shrink-0">
                   {isImage(file) ? (
                     <div className="w-20 h-20 rounded-md overflow-hidden border bg-muted">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={getObjectUrl(file)} alt={file.name} className="w-full h-full object-cover" />
+                      <Image src={getObjectUrl(file)} alt={file.name} width={80} height={80} unoptimized className="w-full h-full object-cover" />
                     </div>
                   ) : isVideo(file) ? (
                     <div className="w-20 h-20 rounded-md overflow-hidden border bg-black relative">
@@ -181,7 +180,6 @@ export function PostEditor({
           </div>
         )}
 
-        {/* Toolbar */}
         <div className="flex items-center justify-between px-3 py-2 border-t">
           <div className="flex items-center gap-0.5">
             <Popover open={emojiOpen} onOpenChange={onEmojiOpenChange}>

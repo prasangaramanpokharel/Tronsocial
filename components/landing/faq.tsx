@@ -6,7 +6,7 @@ import { Plus, Minus } from "lucide-react"
 const faqs = [
   {
     q: "Is there a free plan available?",
-    a: "Yes! Our Free plan lets you connect up to 3 accounts and schedule 10 posts per month with no credit card required.",
+    a: "Yes! Our Free plan lets you connect 1 account and publish up to 5 posts per month with no credit card required.",
   },
   {
     q: "Which social media platforms do you support?",
@@ -36,7 +36,6 @@ export default function FAQ() {
   return (
     <section id="faq" className="bg-[#dce8f5] py-24 px-4">
       <div className="max-w-2xl mx-auto">
-        {/* Header */}
         <div className="text-center mb-14">
           <p className="text-xs uppercase tracking-widest text-blue-500 font-semibold mb-3">
             FAQ
@@ -50,7 +49,6 @@ export default function FAQ() {
           </h2>
         </div>
 
-        {/* Items */}
         <div className="flex flex-col divide-y divide-blue-200/50">
           {faqs.map((item, i) => (
             <div key={i} className="py-5">

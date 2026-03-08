@@ -10,13 +10,11 @@ interface EvergreenEntry {
   last_recycled_at: string | null
   recycle_count: number
   created_at: string
-  // joined
   content?: string
   platform?: string
   published_at?: string
 }
 
-// GET /api/v1/posts/evergreen — list evergreen queue with post details
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)
   const payload = token ? await verifyToken(token) : null
@@ -33,7 +31,6 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ evergreen: rows })
 }
 
-// POST /api/v1/posts/evergreen — add a post to the evergreen queue
 export async function POST(request: NextRequest) {
   const token = getTokenFromRequest(request)
   const payload = token ? await verifyToken(token) : null
@@ -43,7 +40,6 @@ export async function POST(request: NextRequest) {
   const { post_id } = body
   if (!post_id) return NextResponse.json({ message: "post_id is required" }, { status: 400 })
 
-  // Verify the post belongs to this user
   const post = await queryOne<{ id: string }>(
     `SELECT id FROM posts WHERE id = $1 AND user_id = $2`,
     [post_id, payload.sub]
@@ -60,7 +56,6 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({ evergreen: row }, { status: 201 })
 }
 
-// DELETE /api/v1/posts/evergreen?id=xxx — remove from evergreen queue
 export async function DELETE(request: NextRequest) {
   const token = getTokenFromRequest(request)
   const payload = token ? await verifyToken(token) : null

@@ -67,7 +67,6 @@ export function BottomBar({
 
   return (
     <div className="shrink-0 border-t bg-background flex flex-col">
-      {/* Progress bar — visible while publishing or scheduling */}
       {isActive && (
         <div className="h-1 w-full bg-muted overflow-hidden">
           <div
