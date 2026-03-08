@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from "next/server"
 import { query } from "@/lib/db"
-import { verifyToken } from "@/lib/auth"
+import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const errorDescription = searchParams.get("error_description")
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "")
+  const appUrl = `${request.nextUrl.protocol}//${request.nextUrl.host}`
 
-  const authToken = request.cookies.get("auth_token")?.value
+  const authToken = getTokenFromRequest(request)
   if (!authToken) {
     return NextResponse.redirect(new URL(`/login?error=unauthorized`, appUrl))
   }

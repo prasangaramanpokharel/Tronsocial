@@ -7,6 +7,7 @@ import Pricing from "@/components/landing/Pricing"
 import FAQ from "@/components/landing/faq"
 import CTA from "@/components/landing/CTA"
 import Footer from "@/components/landing/footer"
+import { CookieConsent } from "@/components/cookies/onboarding"
 import { createServerComponentClient } from "@/lib/supabase/server"
 
 async function getCreatorCount(): Promise<number> {
@@ -32,6 +33,7 @@ export default async function Home() {
       <FAQ />
       <CTA creatorCount={creatorCount} />
       <Footer />
+      <CookieConsent />
     </main>
   )
 }

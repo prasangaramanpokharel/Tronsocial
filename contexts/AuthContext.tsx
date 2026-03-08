@@ -43,7 +43,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
     })
-    const data = await res.json()
+    let data: any = {}
+    try { data = await res.json() } catch { /* empty body */ }
     if (!res.ok) throw new Error(data.message || "Login failed")
     setAuthState({ user: data.user, isAuthenticated: true, isLoading: false })
   }
@@ -54,14 +55,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, email, password }),
     })
-    const data = await res.json()
+    let data: any = {}
+    try { data = await res.json() } catch { /* empty body */ }
     if (!res.ok) throw new Error(data.message || "Registration failed")
     setAuthState({ user: data.user, isAuthenticated: true, isLoading: false })
   }
 
   const logout = async () => {
     await fetch("/api/v1/auth/logout", { method: "POST" })
-    try { localStorage.removeItem("connectedAccounts") } catch { /* ignore */ }
+    try { localStorage.removeItem("connectedAccounts") } catch (_) { }
     setAuthState({ user: null, isAuthenticated: false, isLoading: false })
   }
 

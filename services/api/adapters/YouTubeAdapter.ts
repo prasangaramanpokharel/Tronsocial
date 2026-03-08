@@ -5,7 +5,6 @@ import type { FacebookPagePost } from "./FacebookAdapter"
 
 const YOUTUBE_UPLOAD_BASE = "https://www.googleapis.com/upload/youtube/v3"
 
-
 function makeAuth(token: string) {
   const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
   const clientSecret = process.env.YOUTUBE_CLIENT_SECRET

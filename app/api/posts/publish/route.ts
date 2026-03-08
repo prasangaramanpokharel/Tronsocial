@@ -143,7 +143,7 @@ export async function POST(request: NextRequest) {
           )
 
           if (!isScheduled && process.env.CRON_SECRET) {
-            const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
+            const appUrl = `${request.nextUrl.protocol}//${request.nextUrl.host}`
             const cronHeaders = {
               "x-cron-secret": process.env.CRON_SECRET,
             }

@@ -35,8 +35,8 @@ async function resolveYouTubeAccessToken(account: SocialAccountRow): Promise<str
   }
 
   await query(
-    `UPDATE social_accounts SET last_synced_at = NOW() WHERE account_id = $1`,
-    [account.account_id]
+    `UPDATE social_accounts SET access_token = $1, last_synced_at = NOW() WHERE account_id = $2`,
+    [data.access_token, account.account_id]
   )
 
   return data.access_token as string
@@ -188,12 +188,12 @@ export async function POST(req: NextRequest) {
       try {
         await syncAccountAnalytics(account)
         synced++
-    } catch (err) {
-      failed++
-      errors.push(
-        `${account.platform}:${account.account_id} — ${err instanceof Error ? err.message : String(err)}`
-      )
-    }
+      } catch (err) {
+        failed++
+        errors.push(
+          `${account.platform}:${account.account_id} — ${err instanceof Error ? err.message : String(err)}`
+        )
+      }
     })
   )
 
