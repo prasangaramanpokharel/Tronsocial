@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useCallback, useRef } from "react"
+import Link from "next/link"
 import { CheckCircle2, XCircle, X } from "lucide-react"
 import { useAccounts } from "@/contexts/AccountsContext"
 import { usePlan } from "@/hooks/usePlan"
@@ -80,7 +81,7 @@ export default function ComposerPage() {
 
   const showNotification = (type: "success" | "error", message: string) => {
     setNotification({ type, message })
-    setTimeout(() => setNotification(null), 5000)
+    setTimeout(() => setNotification(null), type === "error" ? 12000 : 5000)
   }
 
   const resetForm = () => {
@@ -348,7 +349,12 @@ export default function ComposerPage() {
           {notification.type === "success"
             ? <CheckCircle2 className="h-4 w-4 shrink-0" />
             : <XCircle className="h-4 w-4 shrink-0" />}
-          <span className="flex-1">{notification.message}</span>
+          <span className="flex-1">
+            {notification.message}
+            {notification.type === "error" && (notification.message.includes("reconnect") || notification.message.includes("permissions")) && (
+              <Link href="/dashboard/accounts" className="ml-2 underline font-medium hover:opacity-80">Go to Accounts →</Link>
+            )}
+          </span>
           <button onClick={() => setNotification(null)}>
             <X className="h-3.5 w-3.5 opacity-60 hover:opacity-100" />
           </button>

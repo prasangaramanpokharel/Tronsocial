@@ -92,6 +92,13 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       const isVideo = firstMedia && /\.(mp4|mov|avi|mkv|webm)$/i.test(firstMedia)
       const imageUrls = mediaUrls.filter((u) => /\.(jpg|jpeg|png|gif|webp)$/i.test(u))
 
+      const throwFbError = (err: { code?: number; message?: string }) => {
+        if (err.code === 283 || err.message?.includes("pages_read_engagement")) {
+          throw new Error("Facebook token is missing required permissions. Go to Accounts and reconnect this Facebook page.")
+        }
+        throw new Error(err.message ?? "Facebook API error")
+      }
+
       let data: any
 
       if (isVideo) {
@@ -111,7 +118,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
           body: form,
         })
         data = await res.json()
-        if (data.error) throw new Error(data.error.message)
+        if (data.error) throwFbError(data.error)
 
       } else if (imageUrls.length > 1) {
         const photoIds: string[] = await Promise.all(
@@ -132,7 +139,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
               body: form,
             })
             const resData = await res.json()
-            if (resData.error) throw new Error(resData.error.message)
+            if (resData.error) throwFbError(resData.error)
             return resData.id as string
           })
         )
@@ -150,7 +157,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
           body: JSON.stringify(feedBody),
         })
         data = await res.json()
-        if (data.error) throw new Error(data.error.message)
+        if (data.error) throwFbError(data.error)
 
       } else if (imageUrls.length === 1) {
         const filename = imageUrls[0].split("/").pop()!
@@ -169,7 +176,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
           body: form,
         })
         data = await res.json()
-        if (data.error) throw new Error(data.error.message)
+        if (data.error) throwFbError(data.error)
 
       } else {
         const body: Record<string, any> = {
@@ -184,7 +191,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
           body: JSON.stringify(body),
         })
         data = await res.json()
-        if (data.error) throw new Error(data.error.message)
+        if (data.error) throwFbError(data.error)
       }
 
       return {
