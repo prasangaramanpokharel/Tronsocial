@@ -35,14 +35,19 @@ const TABLES = [
 ]
 
 async function getClient(): Promise<Client> {
-  const client = new Client({
-    host: process.env.DB_HOST || "localhost",
-    port: Number(process.env.DB_PORT) || 5432,
-    user: process.env.DB_USER || "postgres",
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME || "SMMAssistant",
-    ssl: process.env.DB_SSL_MODE === "require" ? { rejectUnauthorized: false } : false,
-  })
+  // Prefer DATABASE_URL_DIRECT (direct Supabase connection, port 5432) for migrations.
+  // Falls back to individual DB_* vars for local development.
+  const connectionString = process.env.DATABASE_URL_DIRECT
+  const client = connectionString
+    ? new Client({ connectionString, ssl: { rejectUnauthorized: false } })
+    : new Client({
+        host: process.env.DB_HOST || "localhost",
+        port: Number(process.env.DB_PORT) || 5432,
+        user: process.env.DB_USER || "postgres",
+        password: process.env.DB_PASSWORD,
+        database: process.env.DB_NAME || "SMMAssistant",
+        ssl: process.env.DB_SSL_MODE === "require" ? { rejectUnauthorized: false } : false,
+      })
   await client.connect()
   return client
 }
