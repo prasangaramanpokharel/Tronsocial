@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
+import Image from "next/image"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -51,17 +52,14 @@ export default function SettingsPage() {
   const { accounts } = useAccounts()
   const { plan, usage, isLoading: planLoading, refresh: refreshPlan } = usePlan()
 
-  // Profile
   const [name, setName] = useState("")
   const [savingProfile, setSavingProfile] = useState(false)
   const [profileMsg, setProfileMsg] = useState("")
 
-  // Avatar
   const [avatarUploading, setAvatarUploading] = useState(false)
   const [avatarMsg, setAvatarMsg] = useState("")
   const fileRef = useRef<HTMLInputElement>(null)
 
-  // Password
   const [currentPassword, setCurrentPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
@@ -165,7 +163,8 @@ export default function SettingsPage() {
     : "?"
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-6">
+      <div className="max-w-6xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Settings</h1>
         <p className="text-muted-foreground text-sm mt-0.5">
@@ -175,20 +174,17 @@ export default function SettingsPage() {
 
       <div className="grid gap-6">
 
-        {/* ── Profile with avatar ─────────────────────────────────────── */}
         <Card>
           <CardHeader>
             <CardTitle>Profile</CardTitle>
             <CardDescription>Update your personal information and photo</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
-            {/* Avatar */}
             <div className="flex items-center gap-4">
               <div className="relative group">
                 <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden ring-2 ring-border">
                   {user?.avatarUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={user.avatarUrl} alt={user.name} className="h-16 w-16 object-cover" />
+                    <Image src={user.avatarUrl} alt={user.name} width={64} height={64} className="h-16 w-16 object-cover" />
                   ) : (
                     <span className="text-xl font-bold text-primary">{initials}</span>
                   )}
@@ -254,7 +250,6 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
-        {/* ── Plan & Usage ────────────────────────────────────────────── */}
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -276,9 +271,7 @@ export default function SettingsPage() {
               </div>
             ) : (
               <>
-                {/* Usage bars */}
                 <div className="space-y-4">
-                  {/* Posts */}
                   <div>
                     <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
                       <span className="font-medium text-foreground">Posts this month</span>
@@ -299,7 +292,6 @@ export default function SettingsPage() {
                     )}
                   </div>
 
-                  {/* Scheduled */}
                   {scheduledLimit > 0 && (
                     <div>
                       <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
@@ -315,7 +307,6 @@ export default function SettingsPage() {
                     </div>
                   )}
 
-                  {/* Accounts */}
                   <div>
                     <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
                       <span className="font-medium text-foreground">Connected accounts</span>
@@ -330,7 +321,6 @@ export default function SettingsPage() {
                   </div>
                 </div>
 
-                {/* Plan price */}
                 <div className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-4 py-3">
                   <div>
                     <p className="text-sm font-medium">{planName} Plan</p>
@@ -356,7 +346,6 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
-        {/* ── Upgrade CTA — only for Free/Pro ─────────────────────────── */}
         {!planLoading && planName !== "Team" && (
           <Card className="border-primary/30 bg-primary/5">
             <CardContent className="pt-6">
@@ -382,7 +371,6 @@ export default function SettingsPage() {
           </Card>
         )}
 
-        {/* ── Plans comparison ─────────────────────────────────────────── */}
         <Card>
           <CardHeader>
             <CardTitle>Available Plans</CardTitle>
@@ -436,7 +424,6 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
-        {/* ── Change password ──────────────────────────────────────────── */}
         <Card>
           <CardHeader>
             <CardTitle>Change Password</CardTitle>
@@ -491,7 +478,6 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
-        {/* ── Account summary ──────────────────────────────────────────── */}
         <Card>
           <CardHeader>
             <CardTitle>Account Summary</CardTitle>
@@ -515,7 +501,6 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
-        {/* ── Danger zone ──────────────────────────────────────────────── */}
         <Card>
           <CardHeader>
             <CardTitle>Danger Zone</CardTitle>
@@ -534,6 +519,7 @@ export default function SettingsPage() {
             </Button>
           </CardContent>
         </Card>
+      </div>
       </div>
     </div>
   )

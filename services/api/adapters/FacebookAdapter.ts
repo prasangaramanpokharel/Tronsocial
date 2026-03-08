@@ -65,7 +65,6 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         accessToken: this.accessToken,
       }
     } catch (error) {
-      console.error("Facebook fetchProfile error:", error)
       throw error
     }
   }
@@ -196,7 +195,6 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         externalId: data.id,
       }
     } catch (error) {
-      console.error("Facebook schedulePost error:", error)
       throw error
     }
   }
@@ -208,9 +206,6 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       const since = Math.floor(params.startDate.getTime() / 1000)
       const until = Math.floor(params.endDate.getTime() / 1000)
 
-      // Only use metrics that are valid for period=day and accept since/until.
-      // page_fans / page_fan_adds / page_views_total / page_actions_post_reactions_total
-      // are either deprecated or lifetime-only — do NOT include them here.
       const DAY_METRICS = [
         "page_impressions",
         "page_impressions_unique",
@@ -236,10 +231,8 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
           }
         }
       } catch {
-        // non-fatal — fall back to post-level totals
       }
 
-      // Get fan / follower count directly from the page object (not via insights)
       let fanCount = 0
       try {
         const pageRes = await fetch(
@@ -247,9 +240,8 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         )
         const pageData = await pageRes.json()
         fanCount = pageData.fan_count || pageData.followers_count || 0
-      } catch { /* non-fatal */ }
+      } catch {}
 
-      // Fetch all page posts with reactions / comments / shares
       const posts = await this._fetchPagePostsRaw()
       const totalReactions    = posts.reduce((s, p) => s + p.reactions, 0)
       const totalComments     = posts.reduce((s, p) => s + p.comments, 0)
@@ -272,20 +264,13 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         trends: [],
       }
     } catch (error) {
-      console.error("Facebook getAnalytics error:", error)
       throw error
     }
   }
 
-  /**
-   * Fetch all page posts with reactions / comments / shares.
-   * Per-post impression/reach are fetched via a separate insights call per post
-   * only when the total number of posts is small (≤50) to avoid rate limits.
-   */
   private async _fetchPagePostsRaw(): Promise<FacebookPagePost[]> {
     if (!this.pageId) return []
 
-    // Fetch feed with basic engagement fields — no nested insights (unreliable)
     const fields = [
       "id",
       "message",
@@ -305,7 +290,6 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       const res: Response = await fetch(url)
       const data: any = await res.json()
       if (data.error) {
-        console.error("Facebook fetchPagePosts feed error:", data.error.message)
         break
       }
 
@@ -318,7 +302,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
           reactions:   post.reactions?.summary?.total_count ?? 0,
           comments:    post.comments?.summary?.total_count ?? 0,
           shares:      post.shares?.count ?? 0,
-          impressions: 0,   // populated below for small pages
+          impressions: 0,
           reach:       0,
         })
       }
@@ -326,8 +310,6 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       url = data.paging?.next ?? null
     }
 
-    // For pages with ≤50 posts, enrich with per-post impressions & reach
-    // to avoid excessive API calls on large pages
     if (allPosts.length > 0 && allPosts.length <= 50) {
       await Promise.all(
         allPosts.map(async (post) => {
@@ -345,7 +327,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
                 if (insight.name === "post_impressions_unique") post.reach = Number(val)
               }
             }
-          } catch { /* non-fatal */ }
+          } catch {}
         })
       )
     }
@@ -353,7 +335,6 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     return allPosts
   }
 
-  /** Public method — returns all Facebook Page posts with per-post stats */
   async fetchPagePosts(): Promise<FacebookPagePost[]> {
     return this._fetchPagePostsRaw()
   }
@@ -378,7 +359,6 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         isRead: false,
       }))
     } catch (error) {
-      console.error("Facebook fetchComments error:", error)
       throw error
     }
   }
@@ -531,7 +511,6 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       const data = await response.json()
       if (data.error) throw new Error(data.error.message)
     } catch (error) {
-      console.error("Facebook replyToComment error:", error)
       throw error
     }
   }
@@ -572,7 +551,6 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         if (textData.error) throw new Error(textData.error.message)
       }
     } catch (error) {
-      console.error("Facebook sendMessage error:", error)
       throw error
     }
   }

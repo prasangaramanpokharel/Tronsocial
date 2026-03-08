@@ -25,7 +25,6 @@ async function refreshGoogleToken(
     })
     const data = await res.json()
     if (data.error || !data.access_token) {
-      console.error("Token refresh failed:", data.error_description || data.error)
       return null
     }
     return {
@@ -33,7 +32,6 @@ async function refreshGoogleToken(
       expiresAt: new Date(Date.now() + (data.expires_in || 3600) * 1000).toISOString(),
     }
   } catch (err) {
-    console.error("Token refresh request failed:", err)
     return null
   }
 }
@@ -94,7 +92,6 @@ export async function POST(request: NextRequest) {
               accessToken = refreshed.accessToken
               newAccessToken = refreshed.accessToken
               newTokenExpiresAt = refreshed.expiresAt
-              console.log(`[publish] Refreshed token for ${accountId}, expires ${refreshed.expiresAt}`)
             } else {
               results.push({
                 id: `error_${accountId}`,
@@ -163,7 +160,7 @@ export async function POST(request: NextRequest) {
               .catch(() => undefined)
           }
         } catch (dbErr) {
-          console.error("[publish] Failed to persist post to DB:", dbErr)
+          void dbErr
         }
       } catch (error) {
         results.push({
@@ -186,7 +183,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(results)
   } catch (error) {
-    console.error("Failed to publish post:", error)
     return NextResponse.json(
       {
         message: error instanceof Error ? error.message : "Failed to publish post",

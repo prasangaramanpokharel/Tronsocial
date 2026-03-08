@@ -36,7 +36,6 @@ export default function FAQ() {
   return (
     <section id="faq" className="bg-[#dce8f5] py-24 px-4">
       <div className="max-w-2xl mx-auto">
-        {/* Header */}
         <div className="text-center mb-14">
           <p className="text-xs uppercase tracking-widest text-blue-500 font-semibold mb-3">
             FAQ
@@ -50,7 +49,6 @@ export default function FAQ() {
           </h2>
         </div>
 
-        {/* Items */}
         <div className="flex flex-col divide-y divide-blue-200/50">
           {faqs.map((item, i) => (
             <div key={i} className="py-5">

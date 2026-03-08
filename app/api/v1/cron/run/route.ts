@@ -27,7 +27,6 @@ async function handleCron(req: NextRequest) {
     return NextResponse.json({ ok: true, ...result })
   } catch (err) {
     const message = err instanceof Error ? err.message : "Internal error"
-    console.error("[cron/run] error:", message)
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }

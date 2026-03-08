@@ -1,6 +1,7 @@
 "use client"
 
 import { Badge } from "@/components/ui/badge"
+import Image from "next/image"
 import { MoreHorizontal, Heart, MessageCircle, Share2, ThumbsUp, Bookmark, Image as ImageIcon, Film } from "lucide-react"
 import { PlatformIcon } from "@/components/icons/platform-icons"
 import type { Platform } from "@/types/social"
@@ -63,7 +64,6 @@ export function PreviewPanel({
               )}
             </div>
 
-            {/* Badges */}
             {(isRecurring || isEvergreen) && (
               <div className="flex gap-1.5 mb-2 flex-wrap">
                 {isRecurring && (
@@ -82,10 +82,11 @@ export function PreviewPanel({
             <div className="rounded-xl border bg-background shadow-sm overflow-hidden">
               <div className="flex items-start gap-2.5 p-3.5">
                 {selectedAccount.avatarUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <Image
                     src={selectedAccount.avatarUrl}
                     alt={selectedAccount.displayName ?? ""}
+                    width={36}
+                    height={36}
                     className="w-9 h-9 rounded-full shrink-0 object-cover"
                   />
                 ) : (
@@ -125,8 +126,7 @@ export function PreviewPanel({
                 </div>
               ) : previewImageUrl ? (
                 <div className="aspect-video w-full bg-muted overflow-hidden relative">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={previewImageUrl} alt="Media preview" className="w-full h-full object-cover" />
+                  <Image src={previewImageUrl} alt="Media preview" width={800} height={450} className="w-full h-full object-cover" />
                   {mediaFilesCount > 1 && (
                     <div className="absolute top-2 right-2 bg-black/70 text-white text-[10px] font-medium px-1.5 py-0.5 rounded-full">
                       +{mediaFilesCount - 1} more

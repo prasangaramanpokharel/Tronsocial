@@ -1,13 +1,3 @@
-/**
- * Instagram OAuth helper
- *
- * For Instagram Business accounts (Graph API via Facebook), use passport-facebook.ts.
- * This file handles the legacy Instagram Basic Display API flow for personal accounts.
- *
- * Note: Instagram Business OAuth is handled via the Facebook OAuth flow.
- * See app/api/v1/auth/callback/instagram/route.ts which uses exchangeFacebookCode.
- */
-
 export interface InstagramProfile {
   id: string
   username: string
@@ -20,10 +10,6 @@ export interface InstagramAuthResult {
   profile: InstagramProfile
 }
 
-/**
- * Exchange an OAuth authorization code for tokens + profile.
- * Uses the Instagram Basic Display API directly (no passport.js).
- */
 export async function exchangeInstagramCode(
   code: string,
   redirectUri: string
@@ -35,7 +21,6 @@ export async function exchangeInstagramCode(
     throw new Error("Instagram app credentials not configured")
   }
 
-  // Step 1: Exchange code for short-lived access token
   const formData = new URLSearchParams()
   formData.set("client_id", clientId)
   formData.set("client_secret", clientSecret)
@@ -57,7 +42,6 @@ export async function exchangeInstagramCode(
   const accessToken: string = tokenData.access_token
   const userId: string = tokenData.user_id?.toString() || ""
 
-  // Step 2: Get user profile
   const profileRes = await fetch(
     `https://graph.instagram.com/${userId}?fields=id,username&access_token=${accessToken}`
   )
@@ -73,7 +57,7 @@ export async function exchangeInstagramCode(
       id: profileData.id as string,
       username: (profileData.username as string) || userId,
       displayName: (profileData.username as string) || userId,
-      avatarUrl: null, // Basic Display API does not return avatar
+      avatarUrl: null,
     },
   }
 }

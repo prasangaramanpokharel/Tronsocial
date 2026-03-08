@@ -104,12 +104,10 @@ export default function SchedulePage() {
   const [loadingEvergreen, setLoadingEvergreen] = useState(false)
   const [deletingRecurring, setDeletingRecurring] = useState<string | null>(null)
   const [deletingEvergreen, setDeletingEvergreen] = useState<string | null>(null)
-  // CSV import
   const [csvImporting, setCsvImporting] = useState(false)
   const [csvResult, setCsvResult] = useState<BulkResult | null>(null)
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null)
   const csvInputRef = useRef<HTMLInputElement>(null)
-  // Drag state
   const [draggingPostId, setDraggingPostId] = useState<string | null>(null)
 
   const showNotification = (type: "success" | "error", message: string) => {
@@ -200,7 +198,6 @@ export default function SchedulePage() {
     }
   }, [fetchPosts])
 
-  // CSV import handler
   const handleCSVFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -228,7 +225,6 @@ export default function SchedulePage() {
     } finally { setCsvImporting(false) }
   }
 
-  // Filtered posts
   const filteredPosts = posts.filter((p) => {
     const matchStatus = statusFilter === "all" || p.status === statusFilter
     const matchPlatform = platformFilter === "all" || p.platform === platformFilter
@@ -237,7 +233,6 @@ export default function SchedulePage() {
 
   const activePlatforms = Array.from(new Set(posts.map((p) => p.platform))) as Platform[]
 
-  // Calendar helpers
   const getDaysInMonth = (date: Date) => {
     const year = date.getFullYear(); const month = date.getMonth()
     const firstDay = new Date(year, month, 1); const lastDay = new Date(year, month + 1, 0)
@@ -265,7 +260,6 @@ export default function SchedulePage() {
   const formatDateTime = (dateStr: string) => new Date(dateStr).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
   const monthLabel = new Date(year, month).toLocaleDateString("en-US", { month: "long", year: "numeric" })
 
-  // Drag handlers
   const handleDragStart = (e: React.DragEvent, postId: string) => {
     setDraggingPostId(postId)
     e.dataTransfer.setData("text/plain", postId)
@@ -286,7 +280,6 @@ export default function SchedulePage() {
   }
   const handleDragOver = (e: React.DragEvent) => { e.preventDefault(); e.dataTransfer.dropEffect = "move" }
 
-  // Calendar view render
   const renderCalendarView = () => {
     const days = []
     const today = new Date()
@@ -339,7 +332,6 @@ export default function SchedulePage() {
     return days
   }
 
-  // Weekly view render
   const renderWeekView = () => {
     const days: Date[] = []
     for (let i = 0; i < 7; i++) {
@@ -395,7 +387,6 @@ export default function SchedulePage() {
     )
   }
 
-  // Timeline view
   const renderTimelineView = () => {
     if (filteredPosts.length === 0) {
       return (
@@ -493,7 +484,6 @@ export default function SchedulePage() {
     )
   }
 
-  // Recurring view
   const renderRecurringView = () => (
     <div className="space-y-3">
       {loadingRecurring ? (
@@ -537,7 +527,6 @@ export default function SchedulePage() {
     </div>
   )
 
-  // Evergreen view
   const renderEvergreenView = () => (
     <div className="space-y-3">
       {loadingEvergreen ? (
@@ -586,8 +575,8 @@ export default function SchedulePage() {
   const showFilters = view === "calendar" || view === "week" || view === "timeline"
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Notification */}
+    <div className="p-6">
+      <div className="max-w-6xl mx-auto space-y-6">
       {notification && (
         <div className={`flex items-center gap-3 rounded-lg border px-4 py-3 text-sm ${
           notification.type === "success" ? "bg-green-500/10 border-green-500/30 text-green-700" : "bg-red-500/10 border-red-500/30 text-red-700"
@@ -598,7 +587,6 @@ export default function SchedulePage() {
         </div>
       )}
 
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Schedule</h1>
@@ -609,14 +597,12 @@ export default function SchedulePage() {
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           </Button>
 
-          {/* CSV Import */}
           <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => csvInputRef.current?.click()} disabled={csvImporting}>
             <Upload className={`h-3.5 w-3.5 ${csvImporting ? "animate-spin" : ""}`} />
             {csvImporting ? "Importing…" : "Import CSV"}
           </Button>
           <input ref={csvInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={handleCSVFile} />
 
-          {/* View toggle */}
           <div className="flex items-center gap-1 rounded-lg border bg-card p-1">
             <button onClick={() => setView("calendar")} className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${view === "calendar" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
               <CalendarDays className="h-3.5 w-3.5" />Calendar
@@ -641,7 +627,6 @@ export default function SchedulePage() {
         </div>
       </div>
 
-      {/* CSV result */}
       {csvResult && (
         <div className={`rounded-lg border px-4 py-3 text-sm ${csvResult.created > 0 ? "bg-green-500/10 border-green-500/30" : "bg-muted"}`}>
           <p className="font-medium">{csvResult.created} post{csvResult.created !== 1 ? "s" : ""} imported</p>
@@ -657,7 +642,6 @@ export default function SchedulePage() {
         </div>
       )}
 
-      {/* Filters (only for post views) */}
       {showFilters && (
         <div className="flex flex-wrap gap-2 items-center">
           <div className="flex items-center gap-1 rounded-lg border bg-card p-1">
@@ -685,7 +669,6 @@ export default function SchedulePage() {
 
       {error && <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
 
-      {/* Views */}
       {view === "calendar" && (
         <Card>
           <CardHeader className="pb-4">
@@ -746,6 +729,7 @@ export default function SchedulePage() {
 
       {view === "recurring" && renderRecurringView()}
       {view === "evergreen" && renderEvergreenView()}
+      </div>
     </div>
   )
 }

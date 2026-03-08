@@ -4,8 +4,6 @@ import { useEffect, useState, useCallback } from "react"
 import { Plus, Pencil, Trash2, AlertCircle, Check, X, ChevronDown, ChevronUp } from "lucide-react"
 import { SubscriptionWithFeatures, Feature, CreateSubscriptionPayload, UpdateSubscriptionPayload } from "@/types/subscription"
 
-// ── helpers ──────────────────────────────────────────────────────────────────
-
 async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
   const r = await fetch(url, options)
   if (!r.ok) {
@@ -15,8 +13,6 @@ async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
   if (r.status === 204) return undefined as unknown as T
   return r.json()
 }
-
-// ── modal ────────────────────────────────────────────────────────────────────
 
 function Modal({
   title,
@@ -41,8 +37,6 @@ function Modal({
     </div>
   )
 }
-
-// ── plan form ────────────────────────────────────────────────────────────────
 
 function PlanForm({
   initial,
@@ -207,8 +201,6 @@ function PlanForm({
   )
 }
 
-// ── main page ────────────────────────────────────────────────────────────────
-
 export default function AdminSubscriptionsPage() {
   const [plans, setPlans] = useState<SubscriptionWithFeatures[]>([])
   const [features, setFeatures] = useState<Feature[]>([])
@@ -261,7 +253,6 @@ export default function AdminSubscriptionsPage() {
 
   return (
     <div className="flex flex-col gap-6 p-6 max-w-4xl mx-auto w-full">
-      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Subscriptions</h1>
@@ -367,7 +358,6 @@ export default function AdminSubscriptionsPage() {
         </div>
       )}
 
-      {/* Modal */}
       {modal && (
         <Modal
           title={modal === "create" ? "Create Plan" : `Edit — ${(modal as SubscriptionWithFeatures).name}`}

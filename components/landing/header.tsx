@@ -107,7 +107,6 @@ export default function Header() {
     <div className="fixed top-0 left-0 right-0 z-50 flex justify-center px-4 pt-4">
       <header className="w-full max-w-5xl bg-white/90 backdrop-blur-md rounded-full shadow-lg shadow-black/10 border border-gray-200/60 px-3 pr-3 pl-4 h-14 flex items-center justify-between">
 
-        {/* Logo */}
         <Link href="/" className="flex items-center gap-2.5 flex-shrink-0">
           <Image
             src="/images/logo/logo.png"
@@ -119,7 +118,6 @@ export default function Header() {
           <span className="font-bold text-gray-900 text-sm tracking-tight">SMMAssistant</span>
         </Link>
 
-        {/* Desktop Nav */}
         <nav className="hidden md:flex items-center gap-6">
           {navLinks.map((link) => (
             <Link
@@ -132,7 +130,6 @@ export default function Header() {
           ))}
         </nav>
 
-        {/* Desktop Right */}
         <div className="hidden md:flex items-center gap-2">
           {isLoading ? (
             <div className="w-8 h-8 rounded-full bg-gray-200 animate-pulse" />
@@ -156,7 +153,6 @@ export default function Header() {
           )}
         </div>
 
-        {/* Mobile toggle */}
         <button
           className="md:hidden p-2 text-gray-500 hover:text-gray-900"
           onClick={() => setMobileOpen(!mobileOpen)}
@@ -166,7 +162,6 @@ export default function Header() {
         </button>
       </header>
 
-      {/* Mobile menu — drops below the pill */}
       {mobileOpen && (
         <div className="absolute top-[4.5rem] left-4 right-4 bg-white rounded-2xl shadow-xl border border-gray-200 px-4 py-4 flex flex-col gap-1">
           {navLinks.map((link) => (

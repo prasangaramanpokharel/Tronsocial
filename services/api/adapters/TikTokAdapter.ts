@@ -4,17 +4,6 @@ import type { FacebookPagePost } from "./FacebookAdapter"
 
 const TIKTOK_API_BASE = "https://open.tiktokapis.com/v2"
 
-// ---------------------------------------------------------------------------
-// TikTok Content Posting API v2
-//
-// Scopes used:
-//   user.info.basic   — open_id, avatar_url, display_name
-//   user.info.stats   — follower_count, following_count, likes_count, video_count
-//   video.list        — list public videos with engagement stats
-//   video.upload      — inbox/draft upload (SEND_TO_USER_INBOX flow)
-//   video.publish     — direct post to feed (PUBLISH_COMPLETE flow)
-// ---------------------------------------------------------------------------
-
 interface TikTokCreatorInfo {
   privacy_level_options: string[]
   comment_disabled: boolean
@@ -40,11 +29,6 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     this.accountId = accountId || `tt_${Date.now()}`
   }
 
-  // -------------------------------------------------------------------------
-  // fetchProfile
-  // GET /v2/user/info/?fields=open_id,union_id,display_name,avatar_url,follower_count,following_count,likes_count,video_count
-  // Scopes: user.info.basic, user.info.stats
-  // -------------------------------------------------------------------------
   async fetchProfile(): Promise<Profile> {
     const fields = "open_id,union_id,display_name,avatar_url,follower_count,following_count,likes_count,video_count"
     const response = await fetch(
@@ -71,12 +55,6 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     }
   }
 
-  // -------------------------------------------------------------------------
-  // queryCreatorInfo — REQUIRED before Direct Post
-  // POST /v2/post/publish/creator_info/query/
-  // Scope: video.publish
-  // Rate limit: 20 req/min
-  // -------------------------------------------------------------------------
   private async queryCreatorInfo(): Promise<TikTokCreatorInfo> {
     const res = await fetch(`${TIKTOK_API_BASE}/post/publish/creator_info/query/`, {
       method: "POST",
@@ -93,14 +71,6 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     return data.data as TikTokCreatorInfo
   }
 
-  // -------------------------------------------------------------------------
-  // pollPostStatus — poll until terminal state
-  // POST /v2/post/publish/status/fetch/
-  // Body: { publish_id }
-  // Scope: video.upload OR video.publish
-  // Rate limit: 30 req/min
-  // Terminal states: PUBLISH_COMPLETE, SEND_TO_USER_INBOX, FAILED
-  // -------------------------------------------------------------------------
   async pollPostStatus(publishId: string, maxAttempts = 20): Promise<TikTokPostStatus> {
     const POLL_INTERVAL_MS = 3000
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -124,27 +94,11 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
       ) {
         return status
       }
-      // Not yet terminal — wait before polling again
       await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS))
     }
     throw new Error("TikTok post status polling timed out")
   }
 
-  // -------------------------------------------------------------------------
-  // schedulePost
-  //
-  // Strategy:
-  //   - Image(s) → Photo Post via /v2/post/publish/content/init/
-  //     (scope: video.publish; sends up to 35 images as a carousel)
-  //   - Video    → Direct Post via /v2/post/publish/video/init/ (PULL_FROM_URL)
-  //     Falls back to Inbox Upload (/v2/post/publish/inbox/video/init/) if
-  //     creator_info query fails (e.g. scope not yet granted).
-  //   - No media + text only → Photo Post with empty images array is not
-  //     supported; we send a 1-image post only when images are provided,
-  //     otherwise fall through to video path which throws a helpful error.
-  // -------------------------------------------------------------------------
-
-  /** Returns true if the URL looks like an image (by extension or common CDN pattern) */
   private isImageUrl(url: string): boolean {
     return /\.(jpg|jpeg|png|webp|gif)(\?|$)/i.test(url)
   }
@@ -154,14 +108,11 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     const imageUrls = mediaUrls.filter((u) => this.isImageUrl(u))
     const videoUrl = mediaUrls.find((u) => !this.isImageUrl(u))
 
-    // --- Photo Post path ---
     if (imageUrls.length > 0 && !videoUrl) {
       return this.schedulePhotoPost(post, imageUrls)
     }
 
-    // --- Video path (original logic) ---
     if (!videoUrl) {
-      // Text-only: TikTok doesn't support text-only posts via API
       throw new Error("TikTok requires at least one image or video to post")
     }
 
@@ -169,9 +120,7 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     let usedInboxFallback = false
 
     try {
-      // --- Attempt Direct Post ---
       const creatorInfo = await this.queryCreatorInfo()
-      // Pick least restrictive privacy level available to this creator
       const privacyLevel =
         creatorInfo.privacy_level_options?.[0] ?? "SELF_ONLY"
 
@@ -202,8 +151,7 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
       }
       publishId = initData.data?.publish_id
     } catch (directPostError) {
-      // --- Fallback: Inbox Upload ---
-      console.warn("TikTok direct post failed, falling back to inbox upload:", directPostError)
+      void directPostError
       usedInboxFallback = true
 
       const inboxRes = await fetch(`${TIKTOK_API_BASE}/post/publish/inbox/video/init/`, {
@@ -230,14 +178,10 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
       throw new Error("TikTok did not return a publish_id")
     }
 
-    // Poll until terminal state
     let finalStatus: TikTokPostStatus
     try {
       finalStatus = await this.pollPostStatus(publishId)
-    } catch (pollError) {
-      // If polling fails (network issue, etc.) we still return the publish_id
-      // so the caller can retry later
-      console.warn("TikTok status polling failed:", pollError)
+    } catch {
       return {
         id: post.id || publishId,
         platform: "tiktok",
@@ -258,7 +202,6 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
       }
     }
 
-    // PUBLISH_COMPLETE or SEND_TO_USER_INBOX (inbox draft)
     const externalPostId =
       finalStatus.publicaly_available_post_id?.[0] ?? publishId
 
@@ -271,18 +214,11 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     }
   }
 
-  // -------------------------------------------------------------------------
-  // schedulePhotoPost — Photo Post via Content Posting API
-  // POST /v2/post/publish/content/init/
-  // Scope: video.publish
-  // Supports 1–35 images. Each image is pulled from a public URL.
-  // -------------------------------------------------------------------------
   private async schedulePhotoPost(post: PostData, imageUrls: string[]): Promise<PostResponse> {
     let creatorInfo: TikTokCreatorInfo
     try {
       creatorInfo = await this.queryCreatorInfo()
     } catch {
-      // If creator_info fails (scope not granted), return a helpful error
       throw new Error("TikTok photo posts require the video.publish scope. Please reconnect your TikTok account.")
     }
 
@@ -320,7 +256,6 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
       throw new Error("TikTok did not return a publish_id for photo post")
     }
 
-    // Poll until terminal state
     let finalStatus: TikTokPostStatus
     try {
       finalStatus = await this.pollPostStatus(publishId)
@@ -355,16 +290,10 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     }
   }
 
-  // -------------------------------------------------------------------------
-  // fetchVideos — internal helper
-  // POST /v2/video/list/?fields=id,title,create_time,cover_image_url,like_count,comment_count,share_count,view_count
-  // Scope: video.list
-  // Returns up to 20 videos (TikTok max_count ceiling).
-  // -------------------------------------------------------------------------
   private async fetchVideos(): Promise<Array<{
     id: string
     title: string
-    create_time: number     // Unix timestamp (seconds)
+    create_time: number
     cover_image_url?: string
     like_count: number
     comment_count: number
@@ -387,17 +316,10 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     return data.data?.videos ?? []
   }
 
-  // -------------------------------------------------------------------------
-  // getAnalytics
-  // Aggregates engagement stats across the latest 20 public videos,
-  // filtered to the requested date range.
-  // Scope: video.list
-  // -------------------------------------------------------------------------
   async getAnalytics(params: AnalyticsParams): Promise<AnalyticsData> {
     try {
       const videos = await this.fetchVideos()
 
-      // Filter to the requested date range
       const startMs = params.startDate.getTime()
       const endMs = params.endDate.getTime()
       const filtered = videos.filter((v) => {
@@ -405,7 +327,6 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
         return ms >= startMs && ms <= endMs
       })
 
-      // Fall back to all videos if none match the range (e.g. account has old content only)
       const source = filtered.length > 0 ? filtered : videos
 
       const totals = source.reduce(
@@ -425,23 +346,17 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
           likes:       totals.likes,
           comments:    totals.comments,
           shares:      totals.shares,
-          reach:       totals.views,   // TikTok exposes view_count; use as reach proxy
+          reach:       totals.views,
           impressions: totals.views,
           views:       totals.views,
           engagement:  totals.likes + totals.comments + totals.shares,
         },
       }
-    } catch (error) {
-      console.warn("TikTok getAnalytics failed:", error)
+    } catch {
       return this.emptyAnalytics(params)
     }
   }
 
-  // -------------------------------------------------------------------------
-  // fetchPagePosts — maps TikTok videos to the shared FacebookPagePost shape
-  // so the generic sync route can upsert them into posts / post_stats.
-  // Scope: video.list
-  // -------------------------------------------------------------------------
   async fetchPagePosts(): Promise<FacebookPagePost[]> {
     try {
       const videos = await this.fetchVideos()
@@ -453,11 +368,10 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
         reactions:    v.like_count    || 0,
         comments:     v.comment_count || 0,
         shares:       v.share_count   || 0,
-        impressions:  v.view_count    || 0,   // view_count = impressions for TikTok
+        impressions:  v.view_count    || 0,
         reach:        v.view_count    || 0,
       }))
-    } catch (error) {
-      console.warn("TikTok fetchPagePosts failed:", error)
+    } catch {
       return []
     }
   }
@@ -470,41 +384,22 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     }
   }
 
-  // -------------------------------------------------------------------------
-  // fetchComments — TikTok v2 does not expose a public comments-read API for
-  // third-party apps (comment management requires separate review).
-  // Returns empty array gracefully.
-  // -------------------------------------------------------------------------
   async fetchComments(_postId?: string): Promise<Comment[]> {
     return []
   }
 
-  // -------------------------------------------------------------------------
-  // fetchMessages — TikTok DM API is not available to third-party apps.
-  // Returns empty array gracefully.
-  // -------------------------------------------------------------------------
   async fetchMessages(): Promise<Message[]> {
     return []
   }
 
-  // -------------------------------------------------------------------------
-  // replyToComment — not supported in TikTok v2 public API
-  // -------------------------------------------------------------------------
   async replyToComment(_commentId: string, _content: string): Promise<void> {
     throw new Error("TikTok comment replies are not supported via the public API")
   }
 
-  // -------------------------------------------------------------------------
-  // sendMessage — not supported in TikTok v2 public API
-  // -------------------------------------------------------------------------
   async sendMessage(_recipientId: string, _content: string): Promise<void> {
     throw new Error("TikTok direct messages are not supported via the public API")
   }
 
-  // -------------------------------------------------------------------------
-  // disconnect — revoke token
-  // POST /v2/oauth/revoke/
-  // -------------------------------------------------------------------------
   async disconnect(): Promise<void> {
     const clientKey = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_KEY
     const clientSecret = process.env.TIKTOK_CLIENT_SECRET

@@ -1,8 +1,3 @@
-/**
- * Dropbox Integration Service
- * Handles file uploads and management with Dropbox
- */
-
 import { DriveConfig, MediaFile } from "@/types/social"
 
 const DROPBOX_API = "https://api.dropboxapi.com/2"
@@ -17,9 +12,6 @@ export class DropboxService {
     this.folderPath = config.folderPath || "/VibeSocial"
   }
 
-  /**
-   * Initialize OAuth flow for Dropbox
-   */
   static getAuthUrl(redirectUri: string, clientId: string): string {
     const params = new URLSearchParams({
       client_id: clientId,
@@ -27,13 +19,9 @@ export class DropboxService {
       response_type: "code",
       token_access_type: "offline",
     })
-    
     return `https://www.dropbox.com/oauth2/authorize?${params}`
   }
 
-  /**
-   * Exchange authorization code for access token
-   */
   static async exchangeCodeForToken(
     code: string,
     clientId: string,
@@ -42,9 +30,7 @@ export class DropboxService {
   ): Promise<{ accessToken: string; refreshToken: string }> {
     const response = await fetch("https://api.dropboxapi.com/oauth2/token", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         code,
         client_id: clientId,
@@ -66,17 +52,11 @@ export class DropboxService {
     }
   }
 
-  /**
-   * Upload file to Dropbox
-   */
   async uploadFile(file: File, filename?: string): Promise<MediaFile> {
     try {
       const path = `${this.folderPath}/${filename || file.name}`
-      
-      // Read file as array buffer
       const fileData = await file.arrayBuffer()
 
-      // Upload file
       const response = await fetch(`${DROPBOX_CONTENT_API}/files/upload`, {
         method: "POST",
         headers: {
@@ -98,8 +78,6 @@ export class DropboxService {
       }
 
       const data = await response.json()
-
-      // Create shared link
       const sharedLink = await this.createSharedLink(data.path_display)
 
       return {
@@ -112,17 +90,12 @@ export class DropboxService {
         uploadedAt: new Date(),
       }
     } catch (error) {
-      console.error("Dropbox upload failed:", error)
       throw error
     }
   }
 
-  /**
-   * Create shared link for file
-   */
   private async createSharedLink(path: string): Promise<string> {
     try {
-      // Check if link already exists
       const listResponse = await fetch(`${DROPBOX_API}/sharing/list_shared_links`, {
         method: "POST",
         headers: {
@@ -139,7 +112,6 @@ export class DropboxService {
         }
       }
 
-      // Create new shared link
       const response = await fetch(`${DROPBOX_API}/sharing/create_shared_link_with_settings`, {
         method: "POST",
         headers: {
@@ -148,9 +120,7 @@ export class DropboxService {
         },
         body: JSON.stringify({
           path,
-          settings: {
-            requested_visibility: "public",
-          },
+          settings: { requested_visibility: "public" },
         }),
       })
 
@@ -161,21 +131,14 @@ export class DropboxService {
       const data = await response.json()
       return this.convertToDirectLink(data.url)
     } catch (error) {
-      console.error("Failed to create Dropbox shared link:", error)
       throw error
     }
   }
 
-  /**
-   * Convert Dropbox share link to direct link
-   */
   private convertToDirectLink(url: string): string {
     return url.replace("www.dropbox.com", "dl.dropboxusercontent.com").replace("?dl=0", "")
   }
 
-  /**
-   * List files in folder
-   */
   async listFiles(): Promise<MediaFile[]> {
     try {
       const response = await fetch(`${DROPBOX_API}/files/list_folder`, {
@@ -196,9 +159,8 @@ export class DropboxService {
       }
 
       const data = await response.json()
-
       const mediaFiles: MediaFile[] = []
-      
+
       for (const entry of data.entries) {
         if (entry[".tag"] === "file") {
           try {
@@ -212,22 +174,17 @@ export class DropboxService {
               source: "dropbox",
               uploadedAt: new Date(entry.client_modified),
             })
-          } catch (error) {
-            console.error(`Failed to get link for ${entry.name}:`, error)
+          } catch {
           }
         }
       }
 
       return mediaFiles
     } catch (error) {
-      console.error("Failed to list Dropbox files:", error)
       throw error
     }
   }
 
-  /**
-   * Delete file from Dropbox
-   */
   async deleteFile(path: string): Promise<void> {
     try {
       const response = await fetch(`${DROPBOX_API}/files/delete_v2`, {
@@ -243,14 +200,10 @@ export class DropboxService {
         throw new Error("Failed to delete file")
       }
     } catch (error) {
-      console.error("Failed to delete Dropbox file:", error)
       throw error
     }
   }
 
-  /**
-   * Create folder in Dropbox
-   */
   async createFolder(folderName: string): Promise<void> {
     try {
       const response = await fetch(`${DROPBOX_API}/files/create_folder_v2`, {
@@ -270,14 +223,10 @@ export class DropboxService {
         throw new Error(error.error_summary || "Failed to create folder")
       }
     } catch (error) {
-      console.error("Failed to create Dropbox folder:", error)
       throw error
     }
   }
 
-  /**
-   * Get MIME type from filename
-   */
   private getMimeType(filename: string): string {
     const extension = filename.split(".").pop()?.toLowerCase()
     const mimeTypes: Record<string, string> = {

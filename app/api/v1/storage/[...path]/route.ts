@@ -55,7 +55,6 @@ export async function GET(
       )
     }
 
-    console.error("[storage/[...path]] Download error:", err)
     return NextResponse.json({ message: "Failed to retrieve file" }, { status: 500 })
   }
 }
@@ -75,8 +74,7 @@ export async function DELETE(
   try {
     await deleteFromAzure(blobPath)
     return NextResponse.json({ message: "File deleted successfully" })
-  } catch (err) {
-    console.error("[storage/[...path]] Delete error:", err)
+  } catch {
     return NextResponse.json({ message: "Failed to delete file" }, { status: 500 })
   }
 }

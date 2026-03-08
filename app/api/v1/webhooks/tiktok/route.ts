@@ -40,8 +40,7 @@ export async function POST(request: NextRequest) {
 
   try {
     await handleTikTokEvent(payload)
-  } catch (err) {
-    console.error("[TikTok webhook] handler error:", err)
+  } catch {
   }
 
   return NextResponse.json({ ok: true })
@@ -99,7 +98,6 @@ async function handleTikTokEvent(payload: TikTokWebhookPayload) {
     }
 
     default:
-      console.log("[TikTok webhook] unhandled event:", eventType, JSON.stringify(payload))
       break
-  }
+    }
 }

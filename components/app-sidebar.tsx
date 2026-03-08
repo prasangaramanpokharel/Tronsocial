@@ -215,7 +215,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {/* Plan usage widget — hidden when collapsed */}
         {!planLoading && (
           <div className="px-3 pb-2 group-data-[collapsible=icon]:hidden">
             <div className="rounded-xl border border-border bg-muted/30 p-3 space-y-2">

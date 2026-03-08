@@ -14,7 +14,6 @@ export default function CTA({ creatorCount }: { creatorCount?: number }) {
             background: "linear-gradient(135deg, #1d4ed8 0%, #2563eb 40%, #0284c7 75%, #0ea5e9 100%)",
           }}
         >
-          {/* Subtle overlay */}
           <div className="absolute inset-0 bg-white/5" />
 
           <div className="relative z-10">

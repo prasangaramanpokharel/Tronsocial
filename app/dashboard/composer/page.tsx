@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useCallback } from "react"
+import { useState, useCallback, useRef } from "react"
 import { CheckCircle2, XCircle, X } from "lucide-react"
 import { useAccounts } from "@/contexts/AccountsContext"
 import { usePlan } from "@/hooks/usePlan"
@@ -24,7 +24,6 @@ export default function ComposerPage() {
   const { accounts, updateAccount } = useAccounts()
   const { plan, usage, hasFeature, isLoading: planLoading, refresh: refreshPlan } = usePlan()
 
-  // Core state
   const [content, setContent] = useState("")
   const [selectedAccountId, setSelectedAccountId] = useState<string>("")
   const [mediaSource, setMediaSource] = useState<MediaSource>("local")
@@ -34,7 +33,6 @@ export default function ComposerPage() {
   const [tags, setTags] = useState<string[]>([])
   const [tagInput, setTagInput] = useState("")
 
-  // UI state
   const [isPublishing, setIsPublishing] = useState(false)
   const [isScheduling, setIsScheduling] = useState(false)
   const [isSavingDraft, setIsSavingDraft] = useState(false)
@@ -47,30 +45,23 @@ export default function ComposerPage() {
   const [upgradeOpen, setUpgradeOpen] = useState(false)
   const [upgradeTrigger, setUpgradeTrigger] = useState<string | undefined>(undefined)
 
-  // Per-platform captions
   const [perPlatformMode, setPerPlatformMode] = useState(false)
   const [activePlatformTab, setActivePlatformTab] = useState<Platform | null>(null)
   const [platformCaptions, setPlatformCaptions] = useState<Partial<Record<Platform, string>>>({})
 
-  // Post options
   const [isRecurring, setIsRecurring] = useState(false)
   const [recurringFrequency, setRecurringFrequency] = useState<"daily" | "weekly" | "monthly">("weekly")
   const [recurringEndDate, setRecurringEndDate] = useState("")
   const [isEvergreen, setIsEvergreen] = useState(false)
 
-  // Object URL cache (stable previews without re-creating)
-  const previewUrls = useCallback(() => {
-    const cache = new Map<string, string>()
-    return (file: File) => {
-      const key = `${file.name}_${file.size}_${file.lastModified}`
-      if (!cache.has(key)) cache.set(key, URL.createObjectURL(file))
-      return cache.get(key)!
-    }
+  const urlCacheRef = useRef(new Map<string, string>())
+  const getObjectUrl = useCallback((file: File) => {
+    const cache = urlCacheRef.current
+    const key = `${file.name}_${file.size}_${file.lastModified}`
+    if (!cache.has(key)) cache.set(key, URL.createObjectURL(file))
+    return cache.get(key)!
   }, [])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const getObjectUrl = useCallback(previewUrls(), [])
 
-  // Derived plan
   const canSchedule = !planLoading && hasFeature("post:schedule")
   const canUpload = !planLoading && hasFeature("storage:upload")
   const postLimit = plan?.postLimit ?? 5
@@ -87,7 +78,6 @@ export default function ComposerPage() {
       : content
   const charCount = activeContent.length
 
-  // Notification helper
   const showNotification = (type: "success" | "error", message: string) => {
     setNotification({ type, message })
     setTimeout(() => setNotification(null), 5000)
@@ -109,7 +99,6 @@ export default function ComposerPage() {
     setRecurringEndDate("")
   }
 
-  // Media management
   const addFiles = (incoming: File[]) => {
     const valid = incoming.filter((f) => {
       const ok = ACCEPTED_TYPES.includes(f.type) || isVideo(f) || isImage(f)
@@ -127,7 +116,6 @@ export default function ComposerPage() {
     setMediaFiles((prev) => prev.filter((_, i) => i !== index))
   }
 
-  // Drag handlers
   const handleDragEnter = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true) }
   const handleDragOver = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true) }
   const handleDragLeave = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setIsDragging(false) }
@@ -138,7 +126,6 @@ export default function ComposerPage() {
     if (dropped.length > 0) addFiles(dropped)
   }
 
-  // Tag management
   const handleAddTag = () => {
     const trimmed = tagInput.trim()
     if (trimmed && !tags.includes(trimmed) && tags.length < 500) setTags((prev) => [...prev, trimmed])
@@ -148,7 +135,6 @@ export default function ComposerPage() {
     if (e.key === "Enter" || e.key === ",") { e.preventDefault(); handleAddTag() }
   }
 
-  // Token helpers
   const buildTokenMaps = (ids: string[]) => {
     const accountTokens: Record<string, string> = {}
     const accountRefreshTokens: Record<string, string> = {}
@@ -223,18 +209,15 @@ export default function ComposerPage() {
     })
   }
 
-  // Actions
   const handlePublishNow = async () => {
     if (!content || !selectedAccountId) return
     setIsPublishing(true)
     setPublishProgress(0)
     setPublishStep("uploading")
     try {
-      // Upload phase: 0 → 60%
       const mediaUrls = await uploadAllMediaWithProgress((pct) => {
         setPublishProgress(Math.round(pct * 0.6))
       })
-      // Publishing phase: 60 → 90%
       setPublishProgress(60)
       setPublishStep("publishing")
       const acc = accounts.find((a) => a.accountId === selectedAccountId)!
@@ -250,7 +233,6 @@ export default function ComposerPage() {
         createdAt: new Date(), updatedAt: new Date(),
       })
       persistRefreshedTokens(results)
-      // Done: 100%
       setPublishProgress(100)
       setPublishStep("done")
       const failed = results.filter((r) => r.status === "failed")
@@ -280,11 +262,9 @@ export default function ComposerPage() {
     setPublishProgress(0)
     setPublishStep("uploading")
     try {
-      // Upload phase: 0 → 60%
       const mediaUrls = await uploadAllMediaWithProgress((pct) => {
         setPublishProgress(Math.round(pct * 0.6))
       })
-      // Publishing phase: 60 → 90%
       setPublishProgress(60)
       setPublishStep("publishing")
       const acc = accounts.find((a) => a.accountId === selectedAccountId)!
@@ -302,7 +282,6 @@ export default function ComposerPage() {
         createdAt: new Date(), updatedAt: new Date(),
       })
       persistRefreshedTokens(results)
-      // Done: 100%
       setPublishProgress(100)
       setPublishStep("done")
       const failed = results.filter((r) => r.status === "failed")
@@ -349,7 +328,6 @@ export default function ComposerPage() {
     } finally { setIsSavingDraft(false) }
   }
 
-  // Preview helpers
   const firstImage = mediaFiles.find(isImage)
   const firstVideo = mediaFiles.find(isVideo)
   const previewImageUrl = firstImage ? getObjectUrl(firstImage) : null
@@ -361,7 +339,6 @@ export default function ComposerPage() {
     <div className="flex flex-col h-[calc(100vh-4rem)]">
       <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} trigger={upgradeTrigger} />
 
-      {/* Notification bar */}
       {notification && (
         <div className={`flex items-center gap-3 px-6 py-3 text-sm shrink-0 ${
           notification.type === "success"
@@ -379,13 +356,11 @@ export default function ComposerPage() {
       )}
 
       <div className="flex flex-1 min-h-0 divide-x divide-border">
-        {/* LEFT PANEL */}
         <div className="flex flex-col flex-1 min-w-0">
           <div className="px-6 py-4 border-b shrink-0">
             <h1 className="text-lg font-semibold tracking-tight">Create a post</h1>
           </div>
 
-          {/* Plan banner */}
           {!planLoading && plan && (
             <PlanBanner
               planName={plan.name}
@@ -398,7 +373,6 @@ export default function ComposerPage() {
           )}
 
           <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
-            {/* Account selector */}
             <AccountSelector
               accounts={accounts}
               selectedAccountId={selectedAccountId}
@@ -406,7 +380,6 @@ export default function ComposerPage() {
               onSelect={setSelectedAccountId}
             />
 
-            {/* Per-platform caption toggle */}
             {selectedPlatform && (
               <PlatformCaptionToggle
                 selectedPlatform={selectedPlatform}
@@ -419,7 +392,6 @@ export default function ComposerPage() {
               />
             )}
 
-            {/* Per-platform tab bar */}
             {perPlatformMode && platformTabList.length > 0 && (
               <PlatformCaptionTabs
                 platforms={platformTabList}
@@ -430,7 +402,6 @@ export default function ComposerPage() {
               />
             )}
 
-            {/* Post editor */}
             <PostEditor
               content={content}
               onContentChange={setContent}
@@ -462,7 +433,6 @@ export default function ComposerPage() {
               getObjectUrl={getObjectUrl}
             />
 
-            {/* YouTube options */}
             {selectedAccount?.platform === "youtube" && (
               <YouTubeOptions
                 tags={tags}
@@ -474,7 +444,6 @@ export default function ComposerPage() {
               />
             )}
 
-            {/* Recurring & Evergreen */}
             <PostOptions
               isRecurring={isRecurring}
               onToggleRecurring={() => setIsRecurring((v) => !v)}
@@ -487,7 +456,6 @@ export default function ComposerPage() {
             />
           </div>
 
-          {/* Bottom bar */}
           <BottomBar
             canPublish={canPublish}
             canSchedule={canSchedule}
@@ -517,7 +485,6 @@ export default function ComposerPage() {
           />
         </div>
 
-        {/* RIGHT PANEL — Preview */}
         <PreviewPanel
           selectedAccount={selectedAccount}
           activeContent={activeContent}

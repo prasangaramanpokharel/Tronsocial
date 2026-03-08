@@ -2,10 +2,6 @@ import nodemailer, { Transporter, SendMailOptions } from "nodemailer"
 import fs from "fs"
 import path from "path"
 
-// ---------------------------------------------------------------------------
-// Transport
-// ---------------------------------------------------------------------------
-
 function createTransport(): Transporter {
   return nodemailer.createTransport({
     host: process.env.MAIL_HOST,
@@ -20,10 +16,6 @@ function createTransport(): Transporter {
 
 const transporter = createTransport()
 
-// ---------------------------------------------------------------------------
-// Template loader
-// ---------------------------------------------------------------------------
-
 const TEMPLATES_DIR = path.join(process.cwd(), "public", "email", "templates")
 
 function loadTemplate(name: string, vars: Record<string, string>): string {
@@ -35,20 +27,12 @@ function loadTemplate(name: string, vars: Record<string, string>): string {
   return html
 }
 
-// ---------------------------------------------------------------------------
-// Send helper
-// ---------------------------------------------------------------------------
-
 async function send(options: SendMailOptions): Promise<void> {
   await transporter.sendMail({
     from: `"Vibe Social" <${process.env.MAIL_FROM}>`,
     ...options,
   })
 }
-
-// ---------------------------------------------------------------------------
-// Public mailers
-// ---------------------------------------------------------------------------
 
 export async function sendWelcomeEmail(to: string, name: string): Promise<void> {
   await send({

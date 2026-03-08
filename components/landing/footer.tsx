@@ -39,7 +39,6 @@ export default function Footer() {
     <footer className="bg-[#dce8f5] border-t border-blue-200/50 py-16 px-4">
       <div className="max-w-6xl mx-auto">
         <div className="grid grid-cols-2 md:grid-cols-6 gap-10 mb-12">
-          {/* Brand */}
           <div className="col-span-2">
             <Link href="/" className="flex items-center gap-2.5 mb-4">
               <Image
@@ -61,7 +60,6 @@ export default function Footer() {
             </div>
           </div>
 
-          {/* Link columns */}
           {Object.entries(footerLinks).map(([section, links]) => (
             <div key={section}>
               <h4 className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-4">
@@ -83,7 +81,6 @@ export default function Footer() {
           ))}
         </div>
 
-        {/* Bottom bar */}
         <div className="border-t border-blue-200/50 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs text-gray-400">
             &copy; {new Date().getFullYear()} SMMAssistant. All rights reserved.

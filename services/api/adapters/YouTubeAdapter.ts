@@ -5,18 +5,13 @@ import type { FacebookPagePost } from "./FacebookAdapter"
 
 const YOUTUBE_UPLOAD_BASE = "https://www.googleapis.com/upload/youtube/v3"
 
-/**
- * Build an OAuth2 client that can work with either an access token or a
- * refresh token.  When client credentials are available in env we set them so
- * the googleapis library can auto-refresh if needed.
- */
+
 function makeAuth(token: string) {
   const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
   const clientSecret = process.env.YOUTUBE_CLIENT_SECRET
   const auth = clientId && clientSecret
     ? new google.auth.OAuth2(clientId, clientSecret)
     : new google.auth.OAuth2()
-  // Tokens starting with "1//" are refresh tokens; others are bearer tokens.
   if (token.startsWith("1//")) {
     auth.setCredentials({ refresh_token: token })
   } else {
@@ -213,21 +208,11 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
     }
   }
 
-  /**
-   * Fetch up to 50 most recent channel videos with per-video stats.
-   * Maps into the shared FacebookPagePost shape so the generic sync/fallback
-   * logic can handle it without a separate interface.
-   *   reactions  → YouTube likes
-   *   comments   → YouTube comments
-   *   shares     → 0 (not available via basic API)
-   *   impressions → view count
-   *   reach       → view count
-   */
+
   async fetchPagePosts(): Promise<FacebookPagePost[]> {
     const auth = makeAuth(this.accessToken)
     const youtube = google.youtube({ version: "v3", auth })
 
-    // 1. Get the uploads playlist ID for this channel
     const channelRes = await youtube.channels.list({
       part: ["contentDetails"],
       mine: true,
@@ -236,7 +221,6 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
       channelRes.data.items?.[0]?.contentDetails?.relatedPlaylists?.uploads
     if (!uploadsPlaylistId) return []
 
-    // 2. Get the latest 50 video IDs from the uploads playlist
     const playlistRes = await youtube.playlistItems.list({
       part: ["snippet"],
       playlistId: uploadsPlaylistId,
@@ -248,8 +232,6 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
     const videoIds = items
       .map((item) => item.snippet?.resourceId?.videoId)
       .filter((id): id is string => Boolean(id))
-
-    // 3. Batch-fetch statistics + snippet for all videos in one API call
     const videosRes = await youtube.videos.list({
       part: ["statistics", "snippet"],
       id: videoIds,
@@ -276,7 +258,6 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
       })
     }
 
-    // Return most-recent-first
     return posts.sort(
       (a, b) => new Date(b.createdTime).getTime() - new Date(a.createdTime).getTime()
     )
@@ -289,7 +270,6 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
 
     try {
       if (postId) {
-        // Fetch top-level comments for a specific video
         const res = await youtube.commentThreads.list({
           part: ["snippet"],
           videoId: postId,
@@ -311,8 +291,7 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
           })
         }
       } else {
-        // No specific video — get recent comments across the channel by fetching the
-        // latest 5 uploads and pulling one page of comments from each.
+
         const channelRes = await youtube.channels.list({
           part: ["contentDetails"],
           mine: true,
@@ -352,16 +331,13 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
                 })
               }
             } catch {
-              // comments disabled on this video — skip
             }
           }
         }
       }
     } catch {
-      // API unavailable or insufficient scope — return empty
     }
 
-    // Sort newest first
     return comments.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
   }
 

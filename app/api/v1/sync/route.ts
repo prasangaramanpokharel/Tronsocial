@@ -153,8 +153,7 @@ async function syncAccountAnalytics(account: SocialAccountRow): Promise<void> {
           ]
         )
       }
-    } catch (err) {
-      console.error(`[sync] fetchPagePosts failed for ${account.account_id}:`, err)
+    } catch {
     }
   }
 }
@@ -189,12 +188,12 @@ export async function POST(req: NextRequest) {
       try {
         await syncAccountAnalytics(account)
         synced++
-      } catch (err) {
-        failed++
-        errors.push(
-          `${account.platform}:${account.account_id} — ${err instanceof Error ? err.message : String(err)}`
-        )
-      }
+    } catch (err) {
+      failed++
+      errors.push(
+        `${account.platform}:${account.account_id} — ${err instanceof Error ? err.message : String(err)}`
+      )
+    }
     })
   )
 

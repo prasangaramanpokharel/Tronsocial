@@ -21,10 +21,6 @@ export interface FacebookAuthResult {
   profile: FacebookProfile
 }
 
-/**
- * Exchange an authorization code for an access token + user profile.
- * Uses the Graph API directly — no passport.js strategy needed.
- */
 export async function exchangeFacebookCode(
   code: string,
   redirectUri: string
@@ -36,7 +32,6 @@ export async function exchangeFacebookCode(
     throw new Error("Facebook app credentials not configured")
   }
 
-  // Step 1: Exchange code for access token
   const tokenUrl = new URL("https://graph.facebook.com/v18.0/oauth/access_token")
   tokenUrl.searchParams.set("client_id", clientId)
   tokenUrl.searchParams.set("client_secret", clientSecret)
@@ -53,7 +48,6 @@ export async function exchangeFacebookCode(
   const accessToken: string = tokenData.access_token
   if (!accessToken) throw new Error("No access_token in Facebook response")
 
-  // Step 2: Get user profile
   const appsecretProof = createHmac("sha256", clientSecret).update(accessToken).digest("hex")
 
   const profileUrl = new URL("https://graph.facebook.com/v18.0/me")
@@ -70,7 +64,7 @@ export async function exchangeFacebookCode(
 
   return {
     accessToken,
-    refreshToken: null, // Facebook doesn't issue refresh tokens for standard OAuth
+    refreshToken: null,
     profile: {
       id: profileData.id as string,
       displayName: (profileData.name as string) || "",
@@ -80,9 +74,6 @@ export async function exchangeFacebookCode(
   }
 }
 
-/**
- * Fetch all Facebook Pages managed by the user.
- */
 export async function getFacebookPages(accessToken: string): Promise<FacebookPage[]> {
   const appSecret = process.env.FACEBOOK_APP_SECRET
   if (!appSecret) throw new Error("FACEBOOK_APP_SECRET not configured")

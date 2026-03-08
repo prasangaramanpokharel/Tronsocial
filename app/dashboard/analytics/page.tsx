@@ -21,8 +21,6 @@ import { formatCompactNumber, formatPercentage } from "@/utils/formatting"
 import { PlatformIcon } from "@/components/icons/platform-icons"
 import { useAccounts } from "@/contexts/AccountsContext"
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
 interface AnalyticsMetrics {
   likes: number; comments: number; shares: number
   reach: number; impressions: number; followers: number; views: number
@@ -69,8 +67,6 @@ interface ContentTypeData {
 type PostSortKey = "date" | "reactions" | "reach" | "impressions" | "comments"
 type ChartMetric = "engagement" | "impressions" | "reach"
 
-// ─── Constants ────────────────────────────────────────────────────────────────
-
 const platformDisplayNames: Record<string, string> = {
   facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube",
 }
@@ -91,8 +87,6 @@ const HOUR_LABELS = Array.from({ length: 24 }, (_, h) =>
   h === 0 ? "12am" : h < 12 ? `${h}am` : h === 12 ? "12pm" : `${h - 12}pm`
 )
 
-// ─── CSV export helper ────────────────────────────────────────────────────────
-
 function exportPostsCSV(posts: TopPost[]) {
   const header = ["id","platform","published_at","content","likes","comments","shares","reach","impressions"]
   const rows = posts.map((p) => [
@@ -109,8 +103,6 @@ function exportPostsCSV(posts: TopPost[]) {
   URL.revokeObjectURL(url)
 }
 
-// ─── Main component ───────────────────────────────────────────────────────────
-
 export default function AnalyticsPage() {
   const [timeRange, setTimeRange] = useState<"7d" | "30d" | "90d">("7d")
   const [platformFilter, setPlatformFilter] = useState<string>("all")
@@ -122,7 +114,6 @@ export default function AnalyticsPage() {
   const [syncMessage, setSyncMessage] = useState<string | null>(null)
   const [postSort, setPostSort] = useState<PostSortKey>("date")
 
-  // Extra analytics
   const [growthData, setGrowthData] = useState<GrowthPoint[]>([])
   const [bestTimes, setBestTimes] = useState<BestTimesData | null>(null)
   const [contentTypes, setContentTypes] = useState<ContentTypeData[]>([])
@@ -239,23 +230,21 @@ export default function AnalyticsPage() {
     chartTrends.some((t) => (t as unknown as Record<string, number>)[p] > 0))
   const chartLines = linesWithData.length > 0 ? linesWithData : activeLines
 
-  // Growth chart platforms
   const growthPlatforms = growthData.length > 0
     ? Object.keys(growthData[0]).filter((k) => k !== "date")
     : connectedPlatforms
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
+    <div className="p-6">
+      <div className="max-w-6xl mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Analytics</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Track performance across your connected accounts</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Export buttons */}
-          {data?.allPosts && data.allPosts.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {data?.allPosts && data.allPosts.length > 0 && (
             <>
               <Button variant="outline" size="sm" onClick={() => exportPostsCSV(data.allPosts)}>
                 <Download className="mr-1.5 h-3.5 w-3.5" />
@@ -273,7 +262,6 @@ export default function AnalyticsPage() {
             {isSyncing ? "Syncing…" : "Sync & Refresh"}
           </Button>
 
-          {/* Platform filter */}
           <div className="flex items-center gap-1 rounded-lg border bg-card p-1">
             <button
               onClick={() => setPlatformFilter("all")}
@@ -300,7 +288,6 @@ export default function AnalyticsPage() {
             ))}
           </div>
 
-          {/* Time range */}
           <div className="flex items-center gap-1 rounded-lg border bg-card p-1">
             {(["7d","30d","90d"] as const).map((r) => (
               <button
@@ -326,7 +313,6 @@ export default function AnalyticsPage() {
         </div>
       )}
 
-      {/* Metric cards */}
       <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7">
         {isLoading
           ? Array.from({ length: 7 }).map((_, i) => (
@@ -363,7 +349,6 @@ export default function AnalyticsPage() {
             ))}
       </div>
 
-      {/* Engagement chart + platform stats */}
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader className="pb-2">
@@ -433,7 +418,6 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
 
-        {/* Platform stats */}
         <div className="space-y-3">
           <h2 className="text-sm font-semibold text-muted-foreground px-0.5">By Platform</h2>
           {isLoading ? (
@@ -471,7 +455,6 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
-      {/* Followers Growth */}
       {growthData.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
@@ -503,10 +486,8 @@ export default function AnalyticsPage() {
         </Card>
       )}
 
-      {/* Best Days & Times */}
       {bestTimes && (bestTimes.bestDays.length > 0 || bestTimes.bestTimes.length > 0) && (
         <div className="grid gap-6 lg:grid-cols-2">
-          {/* Top 3 best times */}
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">
@@ -543,7 +524,6 @@ export default function AnalyticsPage() {
             </CardContent>
           </Card>
 
-          {/* Best days */}
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">
@@ -578,7 +558,6 @@ export default function AnalyticsPage() {
         </div>
       )}
 
-      {/* Content Type Performance */}
       {contentTypes.length > 0 && (
         <Card>
           <CardHeader className="pb-3">
@@ -631,7 +610,6 @@ export default function AnalyticsPage() {
         </Card>
       )}
 
-      {/* Top Posts */}
       {!isLoading && (data?.topPosts ?? []).length > 0 && (
         <Card>
           <CardHeader className="pb-3">
@@ -684,7 +662,6 @@ export default function AnalyticsPage() {
         </Card>
       )}
 
-      {/* All Posts */}
       <Card>
         <CardHeader className="pb-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -827,6 +804,7 @@ export default function AnalyticsPage() {
           )}
         </CardContent>
       </Card>
+      </div>
     </div>
   )
 }

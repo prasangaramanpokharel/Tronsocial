@@ -107,19 +107,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     })
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Upload failed"
-
     if (msg.includes("AZURE_STORAGE_CONNECTION_STRING is not set")) {
       return NextResponse.json(
-        {
-          message:
-            "Azure Storage is not configured. " +
-            "Set AZURE_STORAGE_CONNECTION_STRING in your .env file.",
-        },
+        { message: "Azure Storage is not configured. Set AZURE_STORAGE_CONNECTION_STRING in your .env file." },
         { status: 503 }
       )
     }
-
-    console.error("[storage/upload] Azure upload error:", err)
     return NextResponse.json({ message: msg }, { status: 500 })
   }
 }

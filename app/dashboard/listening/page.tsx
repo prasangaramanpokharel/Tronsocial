@@ -11,8 +11,6 @@ import {
 } from "lucide-react"
 import { PlatformIcon } from "@/components/icons/platform-icons"
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
 interface Keyword {
   id: string
   keyword: string
@@ -50,8 +48,6 @@ const MOCK_COMPETITORS = [
   { handle: "@competitor1", followers: "12.4K", postsPerWeek: 5, avgEngagement: "3.2%" },
   { handle: "@competitor2", followers: "8.7K",  postsPerWeek: 3, avgEngagement: "2.1%" },
 ]
-
-// ─── Component ────────────────────────────────────────────────────────────────
 
 export default function ListeningPage() {
   const [data, setData] = useState<ListeningResponse | null>(null)
@@ -103,7 +99,7 @@ export default function ListeningPage() {
     try {
       await fetch(`/api/v1/listening?id=${id}`, { method: "DELETE", credentials: "include" })
       await fetchData()
-    } catch { /* ignore */ }
+    } catch { }
   }
 
   const handleAddCompetitor = () => {
@@ -127,8 +123,8 @@ export default function ListeningPage() {
   )
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
+    <div className="p-6">
+      <div className="max-w-6xl mx-auto space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
@@ -152,7 +148,6 @@ export default function ListeningPage() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* ── Keywords panel ─────────────────────────────────── */}
         <Card className="lg:col-span-1">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
@@ -163,7 +158,6 @@ export default function ListeningPage() {
             <CardDescription className="text-xs">Monitor mentions of keywords across platforms</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {/* Add keyword input */}
             <div className="space-y-2">
               <div className="flex gap-2">
                 <Input
@@ -178,7 +172,6 @@ export default function ListeningPage() {
                 </Button>
               </div>
 
-              {/* Platform chip filter for new keyword */}
               <div className="flex items-center gap-1 flex-wrap">
                 {PLATFORMS.map((p) => (
                   <button
@@ -197,7 +190,6 @@ export default function ListeningPage() {
               </div>
             </div>
 
-            {/* Keywords list */}
             <div className="space-y-1.5 max-h-[320px] overflow-y-auto">
               {isLoading ? (
                 Array.from({ length: 3 }).map((_, i) => (
@@ -232,7 +224,6 @@ export default function ListeningPage() {
           </CardContent>
         </Card>
 
-        {/* ── Mentions feed ───────────────────────────────────── */}
         <Card className="lg:col-span-2">
           <CardHeader className="pb-3">
             <div className="flex items-start justify-between gap-3">
@@ -245,7 +236,6 @@ export default function ListeningPage() {
                 <CardDescription className="text-xs">Recent keyword mentions found in your posts and activity</CardDescription>
               </div>
 
-              {/* Sentiment filter */}
               <div className="flex items-center gap-1 rounded-lg border bg-muted/40 p-1 shrink-0">
                 {(["all","positive","neutral","negative"] as const).map((s) => (
                   <button
@@ -324,7 +314,6 @@ export default function ListeningPage() {
         </Card>
       </div>
 
-      {/* ── Competitor Comparison ──────────────────────────────── */}
       <Card>
         <CardHeader className="pb-3">
           <div className="flex items-start justify-between gap-3">
@@ -402,6 +391,7 @@ export default function ListeningPage() {
           </div>
         </CardContent>
       </Card>
+      </div>
     </div>
   )
 }

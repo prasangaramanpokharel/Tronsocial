@@ -1,18 +1,3 @@
-/**
- * Azure Blob Storage Service
- *
- * Blob path convention:
- *   storage/{userFullName}/{platform}/{filename}
- *
- * Example:
- *   storage/RAM HARI/facebook/1234567890_photo.jpg
- *
- * All path operations are server-side only.
- * The container is private — blobs are NEVER publicly accessible.
- * Files are served exclusively through /api/v1/storage/[...path]
- * which enforces the full 3-step auth check.
- */
-
 import {
   BlobServiceClient,
   ContainerClient,
@@ -20,9 +5,6 @@ import {
   BlobDownloadResponseParsed,
 } from "@azure/storage-blob"
 
-// ---------------------------------------------------------------------------
-// Allowed file types and size limit
-// ---------------------------------------------------------------------------
 export const ALLOWED_MIME_TYPES = [
   "image/jpeg",
   "image/png",
@@ -31,15 +13,8 @@ export const ALLOWED_MIME_TYPES = [
   "video/mp4",
   "video/quicktime",
 ]
-export const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024 // 50 MB
+export const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024
 
-// ---------------------------------------------------------------------------
-// Build the blob path from user name + platform + filename
-// ---------------------------------------------------------------------------
-/**
- * Sanitise a path segment: lowercase, replace spaces with underscores,
- * strip any characters that are not alphanumeric, underscore, or hyphen.
- */
 export function sanitiseSegment(segment: string): string {
   return segment
     .trim()
@@ -55,7 +30,6 @@ export function buildBlobPath(
 ): string {
   const safeName = sanitiseSegment(userFullName)
   const safePlatform = sanitiseSegment(platform)
-  // Keep original filename extension but sanitise the stem
   const lastDot = filename.lastIndexOf(".")
   const stem = lastDot > 0 ? filename.slice(0, lastDot) : filename
   const ext = lastDot > 0 ? filename.slice(lastDot) : ""
@@ -63,21 +37,12 @@ export function buildBlobPath(
   return `storage/${safeName}/${safePlatform}/${safeFilename}`
 }
 
-/**
- * Extract the userFullName segment from a blob path:
- *   storage/{userFullName}/{platform}/{filename}
- * Returns null if the path does not match the expected format.
- */
 export function extractNameFromPath(blobPath: string): string | null {
   const parts = blobPath.split("/")
-  // Expected: ["storage", userFullName, platform, filename]
   if (parts.length < 4 || parts[0] !== "storage") return null
-  return parts[1].replace(/_/g, " ") // restore spaces for comparison
+  return parts[1].replace(/_/g, " ")
 }
 
-// ---------------------------------------------------------------------------
-// Azure client singleton (lazy-initialised)
-// ---------------------------------------------------------------------------
 let _containerClient: ContainerClient | null = null
 
 function getContainerClient(): ContainerClient {
@@ -101,25 +66,18 @@ function getContainerClient(): ContainerClient {
   return _containerClient
 }
 
-// ---------------------------------------------------------------------------
-// Ensure container exists (called once at startup / first use)
-// ---------------------------------------------------------------------------
 let _containerReady = false
 
 async function ensureContainer(): Promise<void> {
   if (_containerReady) return
   const client = getContainerClient()
-  // private access — no public blob access (undefined = private by default in Azure)
   await client.createIfNotExists()
   _containerReady = true
 }
 
-// ---------------------------------------------------------------------------
-// Upload
-// ---------------------------------------------------------------------------
 export interface UploadResult {
-  blobPath: string   // e.g. "storage/ram_hari/facebook/photo.jpg"
-  url: string        // internal API URL — NOT a direct Azure URL
+  blobPath: string
+  url: string
   size: number
   mimeType: string
 }
@@ -138,7 +96,6 @@ export async function uploadToAzure(
     blobHTTPHeaders: { blobContentType: mimeType },
   })
 
-  // Internal API URL — never expose direct Azure SAS/public URL
   const internalUrl = `/api/v1/storage/${blobPath}`
 
   return {
@@ -149,9 +106,6 @@ export async function uploadToAzure(
   }
 }
 
-// ---------------------------------------------------------------------------
-// Download (stream blob back through the API)
-// ---------------------------------------------------------------------------
 export interface DownloadResult {
   stream: NodeJS.ReadableStream
   contentType: string
@@ -166,7 +120,6 @@ export async function downloadFromAzure(
   const client = getContainerClient()
   const blockBlobClient = client.getBlockBlobClient(blobPath)
 
-  // Check existence first for a cleaner 404
   const exists = await blockBlobClient.exists()
   if (!exists) {
     throw new Error("BLOB_NOT_FOUND")
@@ -187,9 +140,6 @@ export async function downloadFromAzure(
   }
 }
 
-// ---------------------------------------------------------------------------
-// Delete
-// ---------------------------------------------------------------------------
 export async function deleteFromAzure(blobPath: string): Promise<void> {
   await ensureContainer()
   const client = getContainerClient()
@@ -197,9 +147,6 @@ export async function deleteFromAzure(blobPath: string): Promise<void> {
   await blockBlobClient.deleteIfExists()
 }
 
-// ---------------------------------------------------------------------------
-// List blobs under a prefix (for a user's folder)
-// ---------------------------------------------------------------------------
 export interface BlobInfo {
   blobPath: string
   url: string

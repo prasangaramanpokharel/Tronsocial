@@ -27,7 +27,6 @@ async function handleReset(req: NextRequest) {
     return NextResponse.json({ ok: true, reset })
   } catch (err) {
     const message = err instanceof Error ? err.message : "Internal error"
-    console.error("[cron/reset] error:", message)
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }

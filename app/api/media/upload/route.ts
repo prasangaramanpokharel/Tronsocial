@@ -70,11 +70,8 @@ export async function POST(request: NextRequest) {
       type: file.type,
     })
   } catch (error) {
-    console.error("Failed to upload media:", error)
     return NextResponse.json(
-      {
-        message: error instanceof Error ? error.message : "Failed to upload media",
-      },
+      { message: error instanceof Error ? error.message : "Failed to upload media" },
       { status: 500 }
     )
   }

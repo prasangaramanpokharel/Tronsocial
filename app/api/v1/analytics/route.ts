@@ -310,8 +310,7 @@ export async function GET(request: NextRequest) {
             })
           }
         }
-      } catch (err) {
-        console.error(`Live post fallback failed for ${account.account_id}:`, err)
+      } catch {
       }
     }
 
