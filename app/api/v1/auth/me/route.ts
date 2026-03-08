@@ -5,15 +5,10 @@ import { persistUserToken } from "@/lib/storage-auth"
 
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)
-
-  if (!token) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
-  }
+  if (!token) return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
 
   const payload = await verifyToken(token)
-  if (!payload) {
-    return NextResponse.json({ message: "Invalid or expired token" }, { status: 401 })
-  }
+  if (!payload) return NextResponse.json({ message: "Invalid or expired token" }, { status: 401 })
 
   const user = await queryOne<{
     id: string
@@ -23,9 +18,7 @@ export async function GET(request: NextRequest) {
     role: "owner" | "admin" | "member"
   }>("SELECT id, email, name, avatar_url, role FROM users WHERE id = $1", [payload.sub])
 
-  if (!user) {
-    return NextResponse.json({ message: "User not found" }, { status: 404 })
-  }
+  if (!user) return NextResponse.json({ message: "User not found" }, { status: 404 })
 
   return NextResponse.json({
     id: user.id,
@@ -76,7 +69,6 @@ export async function PATCH(request: NextRequest) {
     role: user.role,
   })
 
-  // Persist the newly issued token so storage auth remains valid
   await persistUserToken(user.id, newToken)
 
   const response = NextResponse.json({

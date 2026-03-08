@@ -35,3 +35,12 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .opencode
+
+# Windows reserved device name artifact
+nul
+
+# local reference docs
+/docs/
+
+# user uploads
+/public/uploads/

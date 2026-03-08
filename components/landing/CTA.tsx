@@ -14,7 +14,6 @@ export default function CTA({ creatorCount }: { creatorCount?: number }) {
             background: "linear-gradient(135deg, #1d4ed8 0%, #2563eb 40%, #0284c7 75%, #0ea5e9 100%)",
           }}
         >
-          {/* Subtle overlay */}
           <div className="absolute inset-0 bg-white/5" />
 
           <div className="relative z-10">
@@ -27,7 +26,7 @@ export default function CTA({ creatorCount }: { creatorCount?: number }) {
               post today.
             </h2>
             <p className="text-blue-100 text-base max-w-md mx-auto mb-8">
-              Join {label} creators who are saving hours every week with Vibe Social. Free forever, no credit card required.
+              Join {label} creators who are saving hours every week with SMMAssistant. Free forever, no credit card required.
             </p>
             <Link
               href="/dashboard"

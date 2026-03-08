@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from "react"
+import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
@@ -29,7 +30,6 @@ const platformColors: Record<string, string> = {
   instagram: "bg-pink-500",
 }
 
-// Emoji reaction display — max 3 types shown, then "+N more"
 function ReactionBar({ reactions }: { reactions: NonNullable<ThreadMessage["reactions"]> }) {
   if (!reactions.length) return null
   const shown = reactions.slice(0, 3)
@@ -73,7 +73,6 @@ export default function DMPage() {
   const bulkFileInputRef = useRef<HTMLInputElement>(null)
   const threadEndRef = useRef<HTMLDivElement>(null)
 
-  // Bulk send state
   const [bulkMode, setBulkMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [bulkText, setBulkText] = useState("")
@@ -179,7 +178,6 @@ export default function DMPage() {
     selectedMessage.platform === "facebook" &&
     !isFbWindowExpired
 
-  // ── Single reply ──────────────────────────────────────────────────────────
   const handleReply = async () => {
     if (!replyText.trim() && !attachedFile) return
     if (!selectedMessage) return
@@ -262,7 +260,6 @@ export default function DMPage() {
     }
   }
 
-  // ── Bulk send ─────────────────────────────────────────────────────────────
   const allSelected = messages.length > 0 && selectedIds.size === messages.length
   const someSelected = selectedIds.size > 0 && !allSelected
 
@@ -291,7 +288,6 @@ export default function DMPage() {
     setBulkError(null)
     setBulkResults(null)
 
-    // Upload attachment once if provided (Facebook only)
     let attachmentId: string | undefined
     if (bulkFile && selectedAccount.platform === "facebook") {
       try {
@@ -371,7 +367,6 @@ export default function DMPage() {
         </div>
       )}
 
-      {/* Account selector tabs */}
       <div className="flex flex-wrap gap-2">
         {connectedAccounts.map((account) => {
           const isSelected = selectedAccount?.accountId === account.accountId
@@ -397,7 +392,6 @@ export default function DMPage() {
 
       {selectedAccount && (
         <div className="space-y-4">
-          {/* Bulk send panel */}
           <div className="rounded-xl border overflow-hidden">
             <button
               onClick={() => setBulkMode((v) => !v)}
@@ -508,9 +502,7 @@ export default function DMPage() {
             )}
           </div>
 
-          {/* Conversation list + thread panel */}
           <div className="grid gap-0 lg:grid-cols-3 rounded-xl border overflow-hidden" style={{ minHeight: 520 }}>
-            {/* Left: message list */}
             <div className="border-r flex flex-col">
               <div className="flex items-center justify-between px-4 py-3 border-b bg-muted/30 shrink-0">
                 <div className="flex items-center gap-2">
@@ -622,8 +614,7 @@ export default function DMPage() {
                         <div className="relative shrink-0">
                           <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center overflow-hidden">
                             {msg.senderAvatar ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={msg.senderAvatar} alt="avatar" className="h-full w-full object-cover" />
+                              <Image src={msg.senderAvatar} alt="avatar" width={36} height={36} className="h-full w-full object-cover" />
                             ) : (
                               <MessageSquare className="h-4 w-4 text-muted-foreground" />
                             )}
@@ -652,15 +643,13 @@ export default function DMPage() {
               </div>
             </div>
 
-            {/* Right: thread + reply */}
             <div className="lg:col-span-2 flex flex-col">
               {selectedMessage && !bulkMode ? (
                 <>
                   <div className="flex items-center gap-3 px-5 py-3 border-b bg-muted/30 shrink-0">
                     <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center overflow-hidden shrink-0">
                       {selectedMessage.senderAvatar ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={selectedMessage.senderAvatar} alt="avatar" className="h-full w-full object-cover" />
+                        <Image src={selectedMessage.senderAvatar} alt="avatar" width={36} height={36} className="h-full w-full object-cover" />
                       ) : (
                         <MessageSquare className="h-4 w-4 text-muted-foreground" />
                       )}
@@ -703,8 +692,7 @@ export default function DMPage() {
                           {!msg.isPage && (
                             <div className="h-7 w-7 rounded-full bg-muted flex items-center justify-center overflow-hidden shrink-0 mt-1">
                               {msg.fromAvatar ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img src={msg.fromAvatar} alt="avatar" className="h-full w-full object-cover" />
+                              <Image src={msg.fromAvatar} alt="avatar" width={28} height={28} className="h-full w-full object-cover" />
                               ) : (
                                 <MessageSquare className="h-3.5 w-3.5 text-muted-foreground" />
                               )}
@@ -716,17 +704,17 @@ export default function DMPage() {
                                 ? "bg-primary text-primary-foreground rounded-tr-sm"
                                 : "bg-muted rounded-tl-sm"
                             }`}>
-                              {/* Image attachment */}
                               {msg.imageUrl && (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
+                                <Image
                                   src={msg.imageUrl}
                                   alt="attachment"
+                                  width={400}
+                                  height={208}
+                                  unoptimized
                                   className="rounded-lg max-w-full mb-1.5 max-h-52 object-contain cursor-pointer"
                                   onClick={() => window.open(msg.imageUrl, "_blank")}
                                 />
                               )}
-                              {/* Video attachment */}
                               {msg.videoUrl && (
                                 <video
                                   src={msg.videoUrl}
@@ -734,14 +722,11 @@ export default function DMPage() {
                                   className="rounded-lg max-w-full mb-1.5 max-h-52"
                                 />
                               )}
-                              {/* Sticker */}
                               {msg.sticker && !msg.imageUrl && (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img src={msg.sticker} alt="sticker" className="max-h-20 mb-1" />
+                                <Image src={msg.sticker} alt="sticker" width={80} height={80} unoptimized className="max-h-20 mb-1" />
                               )}
                               {msg.content && <span>{msg.content}</span>}
                             </div>
-                            {/* Reactions below the bubble */}
                             {msg.reactions && msg.reactions.length > 0 && (
                               <ReactionBar reactions={msg.reactions} />
                             )}

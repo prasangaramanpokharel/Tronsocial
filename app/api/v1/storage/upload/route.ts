@@ -1,32 +1,3 @@
-/**
- * POST /api/v1/storage/upload
- *
- * Upload a file to Azure Blob Storage under the authenticated user's path:
- *   storage/{userFullName}/{platform}/{filename}
- *
- * Request: multipart/form-data
- *   - file     (File)    — the file to upload
- *   - platform (string)  — e.g. "facebook", "instagram", "tiktok"
- *
- * Headers (required):
- *   - Cookie: auth_token=<jwt>
- *   - X-Storage-Key: sk_<key>   (or ?storageKey=sk_<key> query param)
- *
- * Response 200:
- *   {
- *     url:      "/api/v1/storage/storage/ram_hari/facebook/photo.jpg",
- *     blobPath: "storage/ram_hari/facebook/photo.jpg",
- *     filename: "photo.jpg",
- *     size:     102400,
- *     mimeType: "image/jpeg",
- *     platform: "facebook"
- *   }
- *
- * Security:
- *   Full 3-step auth (JWT latest-token + storage key + path ownership)
- *   is enforced before any byte is written to Azure.
- */
-
 import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { queryOne } from "@/lib/db"
@@ -45,7 +16,6 @@ import {
 const ALLOWED_PLATFORMS = ["facebook", "instagram", "tiktok", "whatsapp", "general"]
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  // ── Step 1: JWT + latest-token check ─────────────────────────────────
   const rawToken = getTokenFromRequest(request)
   if (!rawToken) {
     return NextResponse.json({ message: "Authentication required" }, { status: 401 })
@@ -67,7 +37,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     )
   }
 
-  // ── Step 2: Storage key check ─────────────────────────────────────────
   const storageKey =
     request.headers.get("x-storage-key") ||
     new URL(request.url).searchParams.get("storageKey")
@@ -87,7 +56,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ message: "Invalid storage key" }, { status: 403 })
   }
 
-  // ── Parse form data ────────────────────────────────────────────────────
   let formData: FormData
   try {
     formData = await request.formData()
@@ -123,11 +91,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     )
   }
 
-  // ── Step 3: Path ownership is implicit — the path is always built from
-  //    the authenticated user's own name. No external path is accepted.
   const blobPath = buildBlobPath(jwtPayload.name, platform, file.name)
 
-  // ── Upload to Azure ────────────────────────────────────────────────────
   try {
     const buffer = Buffer.from(await file.arrayBuffer())
     const result = await uploadToAzure(buffer, file.type, blobPath)
@@ -142,25 +107,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     })
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Upload failed"
-
     if (msg.includes("AZURE_STORAGE_CONNECTION_STRING is not set")) {
       return NextResponse.json(
-        {
-          message:
-            "Azure Storage is not configured. " +
-            "Set AZURE_STORAGE_CONNECTION_STRING in your .env file.",
-        },
+        { message: "Azure Storage is not configured. Set AZURE_STORAGE_CONNECTION_STRING in your .env file." },
         { status: 503 }
       )
     }
-
-    console.error("[storage/upload] Azure upload error:", err)
     return NextResponse.json({ message: msg }, { status: 500 })
   }
 }
 
-// ── Helper endpoint: GET /api/v1/storage/upload → return user's storage key
-// (auto-creates one if it doesn't exist yet)
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const rawToken = getTokenFromRequest(request)
   if (!rawToken) {
@@ -183,7 +139,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     )
   }
 
-  // Auto-provision a storage key if the user doesn't have one yet
   const key = await ensureStorageKey(jwtPayload.sub)
 
   return NextResponse.json({

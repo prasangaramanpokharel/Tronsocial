@@ -229,10 +229,11 @@ export function Sidebar() {
             )}
           >
             {profileAvatar ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <Image
                 src={profileAvatar}
                 alt={user?.name ?? "Profile"}
+                width={24}
+                height={24}
                 className="h-6 w-6 rounded-full object-cover shrink-0"
               />
             ) : (

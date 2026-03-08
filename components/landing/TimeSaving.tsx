@@ -32,7 +32,7 @@ export default function TimeSaving() {
               </span>
             </h2>
             <p className="text-gray-500 text-base leading-relaxed mb-8">
-              Stop jumping between apps and manually reposting. Vibe Social centralizes everything so you can focus on creating — not managing.
+              Stop jumping between apps and manually reposting. SMMAssistant centralizes everything so you can focus on creating — not managing.
             </p>
 
             <ul className="flex flex-col gap-3">

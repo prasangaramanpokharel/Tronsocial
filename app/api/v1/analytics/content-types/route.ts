@@ -2,9 +2,6 @@ import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 
-// GET /api/v1/analytics/content-types
-// Groups published posts by media type (video, image, text-only)
-// Returns avg engagement per type
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)
   const payload = token ? await verifyToken(token) : null
@@ -41,7 +38,6 @@ export async function GET(request: NextRequest) {
     [payload.sub, days.toString()]
   )
 
-  // Classify each post
   const VIDEO_EXT = /\.(mp4|mov|avi|webm|mkv|mpeg|3gp)/i
   const IMAGE_EXT = /\.(jpg|jpeg|png|gif|webp)/i
 

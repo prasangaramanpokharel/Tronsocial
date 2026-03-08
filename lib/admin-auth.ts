@@ -2,10 +2,6 @@ import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { JWTPayload } from "@/types/auth"
 
-/**
- * Validates the request has a valid JWT belonging to an admin or owner.
- * Returns the payload on success, or a 401/403 NextResponse on failure.
- */
 export async function requireAdmin(
   request: NextRequest
 ): Promise<JWTPayload | NextResponse> {

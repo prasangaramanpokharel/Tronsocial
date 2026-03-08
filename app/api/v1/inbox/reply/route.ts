@@ -38,7 +38,6 @@ export async function POST(request: NextRequest) {
       await adapter.replyToComment(body.targetId, body.content)
     } catch (err: any) {
       const msg = err?.message ?? String(err)
-      console.error("[inbox/reply] replyToComment failed:", msg)
       return NextResponse.json({ message: `Failed to send reply: ${msg}` }, { status: 500 })
     }
   } else {
@@ -46,7 +45,6 @@ export async function POST(request: NextRequest) {
       await adapter.sendMessage(body.targetId, body.content, body.attachmentId)
     } catch (err: any) {
       const msg = err?.message ?? String(err)
-      console.error("[inbox/reply] sendMessage failed:", msg)
       return NextResponse.json({ message: `Failed to send reply: ${msg}` }, { status: 500 })
     }
   }

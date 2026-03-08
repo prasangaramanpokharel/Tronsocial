@@ -17,7 +17,9 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url)
   const range = searchParams.get("range") || "7d"
-  const platformFilter = searchParams.get("platform") || "all"
+  const rawPlatform = searchParams.get("platform") || "all"
+  const VALID_PLATFORMS = ["all", "facebook", "instagram", "tiktok", "youtube"]
+  const platformFilter = VALID_PLATFORMS.includes(rawPlatform) ? rawPlatform : "all"
   const interval = rangeToInterval(range)
 
   const platformWhere =
@@ -79,7 +81,6 @@ export async function GET(request: NextRequest) {
     totalFollowers = parseInt(fallback[0]?.followers_count ?? "0", 10)
   }
 
-  // Previous period (same duration, one period back) for change %
   const prevAggRows = await query<{
     total_likes: string
     total_comments: string
@@ -196,7 +197,6 @@ export async function GET(request: NextRequest) {
     }
   })
 
-  // All published posts with their latest aggregated stats (LEFT JOIN so posts with no stats still appear)
   const allPostsRows = await query<{
     id: string
     content: string
@@ -251,7 +251,6 @@ export async function GET(request: NextRequest) {
     impressions: parseInt(row.impressions, 10),
   }))
 
-  // Live fallback: if DB has no posts yet, fetch directly from platform adapters
   if (allPosts.length === 0) {
     const connectedAccounts = await query<{
       account_id: string
@@ -268,7 +267,6 @@ export async function GET(request: NextRequest) {
 
     for (const account of connectedAccounts) {
       try {
-        // YouTube stores a refresh token — exchange it for a short-lived access token
         let effectiveToken = account.access_token
         if (account.platform === "youtube") {
           const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
@@ -312,18 +310,15 @@ export async function GET(request: NextRequest) {
             })
           }
         }
-      } catch (err) {
-        console.error(`Live post fallback failed for ${account.account_id}:`, err)
+      } catch {
       }
     }
 
-    // Sort live posts by date descending
     allPosts.sort(
       (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
     )
   }
 
-  // Live metrics fallback: aggregate from live posts when DB analytics are empty
   const metricsAreEmpty =
     metrics.likes === 0 &&
     metrics.comments === 0 &&
@@ -338,12 +333,10 @@ export async function GET(request: NextRequest) {
       metrics.shares += post.shares
       metrics.reach += post.reach
       metrics.impressions += post.impressions
-      // For YouTube, impressions = view count — surface it in the Views metric too
       if (post.platform === "youtube") metrics.views += post.impressions
     }
   }
 
-  // Enrich platformStats reach/views/engagement from live posts when DB has no analytics
   if (allPosts.length > 0) {
     const liveStatsByPlatform: Record<string, { likes: number; comments: number; shares: number; reach: number; views: number }> = {}
     for (const post of allPosts) {
@@ -355,7 +348,7 @@ export async function GET(request: NextRequest) {
       s.comments += post.comments
       s.shares += post.shares
       s.reach += post.reach
-      s.views += post.impressions // impressions = views for YouTube; for FB this is a good proxy
+      s.views += post.impressions
     }
 
     for (const stat of platformStats) {
@@ -371,7 +364,6 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Top posts = top 5 by engagement from allPosts (no extra DB query needed)
   const topPosts = [...allPosts]
     .sort((a, b) => (b.likes + b.comments + b.shares) - (a.likes + a.comments + a.shares))
     .slice(0, 5)

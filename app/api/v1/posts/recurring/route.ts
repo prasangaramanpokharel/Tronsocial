@@ -20,7 +20,6 @@ interface RecurringPost {
   updated_at: string
 }
 
-// GET /api/v1/posts/recurring — list all recurring post templates
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)
   const payload = token ? await verifyToken(token) : null
@@ -33,7 +32,6 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ recurring: rows })
 }
 
-// POST /api/v1/posts/recurring — create a new recurring template
 export async function POST(request: NextRequest) {
   const token = getTokenFromRequest(request)
   const payload = token ? await verifyToken(token) : null
@@ -73,7 +71,6 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({ recurring: row }, { status: 201 })
 }
 
-// PATCH /api/v1/posts/recurring?id=xxx — update a recurring template
 export async function PATCH(request: NextRequest) {
   const token = getTokenFromRequest(request)
   const payload = token ? await verifyToken(token) : null
@@ -84,7 +81,6 @@ export async function PATCH(request: NextRequest) {
 
   const body = await request.json().catch(() => ({}))
 
-  // Build dynamic update
   const fields: string[] = []
   const values: unknown[] = []
   let idx = 1
@@ -109,7 +105,6 @@ export async function PATCH(request: NextRequest) {
   return NextResponse.json({ recurring: row })
 }
 
-// DELETE /api/v1/posts/recurring?id=xxx — delete a recurring template
 export async function DELETE(request: NextRequest) {
   const token = getTokenFromRequest(request)
   const payload = token ? await verifyToken(token) : null

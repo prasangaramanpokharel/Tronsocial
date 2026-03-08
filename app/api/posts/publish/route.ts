@@ -4,9 +4,6 @@ import { AdapterFactory } from "@/services/api/adapters"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 
-/**
- * Returns the new access token and its expiry ISO string, or null if refresh fails.
- */
 async function refreshGoogleToken(
   refreshToken: string
 ): Promise<{ accessToken: string; expiresAt: string } | null> {
@@ -28,7 +25,6 @@ async function refreshGoogleToken(
     })
     const data = await res.json()
     if (data.error || !data.access_token) {
-      console.error("Token refresh failed:", data.error_description || data.error)
       return null
     }
     return {
@@ -36,18 +32,12 @@ async function refreshGoogleToken(
       expiresAt: new Date(Date.now() + (data.expires_in || 3600) * 1000).toISOString(),
     }
   } catch (err) {
-    console.error("Token refresh request failed:", err)
     return null
   }
 }
 
-/**
- * Publish or schedule a post to multiple accounts
- * POST /api/posts/publish
- */
 export async function POST(request: NextRequest) {
   try {
-    // Require authentication so we can persist the post to the DB
     const token = getTokenFromRequest(request)
     const payload = token ? await verifyToken(token) : null
     if (!payload) {
@@ -56,7 +46,6 @@ export async function POST(request: NextRequest) {
 
     const postData: PostData = await request.json()
 
-    // Validate required fields
     if (!postData.accountIds || postData.accountIds.length === 0) {
       return NextResponse.json(
         { message: "At least one account must be selected" },
@@ -75,10 +64,8 @@ export async function POST(request: NextRequest) {
 
     for (const accountId of postData.accountIds) {
       try {
-        // Extract platform from accountId (format: platform_id)
         const platform = accountId.split("_")[0] as any
 
-        // Use the real OAuth access token passed from the client (stored in localStorage)
         let accessToken = postData.accountTokens?.[accountId]
         let newAccessToken: string | undefined
         let newTokenExpiresAt: string | undefined
@@ -94,7 +81,6 @@ export async function POST(request: NextRequest) {
           continue
         }
 
-        // Check if the token is expired or expires within 5 minutes; if so, refresh it
         const expiryStr = postData.accountTokenExpiries?.[accountId]
         const refreshToken = postData.accountRefreshTokens?.[accountId]
         if (expiryStr && refreshToken) {
@@ -106,7 +92,6 @@ export async function POST(request: NextRequest) {
               accessToken = refreshed.accessToken
               newAccessToken = refreshed.accessToken
               newTokenExpiresAt = refreshed.expiresAt
-              console.log(`[publish] Refreshed token for ${accountId}, expires ${refreshed.expiresAt}`)
             } else {
               results.push({
                 id: `error_${accountId}`,
@@ -121,12 +106,9 @@ export async function POST(request: NextRequest) {
         }
 
         const adapter = AdapterFactory.getAdapter(platform, accessToken, accountId,
-          // For Facebook, the accountId format is "facebook_{pageId}" — extract and pass the pageId
-          // so the adapter posts to the correct Page endpoint instead of /me/feed.
           platform === "facebook" ? accountId.split("_").slice(1).join("_") : undefined
         )
 
-        // Call adapter to publish / schedule the post
         const response = await adapter.schedulePost({
           ...postData,
           platform,
@@ -138,7 +120,6 @@ export async function POST(request: NextRequest) {
           ...(newAccessToken && { newAccessToken, newTokenExpiresAt }),
         })
 
-        // Persist the post record to the database
         try {
           const isScheduled = postData.scheduledAt && new Date(postData.scheduledAt) > new Date()
           await query(
@@ -161,7 +142,6 @@ export async function POST(request: NextRequest) {
             ]
           )
 
-          // Fire-and-forget: trigger stats + analytics sync after an immediate publish
           if (!isScheduled && process.env.CRON_SECRET) {
             const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
             const cronHeaders = {
@@ -180,8 +160,7 @@ export async function POST(request: NextRequest) {
               .catch(() => undefined)
           }
         } catch (dbErr) {
-          // DB persistence failure should not fail the overall response
-          console.error("[publish] Failed to persist post to DB:", dbErr)
+          void dbErr
         }
       } catch (error) {
         results.push({
@@ -194,7 +173,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Check if all failed
     const allFailed = results.every(r => r.status === "failed")
     if (allFailed) {
       return NextResponse.json(
@@ -205,7 +183,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(results)
   } catch (error) {
-    console.error("Failed to publish post:", error)
     return NextResponse.json(
       {
         message: error instanceof Error ? error.message : "Failed to publish post",

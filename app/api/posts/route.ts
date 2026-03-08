@@ -46,12 +46,6 @@ export interface PostRecord {
   stats?: PostStats
 }
 
-/**
- * GET /api/posts
- * Returns all posts (scheduled + published) for the authenticated user.
- * Optional query params:
- *   status=scheduled|published|all  (default: all)
- */
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)
   const payload = token ? await verifyToken(token) : null
@@ -81,7 +75,6 @@ export async function GET(request: NextRequest) {
     params
   )
 
-  // Fetch aggregated stats for published posts
   const publishedIds = rows
     .filter((r) => r.status === "published")
     .map((r) => r.id)

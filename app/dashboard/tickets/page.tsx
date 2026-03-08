@@ -45,7 +45,6 @@ export default function TicketsPage() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
-  // New ticket form
   const [showForm, setShowForm] = useState(false)
   const [formIssue, setFormIssue] = useState("")
   const [formType, setFormType] = useState<TicketType>("general")

@@ -80,7 +80,6 @@ export default function Features() {
   return (
     <section id="features" className="bg-[#dce8f5] py-24 px-4">
       <div className="max-w-6xl mx-auto">
-        {/* Header */}
         <div className="text-center mb-16">
           <p className="text-xs uppercase tracking-widest text-blue-500 font-semibold mb-3">
             Everything you need
@@ -97,7 +96,6 @@ export default function Features() {
           </p>
         </div>
 
-        {/* Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {features.map((f, i) => {
             const Icon = f.icon

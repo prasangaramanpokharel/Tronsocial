@@ -23,8 +23,6 @@ interface Mention {
   found_at: string
 }
 
-// GET /api/v1/listening
-// Returns keywords + recent mentions (matched from DB post content + mocked data)
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)
   const payload = token ? await verifyToken(token) : null
@@ -35,13 +33,11 @@ export async function GET(request: NextRequest) {
     [payload.sub]
   )
 
-  // Fetch stored mentions
   let mentions = await query<Mention>(
     `SELECT * FROM listening_mentions WHERE user_id = $1 ORDER BY found_at DESC LIMIT 50`,
     [payload.sub]
   )
 
-  // If no stored mentions but keywords exist, match against posts content (cheap in-DB search)
   if (mentions.length === 0 && keywords.length > 0) {
     const keywordTerms = keywords.filter((k) => k.is_active).map((k) => k.keyword)
     if (keywordTerms.length > 0) {
@@ -66,7 +62,6 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Summary stats per keyword
   const keywordStats = keywords.map((kw) => ({
     ...kw,
     mention_count: mentions.filter((m) =>
@@ -77,7 +72,6 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ keywords: keywordStats, mentions })
 }
 
-// POST /api/v1/listening — add a keyword
 export async function POST(request: NextRequest) {
   const token = getTokenFromRequest(request)
   const payload = token ? await verifyToken(token) : null
@@ -99,7 +93,6 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({ keyword: row }, { status: 201 })
 }
 
-// DELETE /api/v1/listening?id=xxx — remove a keyword
 export async function DELETE(request: NextRequest) {
   const token = getTokenFromRequest(request)
   const payload = token ? await verifyToken(token) : null

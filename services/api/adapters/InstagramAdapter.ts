@@ -346,7 +346,6 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       const res: Response = await fetch(url)
       const data: any = await res.json()
       if (data.error) {
-        console.error("Instagram fetchPagePosts error:", data.error.message)
         break
       }
 

@@ -47,18 +47,21 @@ export default function Hero({ creatorCount }: { creatorCount?: number }) {
       {/* CTAs */}
       <div className="relative z-10 mt-10 flex flex-col sm:flex-row items-center gap-4">
         <Link
-          href="/dashboard"
+          href="/register"
           className="inline-flex items-center gap-2 bg-gray-900 text-white font-semibold px-6 py-3 rounded-full hover:bg-gray-700 transition-all text-sm shadow-md"
         >
           Start for free
           <ArrowRight size={16} />
         </Link>
-        <button className="inline-flex items-center gap-2 text-gray-500 hover:text-gray-800 transition-colors text-sm font-medium">
+        <Link
+          href="/#pricing"
+          className="inline-flex items-center gap-2 text-gray-500 hover:text-gray-800 transition-colors text-sm font-medium"
+        >
           <span className="w-8 h-8 rounded-full border border-gray-300 bg-white/70 flex items-center justify-center shadow-sm">
             <Play size={12} className="ml-0.5 text-gray-600" />
           </span>
           Watch demo
-        </button>
+        </Link>
       </div>
 
       {/* Social proof */}

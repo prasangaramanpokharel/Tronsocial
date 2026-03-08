@@ -29,7 +29,6 @@ export async function GET(request: NextRequest) {
   try {
     const redirectUri = `${appUrl}/api/v1/auth/callback/tiktok/login`
 
-    // Exchange code for access token
     const tokenRes = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -51,7 +50,6 @@ export async function GET(request: NextRequest) {
       : null
     const tiktokOpenId: string = tokenData.open_id
 
-    // Fetch TikTok profile (user.info.basic + user.info.stats scopes)
     const profileRes = await fetch(
       "https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,display_name,avatar_url,follower_count,following_count",
       { headers: { Authorization: `Bearer ${accessToken}` } }
@@ -68,7 +66,6 @@ export async function GET(request: NextRequest) {
     const followersCount: number = userData?.follower_count || 0
     const accountId = `tiktok_${tiktokId}`
 
-    // Find existing account → get its user, or find/create user by TikTok email pattern
     const existingAccount = await queryOne<{ user_id: string }>(
       "SELECT user_id FROM social_accounts WHERE account_id = $1",
       [accountId]
@@ -98,7 +95,6 @@ export async function GET(request: NextRequest) {
       user = rows[0]
     }
 
-    // Upsert social account — always link to the current user
     await query(
       `INSERT INTO social_accounts (user_id, account_id, platform, username, display_name, avatar_url, followers_count, access_token, refresh_token, token_expires_at, connection_status)
        VALUES ($1, $2, 'tiktok', $3, $4, $5, $6, $7, $8, $9, 'connected')
@@ -144,4 +140,3 @@ export async function GET(request: NextRequest) {
     )
   }
 }
-

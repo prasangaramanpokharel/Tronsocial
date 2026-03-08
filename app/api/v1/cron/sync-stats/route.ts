@@ -132,8 +132,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
-  // Fixed: use a lateral join so each post is paired with exactly its own account's token.
-  // The old query used UNNEST in SELECT + ANY in JOIN which could cross-match accounts.
   const posts = await query<PublishedPost>(
     `SELECT p.id, p.external_id, p.platform,
             sa.account_id,

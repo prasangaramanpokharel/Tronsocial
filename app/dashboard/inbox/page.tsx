@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from "react"
+import Image from "next/image"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -47,7 +48,6 @@ export default function InboxPage() {
         throw new Error(body.message || `Request failed (${res.status})`)
       }
       const data: InboxData = await res.json()
-      // Timestamps from server come as strings; parse them
       setComments(
         (data.comments ?? []).map((c) => ({ ...c, timestamp: new Date(c.timestamp) }))
       )
@@ -166,7 +166,6 @@ export default function InboxPage() {
 
   const currentItems = activeTab === "comments" ? comments : messages
 
-  // Facebook Messenger 24-hour window check
   const isFbMessageWindowExpired =
     selectedItem !== null &&
     !("postId" in selectedItem) &&
@@ -180,7 +179,8 @@ export default function InboxPage() {
     !isFbMessageWindowExpired
 
   return (
-    <div className="space-y-6">
+    <div className="p-6">
+      <div className="max-w-6xl mx-auto space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold">Engagement Inbox</h1>
@@ -223,7 +223,6 @@ export default function InboxPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* List */}
         <div className="lg:col-span-2">
           <Card>
             <CardHeader>
@@ -282,14 +281,15 @@ export default function InboxPage() {
                             {(isComment
                               ? (item as Comment).authorAvatar
                               : (item as Message).senderAvatar) ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
+                              <Image
                                 src={
                                   isComment
-                                    ? (item as Comment).authorAvatar
-                                    : (item as Message).senderAvatar
+                                    ? (item as Comment).authorAvatar!
+                                    : (item as Message).senderAvatar!
                                 }
                                 alt="avatar"
+                                width={40}
+                                height={40}
                                 className="h-full w-full object-cover"
                               />
                             ) : (
@@ -351,7 +351,6 @@ export default function InboxPage() {
           </Card>
         </div>
 
-        {/* Reply Panel */}
         <div>
           <Card className="sticky top-6">
             <CardHeader>
@@ -372,8 +371,7 @@ export default function InboxPage() {
                             ? (selectedItem as Comment).authorAvatar
                             : (selectedItem as Message).senderAvatar
                           return avatar ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={avatar} alt="avatar" className="h-full w-full object-cover" />
+                            <Image src={avatar} alt="avatar" width={32} height={32} className="h-full w-full object-cover" />
                           ) : (
                             <MessageSquare className="h-4 w-4 text-muted-foreground" />
                           )
@@ -410,7 +408,6 @@ export default function InboxPage() {
                     </div>
                   )}
 
-                  {/* 24-hour window warning for Facebook messages */}
                   {isFbMessageWindowExpired && (
                     <div className="rounded-md border border-amber-400/40 bg-amber-50 dark:bg-amber-950/30 p-3 text-sm text-amber-700 dark:text-amber-400 flex items-start gap-2">
                       <Clock className="h-4 w-4 shrink-0 mt-0.5" />
@@ -511,6 +508,7 @@ export default function InboxPage() {
             </CardContent>
           </Card>
         </div>
+      </div>
       </div>
     </div>
   )

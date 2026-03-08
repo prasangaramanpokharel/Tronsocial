@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import Image from "next/image"
 import { Bell, Menu, Plus, Search } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -76,10 +77,11 @@ export function Header() {
               <Link href="/dashboard/settings">
                 <div className="h-7 w-7 rounded-full bg-primary flex items-center justify-center cursor-pointer ml-1 ring-2 ring-primary/20 hover:ring-primary/40 transition-all">
                   {user?.avatarUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <Image
                       src={user.avatarUrl}
                       alt={user.name}
+                      width={28}
+                      height={28}
                       className="h-7 w-7 rounded-full object-cover"
                     />
                   ) : (
