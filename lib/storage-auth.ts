@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto"
 import { NextRequest, NextResponse } from "next/server"
 import { verifyToken } from "@/lib/auth"
 import { queryOne, query } from "@/lib/db"
@@ -105,8 +106,6 @@ export async function verifyStorageAccess(
 
   return { ok: true, userId: jwtPayload.sub, userName: jwtPayload.name }
 }
-
-import { randomBytes } from "crypto"
 
 export async function ensureStorageKey(userId: string): Promise<string> {
   const existing = await queryOne<{ key: string }>(
