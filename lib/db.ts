@@ -1,16 +1,10 @@
 import { Pool } from "pg"
 
 const pool = new Pool({
-  host: process.env.DB_HOST,
-  port: Number(process.env.DB_PORT) || 5432,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  database: process.env.DB_NAME,
-  ssl: process.env.DB_SSL_MODE === "require"
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.DATABASE_URL?.includes("supabase.co")
     ? { rejectUnauthorized: false }
-    : process.env.DB_SSL_MODE === "disable"
-      ? false
-      : { rejectUnauthorized: false },
+    : undefined,
 })
 
 export async function query<T = any>(text: string, params?: any[]): Promise<T[]> {
