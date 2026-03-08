@@ -8,7 +8,7 @@ const pool = new Pool({
 })
 
 export async function query<T = any>(text: string, params?: any[]): Promise<T[]> {
-  const result = await getPool().query(text, params)
+  const result = await pool.query(text, params)
   return result.rows
 }
 
@@ -18,4 +18,4 @@ export async function queryOne<T = any>(text: string, params?: any[]): Promise<T
 }
 
 // Export the getter, not the result of calling it, so no connection is opened at module load time.
-export default getPool
+export default pool
