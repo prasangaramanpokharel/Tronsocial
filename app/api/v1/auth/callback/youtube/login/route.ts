@@ -3,18 +3,6 @@ import { query, queryOne } from "@/lib/db"
 import { hashPassword, signToken } from "@/lib/auth"
 import { persistUserToken, ensureStorageKey } from "@/lib/storage-auth"
 
-/**
- * YouTube Social Login / Register callback
- *
- * Flow:
- *  1. Google redirects here with ?code=...
- *  2. Exchange code for access + refresh tokens + id_token (OpenID)
- *  3. Fetch Google user profile (name, email, picture) from userinfo endpoint
- *  4. Fetch YouTube channel details
- *  5. Find-or-create user by Google email
- *  6. Upsert YouTube channel into social_accounts
- *  7. Issue JWT → redirect to /dashboard
- */
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const code = searchParams.get("code")
@@ -46,7 +34,6 @@ export async function GET(request: NextRequest) {
   try {
     const redirectUri = `${appUrl}/api/v1/auth/callback/youtube/login`
 
-    // Exchange code for tokens (includes id_token with OpenID scopes)
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -65,7 +52,6 @@ export async function GET(request: NextRequest) {
 
     const { access_token, refresh_token } = tokenData
 
-    // Fetch Google user profile (email, name, picture)
     const userInfoRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
       headers: { Authorization: `Bearer ${access_token}` },
     })
@@ -77,7 +63,6 @@ export async function GET(request: NextRequest) {
     const googlePicture: string | null = userInfo.picture || null
     const googleSub: string = userInfo.sub
 
-    // Find or create user
     let user = googleEmail
       ? await queryOne<{ id: string; email: string; name: string; avatar_url: string | null; role: string }>(
           "SELECT id, email, name, avatar_url, role FROM users WHERE email = $1",
@@ -100,7 +85,6 @@ export async function GET(request: NextRequest) {
       user = rows[0]
     }
 
-    // Fetch YouTube channel details
     const channelResponse = await fetch(
       "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true",
       { headers: { Authorization: `Bearer ${access_token}` } }
@@ -133,7 +117,6 @@ export async function GET(request: NextRequest) {
         [user.id, `youtube_${channelId}`, username, displayName, ytAvatarUrl, subscriberCount, storedToken, channelId]
       )
     }
-    // If no YouTube channel found we still log the user in — they can connect later
 
     const jwtToken = await signToken({
       sub: user.id,

@@ -5,17 +5,6 @@ import { hashPassword, signToken } from "@/lib/auth"
 import { persistUserToken, ensureStorageKey } from "@/lib/storage-auth"
 import { exchangeFacebookCode } from "@/lib/passport-facebook"
 
-/**
- * Instagram Social Login / Register callback
- *
- * Instagram Business accounts are tied to Facebook pages. We use Facebook OAuth
- * with Instagram scopes. On callback:
- *   1. Exchange code → Facebook user access token + profile
- *   2. Find or create a user by FB email (or synthetic email)
- *   3. Discover linked Instagram Business accounts via /me/accounts
- *   4. Store each as a social_account row in the DB
- *   5. Issue JWT → redirect to /dashboard
- */
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const code = searchParams.get("code")
@@ -39,7 +28,6 @@ export async function GET(request: NextRequest) {
   try {
     const redirectUri = `${appUrl}/api/v1/auth/callback/instagram/login`
 
-    // Exchange code via Facebook OAuth (Instagram Business uses Facebook OAuth)
     const { accessToken: userAccessToken, profile } = await exchangeFacebookCode(code, redirectUri)
 
     const fbEmail = profile.email
@@ -47,7 +35,6 @@ export async function GET(request: NextRequest) {
     const fbId = profile.id
     const avatarUrl = profile.avatarUrl
 
-    // Find or create user by email
     let user = fbEmail
       ? await queryOne<{ id: string; email: string; name: string; avatar_url: string | null; role: string }>(
           "SELECT id, email, name, avatar_url, role FROM users WHERE email = $1",
@@ -70,7 +57,6 @@ export async function GET(request: NextRequest) {
       user = rows[0]
     }
 
-    // Discover Instagram Business accounts linked to Facebook Pages
     const appSecret = process.env.FACEBOOK_APP_SECRET || ""
     const appsecretProof = createHmac("sha256", appSecret).update(userAccessToken).digest("hex")
     const pagesRes = await fetch(

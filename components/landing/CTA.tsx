@@ -27,7 +27,7 @@ export default function CTA({ creatorCount }: { creatorCount?: number }) {
               post today.
             </h2>
             <p className="text-blue-100 text-base max-w-md mx-auto mb-8">
-              Join {label} creators who are saving hours every week with Vibe Social. Free forever, no credit card required.
+              Join {label} creators who are saving hours every week with SMMAssistant. Free forever, no credit card required.
             </p>
             <Link
               href="/dashboard"

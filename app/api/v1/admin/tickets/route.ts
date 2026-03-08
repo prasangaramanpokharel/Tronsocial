@@ -21,9 +21,6 @@ function rowToTicket(r: Record<string, unknown>): Ticket {
   }
 }
 
-// ── GET /api/v1/admin/tickets ────────────────────────────────────────────────
-// Admins get all tickets with joins. Users get only their own.
-
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)
   if (!token) return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
@@ -83,9 +80,6 @@ export async function GET(request: NextRequest) {
     limit,
   })
 }
-
-// ── POST /api/v1/admin/tickets ───────────────────────────────────────────────
-// Any authenticated user can open a ticket.
 
 export async function POST(request: NextRequest) {
   const token = getTokenFromRequest(request)

@@ -12,30 +12,27 @@ interface Plan {
   features: string[]
 }
 
-// Feature labels shown in Nepali on the landing page
-// Mapped from the feature `name` stored in the DB
 const FEATURE_LABELS: Record<string, string> = {
-  "Publish Post":          "पोस्ट पब्लिस गर्नुहोस्",
-  "Schedule Post":         "पोस्ट शेड्युल गर्नुहोस्",
-  "View Analytics":        "एनालिटिक्स हेर्नुहोस्",
-  "View Inbox":            "इनबक्स हेर्नुहोस्",
-  "Direct Messages":       "डाइरेक्ट मेसेज",
-  "Multiple Accounts":     "धेरै अकाउन्ट",
-  "Upload Media":          "मिडिया अपलोड",
-  "Team Members":          "टिम सदस्य",
-  "Advanced Analytics":    "उन्नत एनालिटिक्स",
-  "Priority Support":      "प्रायोरिटी सपोर्ट",
+  "Publish Post":       "Publish posts",
+  "Schedule Post":      "Schedule posts",
+  "View Analytics":     "Analytics dashboard",
+  "View Inbox":         "Inbox",
+  "Direct Messages":    "Direct messages",
+  "Multiple Accounts":  "Multiple accounts",
+  "Upload Media":       "Media uploads",
+  "Team Members":       "Team members",
+  "Advanced Analytics": "Advanced analytics",
+  "Priority Support":   "Priority support",
 }
 
 function labelForFeature(name: string): string {
   return FEATURE_LABELS[name] ?? name
 }
 
-// Per-plan extra marketing bullets (shown after DB features)
 const PLAN_BULLETS: Record<string, string[]> = {
-  Free:  ["२ प्लेटफर्म", "कम्युनिटी सपोर्ट"],
-  Pro:   ["सबै ४ प्लेटफर्म", "AI क्याप्सन र ह्यासट्याग", "कन्टेन्ट क्यालेन्डर"],
-  Team:  ["सबै प्लेटफर्म", "कस्टम एनालिटिक्स रिपोर्ट", "API एक्सेस", "ह्वाइट-लेबल विकल्प"],
+  Free:  ["2 platforms", "Community support"],
+  Pro:   ["All 4 platforms", "AI captions & hashtags", "Content calendar"],
+  Team:  ["All platforms", "Custom analytics reports", "API access", "White-label option"],
 }
 
 const PLAN_META: Record<string, {
@@ -46,57 +43,53 @@ const PLAN_META: Record<string, {
   highlight: boolean
 }> = {
   Free: {
-    period: "/महिना",
-    description: "सुरुवात गर्नका लागि उत्तम",
-    cta: "सुरु गर्नुहोस्",
+    period: "/month",
+    description: "Perfect for getting started",
+    cta: "Get started free",
     ctaStyle: "bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200",
     highlight: false,
   },
   Pro: {
-    period: "/महिना",
-    description: "ग्रोथका लागि गम्भीर क्रिएटरहरूका लागि",
-    cta: "निःशुल्क ट्रायल सुरु गर्नुहोस्",
+    period: "/month",
+    description: "For serious creators focused on growth",
+    cta: "Start free trial",
     ctaStyle: "bg-gray-900 text-white hover:bg-gray-700",
     highlight: true,
   },
   Team: {
-    period: "/महिना",
-    description: "एजेन्सी र बढ्दो टिमहरूका लागि",
-    cta: "सेल्समा सम्पर्क गर्नुहोस्",
+    period: "/month",
+    description: "For agencies and growing teams",
+    cta: "Contact sales",
     ctaStyle: "bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200",
     highlight: false,
   },
 }
 
-function formatPrice(price: number, name: string): string {
-  if (price === 0) return "रू 0"
-  return `रू ${price.toLocaleString("en-IN")}`
+function formatPrice(price: number): string {
+  if (price === 0) return "Free"
+  return `NPR ${price.toLocaleString("en-IN")}`
 }
 
 function buildBullets(plan: Plan): string[] {
   const bullets: string[] = []
 
-  // Account limit
   if (plan.accountLimit >= 999999) {
-    bullets.push("असीमित अकाउन्ट")
+    bullets.push("Unlimited accounts")
   } else {
-    bullets.push(`${plan.accountLimit} कनेक्टेड अकाउन्ट`)
+    bullets.push(`${plan.accountLimit} connected account${plan.accountLimit !== 1 ? "s" : ""}`)
   }
 
-  // Post limit
   if (plan.postLimit >= 999999) {
-    bullets.push("असीमित पोस्ट")
+    bullets.push("Unlimited posts")
   } else {
-    bullets.push(`${plan.postLimit} पोस्ट/महिना`)
+    bullets.push(`${plan.postLimit} posts / month`)
   }
 
-  // DB feature names → Nepali labels
   for (const name of plan.features) {
     const label = labelForFeature(name)
     if (label && !bullets.includes(label)) bullets.push(label)
   }
 
-  // Append marketing extras
   const extras = PLAN_BULLETS[plan.name] ?? []
   for (const e of extras) {
     if (!bullets.includes(e)) bullets.push(e)
@@ -107,18 +100,13 @@ function buildBullets(plan: Plan): string[] {
 
 async function fetchPlans(): Promise<Plan[]> {
   try {
-    // Always use localhost for internal SSR fetches — tunnel/external URLs may be unreachable
     const baseUrl = `http://localhost:${process.env.PORT ?? 3000}`
-
-    const res = await fetch(`${baseUrl}/api/v1/plans`, {
-      next: { revalidate: 300 },
-    })
+    const res = await fetch(`${baseUrl}/api/v1/plans`, { next: { revalidate: 300 } })
     if (!res.ok) throw new Error("fetch failed")
     const data = await res.json()
     if (!Array.isArray(data)) throw new Error("unexpected response")
     return data
   } catch {
-    // Fallback: static data so the landing page always renders
     return [
       {
         id: "free",
@@ -127,7 +115,7 @@ async function fetchPlans(): Promise<Plan[]> {
         postLimit: 5,
         scheduledLimit: 0,
         accountLimit: 1,
-        description: "सुरुवात गर्नका लागि उत्तम",
+        description: null,
         features: ["Publish Post"],
       },
       {
@@ -137,7 +125,7 @@ async function fetchPlans(): Promise<Plan[]> {
         postLimit: 500,
         scheduledLimit: 200,
         accountLimit: 10,
-        description: "ग्रोथका लागि गम्भीर क्रिएटरहरूका लागि",
+        description: null,
         features: ["Publish Post", "Schedule Post", "View Analytics", "View Inbox", "Direct Messages", "Multiple Accounts", "Upload Media", "Advanced Analytics", "Priority Support"],
       },
       {
@@ -147,7 +135,7 @@ async function fetchPlans(): Promise<Plan[]> {
         postLimit: 5000,
         scheduledLimit: 1000,
         accountLimit: 50,
-        description: "एजेन्सी र बढ्दो टिमहरूका लागि",
+        description: null,
         features: ["Publish Post", "Schedule Post", "View Analytics", "View Inbox", "Direct Messages", "Multiple Accounts", "Upload Media", "Advanced Analytics", "Priority Support", "Team Members"],
       },
     ]
@@ -166,19 +154,19 @@ export default async function Pricing() {
             Pricing
           </p>
           <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 leading-tight">
-            आफ्नो लागि उपयुक्त प्लान
+            Simple, transparent pricing
             <br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-sky-500">
-              छान्नुहोस्।
+              for every creator.
             </span>
           </h2>
           <p className="mt-4 text-gray-500 text-base max-w-sm mx-auto">
-            निःशुल्क सुरु गर्नुहोस्, जरुरत अनुसार अपग्रेड गर्नुहोस्। कुनै लुकेको शुल्क छैन।
+            Start free and upgrade as you grow. No hidden fees, cancel anytime.
           </p>
         </div>
 
         {/* Plans grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-4">
           {plans.map((plan) => {
             const meta = PLAN_META[plan.name] ?? PLAN_META.Free
             const bullets = buildBullets(plan)
@@ -193,7 +181,7 @@ export default async function Pricing() {
                 }`}
               >
                 {meta.highlight && (
-                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
+                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap">
                     <span className="bg-gray-900 text-white text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
                       Most popular
                     </span>
@@ -206,9 +194,11 @@ export default async function Pricing() {
                   </h3>
                   <div className="flex items-end gap-1 mb-2">
                     <span className="text-4xl font-black text-gray-900">
-                      {formatPrice(plan.price, plan.name)}
+                      {formatPrice(plan.price)}
                     </span>
-                    <span className="text-gray-400 text-sm mb-1.5">{meta.period}</span>
+                    {plan.price > 0 && (
+                      <span className="text-gray-400 text-sm mb-1.5">{meta.period}</span>
+                    )}
                   </div>
                   <p className="text-xs text-gray-500">{plan.description ?? meta.description}</p>
                 </div>

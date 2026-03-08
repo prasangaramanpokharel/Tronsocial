@@ -1,11 +1,6 @@
 import { NextResponse } from "next/server"
 import { query } from "@/lib/db"
 
-/**
- * GET /api/v1/plans
- * Public endpoint — returns active subscription plans with their features.
- * Used by the landing page Pricing section to stay in sync with the DB.
- */
 export async function GET() {
   try {
     const plans = await query<{
@@ -29,7 +24,6 @@ export async function GET() {
        ORDER BY sort_order ASC`
     )
 
-    // Fetch features per plan in one query
     const features = await query<{ subscriptionId: string; endpoint: string; featureName: string }>(
       `SELECT sf.subscription_id AS "subscriptionId",
               f.endpoint,
@@ -67,3 +61,4 @@ export async function GET() {
     return NextResponse.json({ message: "Failed to load plans" }, { status: 500 })
   }
 }
+

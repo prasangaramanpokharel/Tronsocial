@@ -38,7 +38,7 @@ function usePostsData(): DashboardData {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    fetch("/api/posts", { credentials: "include" })
+    fetch("/api/v1/posts", { credentials: "include" })
       .then(async (res) => {
         if (!res.ok) throw new Error(`Request failed (${res.status})`)
         const json = await res.json()

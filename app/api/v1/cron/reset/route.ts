@@ -1,16 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { resetStuckPosts } from "@/services/cron/scheduler"
 
-/**
- * POST/GET /api/v1/cron/reset
- *
- * Called every 10 minutes by Vercel Cron Jobs (configured in vercel.json).
- * Resets posts stuck in 'processing' for more than 10 minutes back to
- * 'scheduled' so they are retried on the next publish tick.
- *
- * Auth: same CRON_SECRET strategy as /api/v1/cron/run.
- */
-
 function isAuthorized(req: NextRequest): boolean {
   const secret = process.env.CRON_SECRET
   if (!secret) return false

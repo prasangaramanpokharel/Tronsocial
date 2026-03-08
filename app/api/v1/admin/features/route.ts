@@ -14,8 +14,6 @@ function rowToFeature(r: Record<string, unknown>): Feature {
   }
 }
 
-// ── GET /api/v1/admin/features ───────────────────────────────────────────────
-
 export async function GET(request: NextRequest) {
   const auth = await requireAdmin(request)
   if (isNextResponse(auth)) return auth
@@ -25,8 +23,6 @@ export async function GET(request: NextRequest) {
   )
   return NextResponse.json(rows.map(rowToFeature))
 }
-
-// ── POST /api/v1/admin/features ──────────────────────────────────────────────
 
 export async function POST(request: NextRequest) {
   const auth = await requireAdmin(request)

@@ -22,8 +22,6 @@ function rowToTicket(r: Record<string, unknown>): Ticket {
   }
 }
 
-// ── GET /api/v1/admin/tickets/[id] ──────────────────────────────────────────
-
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -49,7 +47,6 @@ export async function GET(
 
   if (!row) return NextResponse.json({ message: "Not found" }, { status: 404 })
 
-  // Users can only see their own tickets
   const isAdmin = payload.role === "admin" || payload.role === "owner"
   if (!isAdmin && row.user_id !== payload.sub) {
     return NextResponse.json({ message: "Forbidden" }, { status: 403 })
@@ -57,10 +54,6 @@ export async function GET(
 
   return NextResponse.json(rowToTicket(row))
 }
-
-// ── PATCH /api/v1/admin/tickets/[id] ────────────────────────────────────────
-// Admin: update status, response, type.
-// Users: can only close their own open tickets.
 
 export async function PATCH(
   request: NextRequest,
@@ -82,7 +75,6 @@ export async function PATCH(
 
   const isAdmin = payload.role === "admin" || payload.role === "owner"
 
-  // Non-admin users can only close their own tickets
   if (!isAdmin) {
     if (existing.user_id !== payload.sub) {
       return NextResponse.json({ message: "Forbidden" }, { status: 403 })
@@ -101,7 +93,6 @@ export async function PATCH(
     return NextResponse.json(rowToTicket(updated))
   }
 
-  // Admin path — full update
   const validStatuses: TicketStatus[] = ["open", "in_progress", "resolved", "closed"]
   const status = body.status && validStatuses.includes(body.status)
     ? body.status
@@ -137,8 +128,6 @@ export async function PATCH(
   if (!updatedRow) return NextResponse.json({ message: "Update failed" }, { status: 500 })
   return NextResponse.json(rowToTicket(updatedRow))
 }
-
-// ── DELETE /api/v1/admin/tickets/[id] ───────────────────────────────────────
 
 export async function DELETE(
   request: NextRequest,

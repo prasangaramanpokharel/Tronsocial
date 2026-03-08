@@ -30,8 +30,6 @@ function rowToFeature(r: Record<string, unknown>): Feature {
   }
 }
 
-// ── GET /api/v1/admin/subscriptions/[id] ────────────────────────────────────
-
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -56,8 +54,6 @@ export async function GET(
 
   return NextResponse.json({ ...rowToSub(row), features: features.map(rowToFeature) })
 }
-
-// ── PATCH /api/v1/admin/subscriptions/[id] ──────────────────────────────────
 
 export async function PATCH(
   request: NextRequest,
@@ -96,7 +92,6 @@ export async function PATCH(
 
   if (!updated) return NextResponse.json({ message: "Update failed" }, { status: 500 })
 
-  // Sync features if provided
   if (body.featureIds !== undefined) {
     await query("DELETE FROM subscription_features WHERE subscription_id = $1", [id])
     for (const fid of body.featureIds) {
@@ -118,8 +113,6 @@ export async function PATCH(
   return NextResponse.json({ ...rowToSub(updated), features: features.map(rowToFeature) })
 }
 
-// ── DELETE /api/v1/admin/subscriptions/[id] ─────────────────────────────────
-
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -129,7 +122,6 @@ export async function DELETE(
 
   const { id } = await params
 
-  // Prevent deleting if users are enrolled
   const enrolled = await queryOne<{ count: string }>(
     "SELECT COUNT(*) AS count FROM subscription_enrollments WHERE subscription_id = $1 AND is_active = TRUE",
     [id]

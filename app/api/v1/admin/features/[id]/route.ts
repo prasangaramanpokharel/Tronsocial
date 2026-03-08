@@ -14,8 +14,6 @@ function rowToFeature(r: Record<string, unknown>): Feature {
   }
 }
 
-// ── GET /api/v1/admin/features/[id] ─────────────────────────────────────────
-
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -31,8 +29,6 @@ export async function GET(
   if (!row) return NextResponse.json({ message: "Not found" }, { status: 404 })
   return NextResponse.json(rowToFeature(row))
 }
-
-// ── PATCH /api/v1/admin/features/[id] ───────────────────────────────────────
 
 export async function PATCH(
   request: NextRequest,
@@ -57,7 +53,6 @@ export async function PATCH(
       ? (body.description?.trim() ?? null)
       : (existing.description as string | null)
 
-  // Check endpoint uniqueness if changed
   if (endpoint !== existing.endpoint) {
     const conflict = await queryOne(
       "SELECT id FROM features WHERE LOWER(endpoint) = LOWER($1) AND id != $2",
@@ -82,8 +77,6 @@ export async function PATCH(
   if (!updated) return NextResponse.json({ message: "Update failed" }, { status: 500 })
   return NextResponse.json(rowToFeature(updated))
 }
-
-// ── DELETE /api/v1/admin/features/[id] ──────────────────────────────────────
 
 export async function DELETE(
   request: NextRequest,

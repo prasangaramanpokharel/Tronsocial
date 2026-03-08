@@ -6,7 +6,7 @@ import { Plus, Minus } from "lucide-react"
 const faqs = [
   {
     q: "Is there a free plan available?",
-    a: "Yes! Our Free plan lets you connect up to 3 accounts and schedule 10 posts per month with no credit card required.",
+    a: "Yes! Our Free plan lets you connect 1 account and publish up to 5 posts per month with no credit card required.",
   },
   {
     q: "Which social media platforms do you support?",

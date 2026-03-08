@@ -2,8 +2,13 @@ import { NextRequest, NextResponse } from "next/server"
 import { writeFile, mkdir } from "fs/promises"
 import { join } from "path"
 import { existsSync } from "fs"
+import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 
 export async function POST(request: NextRequest) {
+  const token = getTokenFromRequest(request)
+  const payload = token ? await verifyToken(token) : null
+  if (!payload) return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
+
   try {
     const formData = await request.formData()
     const file = formData.get("file") as File

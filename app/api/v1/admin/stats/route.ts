@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from "next/server"
 import { queryOne } from "@/lib/db"
 import { requireAdmin, isNextResponse } from "@/lib/admin-auth"
 
-// ── GET /api/v1/admin/stats ──────────────────────────────────────────────────
-
 export async function GET(request: NextRequest) {
   const auth = await requireAdmin(request)
   if (isNextResponse(auth)) return auth

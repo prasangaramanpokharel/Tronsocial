@@ -3,14 +3,11 @@ import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 
 export async function POST(request: NextRequest) {
-  // Invalidate the user_tokens row so storage-auth tokens are also cleared
   const token = getTokenFromRequest(request)
   if (token) {
     const payload = await verifyToken(token)
     if (payload?.sub) {
-      await query("DELETE FROM user_tokens WHERE user_id = $1", [payload.sub]).catch(() => {
-        // Non-fatal: proceed with cookie clear even if DB delete fails
-      })
+      await query("DELETE FROM user_tokens WHERE user_id = $1", [payload.sub]).catch(() => {})
     }
   }
 

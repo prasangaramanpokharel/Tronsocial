@@ -156,11 +156,11 @@ export default function AnalyticsPage() {
       fetch(`/api/v1/analytics/content-types?range=${range}`, { credentials: "include" }),
     ])
     if (growthRes.status === "fulfilled" && growthRes.value.ok)
-      setGrowthData((await growthRes.value.json()).data ?? [])
+      setGrowthData((await growthRes.value.json()).growth ?? [])
     if (timesRes.status === "fulfilled" && timesRes.value.ok)
       setBestTimes(await timesRes.value.json())
     if (typesRes.status === "fulfilled" && typesRes.value.ok)
-      setContentTypes((await typesRes.value.json()).types ?? [])
+      setContentTypes((await typesRes.value.json()).contentTypes ?? [])
   }, [])
 
   const handleRefresh = useCallback(async () => {

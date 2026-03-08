@@ -8,8 +8,6 @@ import {
   Feature,
 } from "@/types/subscription"
 
-// ── helpers ──────────────────────────────────────────────────────────────────
-
 function rowToSubscription(r: Record<string, unknown>): Subscription {
   return {
     id: r.id as string,
@@ -36,8 +34,6 @@ function rowToFeature(r: Record<string, unknown>): Feature {
     updatedAt: (r.updated_at as Date).toISOString(),
   }
 }
-
-// ── GET /api/v1/admin/subscriptions ─────────────────────────────────────────
 
 export async function GET(request: NextRequest) {
   const auth = await requireAdmin(request)
@@ -73,8 +69,6 @@ export async function GET(request: NextRequest) {
   return NextResponse.json(result)
 }
 
-// ── POST /api/v1/admin/subscriptions ────────────────────────────────────────
-
 export async function POST(request: NextRequest) {
   const auth = await requireAdmin(request)
   if (isNextResponse(auth)) return auth
@@ -88,7 +82,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: "price must be >= 0" }, { status: 400 })
   }
 
-  // Check unique name
   const existing = await queryOne(
     "SELECT id FROM subscriptions WHERE LOWER(name) = LOWER($1)",
     [body.name.trim()]
@@ -118,7 +111,6 @@ export async function POST(request: NextRequest) {
 
   const sub = rowToSubscription(row)
 
-  // Attach features if provided
   if (body.featureIds?.length) {
     for (const fid of body.featureIds) {
       await query(

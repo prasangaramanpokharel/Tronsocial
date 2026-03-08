@@ -12,7 +12,6 @@ export async function DELETE(
 
   const { accountId } = await params
 
-  // Delete the account — if it doesn't exist for this user, treat as already disconnected (idempotent)
   await query("DELETE FROM social_accounts WHERE account_id = $1 AND user_id = $2", [
     accountId,
     payload.sub,

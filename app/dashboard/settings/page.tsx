@@ -27,20 +27,20 @@ const PLAN_ICONS: Record<string, React.ElementType> = {
 const PLANS = [
   {
     name: "Free",
-    price: "रू 0",
+    price: "NPR 0",
     desc: "Perfect to get started",
     features: ["5 posts/month", "1 account", "Basic analytics"],
   },
   {
     name: "Pro",
-    price: "रू 2,599",
+    price: "NPR 2,599",
     desc: "For serious creators",
     features: ["500 posts/month", "10 accounts", "Schedule posts", "Advanced analytics", "Media uploads"],
     highlight: true,
   },
   {
     name: "Team",
-    price: "रू 6,699",
+    price: "NPR 6,699",
     desc: "For growing teams",
     features: ["5,000 posts/month", "50 accounts", "All Pro features", "Team collaboration", "Priority support"],
   },
@@ -335,7 +335,7 @@ export default function SettingsPage() {
                   <div>
                     <p className="text-sm font-medium">{planName} Plan</p>
                     <p className="text-xs text-muted-foreground">
-                      {plan ? `रू ${plan.price.toLocaleString()}/month` : "Free forever"}
+                      {plan ? `NPR ${plan.price.toLocaleString()}/month` : "Free forever"}
                     </p>
                   </div>
                   {planName !== "Team" && (
@@ -374,7 +374,7 @@ export default function SettingsPage() {
                 <Button size="sm" asChild>
                   <Link href="/dashboard/settings">
                     <Crown className="size-3.5" />
-                    {planName === "Free" ? "Try Pro — रू 2,599/mo" : "Try Team — रू 6,699/mo"}
+                    {planName === "Free" ? "Try Pro — NPR 2,599/mo" : "Try Team — NPR 6,699/mo"}
                   </Link>
                 </Button>
               </div>

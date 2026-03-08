@@ -47,7 +47,6 @@ export async function GET(request: NextRequest) {
   try {
     const redirectUri = `${appUrl}/api/v1/auth/callback/tiktok`
 
-    // Exchange code for access token
     const tokenRes = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -69,7 +68,6 @@ export async function GET(request: NextRequest) {
       : null
     const tiktokOpenId: string = tokenData.open_id
 
-    // Fetch TikTok profile (user.info.basic + user.info.stats scopes)
     const profileRes = await fetch(
       "https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,display_name,avatar_url,follower_count,following_count",
       { headers: { Authorization: `Bearer ${accessToken}` } }
@@ -112,4 +110,3 @@ export async function GET(request: NextRequest) {
     )
   }
 }
-

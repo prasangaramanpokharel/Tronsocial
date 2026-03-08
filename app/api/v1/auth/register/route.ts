@@ -41,7 +41,6 @@ export async function POST(request: NextRequest) {
     avatarUrl: user.avatar_url ?? undefined,
   })
 
-  // Persist the latest token and provision a storage key for the new user
   await Promise.all([
     persistUserToken(user.id, token),
     ensureStorageKey(user.id),

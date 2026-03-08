@@ -1,32 +1,16 @@
-/**
- * GET  /api/v1/storage/storage/{userFullName}/{platform}/{filename}
- * DELETE /api/v1/storage/storage/{userFullName}/{platform}/{filename}
- *
- * Serves (or deletes) a blob from Azure after full 3-step auth:
- *   1. JWT validity + latest-token check
- *   2. Storage key ownership (X-Storage-Key header or ?storageKey=)
- *   3. Path name segment must match the authenticated user's own name
- *
- * This means NOBODY — not even an admin — can access another user's files.
- * The blob path encodes the owner's name, and step 3 enforces it.
- */
-
 import { NextRequest, NextResponse } from "next/server"
 import { verifyStorageAccess } from "@/lib/storage-auth"
 import { downloadFromAzure, deleteFromAzure } from "@/services/storage/azure"
 import { Readable } from "stream"
 
-// Next.js passes dynamic segments as { params: { path: string[] } }
 interface RouteContext {
   params: Promise<{ path: string[] }>
 }
 
-// Reconstruct blob path from route segments
 function buildBlobPathFromSegments(segments: string[]): string {
   return segments.join("/")
 }
 
-// ── GET: serve the file ──────────────────────────────────────────────────────
 export async function GET(
   request: NextRequest,
   context: RouteContext
@@ -42,7 +26,6 @@ export async function GET(
   try {
     const { stream, contentType, contentLength } = await downloadFromAzure(blobPath)
 
-    // Convert Node.js Readable to Web ReadableStream for Next.js Response
     const webStream = Readable.toWeb(stream as Readable) as ReadableStream
 
     return new NextResponse(webStream, {
@@ -50,7 +33,6 @@ export async function GET(
       headers: {
         "Content-Type": contentType,
         "Content-Length": String(contentLength),
-        // Prevent caching of private media
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
       },
@@ -78,7 +60,6 @@ export async function GET(
   }
 }
 
-// ── DELETE: remove the file ──────────────────────────────────────────────────
 export async function DELETE(
   request: NextRequest,
   context: RouteContext
