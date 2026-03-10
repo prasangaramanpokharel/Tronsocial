@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server"
-import { createRouteHandlerClient } from "@/lib/supabase/server"
+import { queryOne } from "@/lib/db"
 
 export const revalidate = 3600
 
 export async function GET() {
   try {
-    const supabase = await createRouteHandlerClient()
-    const { count } = await supabase.from("users").select("*", { count: "exact", head: true })
-    return NextResponse.json({ count: count ?? 0 })
+    const row = await queryOne<{ count: string }>("SELECT COUNT(*) AS count FROM users")
+    return NextResponse.json({ count: parseInt(row?.count ?? "0", 10) })
   } catch {
     return NextResponse.json({ count: 0 })
   }

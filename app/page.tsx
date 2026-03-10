@@ -8,13 +8,12 @@ import FAQ from "@/components/landing/faq"
 import CTA from "@/components/landing/CTA"
 import Footer from "@/components/landing/footer"
 import { CookieConsent } from "@/components/cookies/onboarding"
-import { createServerComponentClient } from "@/lib/supabase/server"
+import { queryOne } from "@/lib/db"
 
 async function getCreatorCount(): Promise<number> {
   try {
-    const supabase = await createServerComponentClient()
-    const { count } = await supabase.from("users").select("*", { count: "exact", head: true })
-    return count ?? 0
+    const row = await queryOne<{ count: string }>("SELECT COUNT(*) AS count FROM users")
+    return parseInt(row?.count ?? "0", 10)
   } catch {
     return 0
   }

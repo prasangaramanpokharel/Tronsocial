@@ -73,8 +73,7 @@ export async function POST(request: NextRequest) {
     })
 
     return response
-  } catch (err) {
-    console.error("[register] error:", err)
+  } catch {
     return NextResponse.json(
       { message: "An unexpected error occurred. Please try again." },
       { status: 500 }

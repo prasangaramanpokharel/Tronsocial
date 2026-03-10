@@ -9,10 +9,39 @@ interface AccountRow {
   page_id: string | null
 }
 
+async function resolveToken(account: AccountRow): Promise<string> {
+  if (account.platform !== "youtube") return account.access_token
+
+  const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
+  const clientSecret = process.env.YOUTUBE_CLIENT_SECRET
+  if (!clientId || !clientSecret) throw new Error("YouTube credentials not configured")
+
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: account.access_token,
+      grant_type: "refresh_token",
+    }),
+  })
+  const data = await res.json()
+  if (data.error) throw new Error(data.error_description ?? data.error)
+
+  await query(
+    `UPDATE social_accounts SET access_token = $1, last_synced_at = NOW() WHERE account_id = $2`,
+    [data.access_token, account.account_id]
+  )
+  return data.access_token as string
+}
+
 async function syncAccount(account: AccountRow): Promise<void> {
+  const token = await resolveToken(account)
+
   const adapter = AdapterFactory.getAdapter(
     account.platform as any,
-    account.access_token,
+    token,
     account.account_id,
     account.page_id ?? undefined
   )
@@ -57,6 +86,13 @@ async function syncAccount(account: AccountRow): Promise<void> {
       analytics.metrics.engagement,
     ]
   )
+
+  if (followersCount > 0) {
+    await query(
+      `UPDATE social_accounts SET followers_count = $1, last_synced_at = NOW() WHERE account_id = $2`,
+      [followersCount, account.account_id]
+    )
+  }
 }
 
 export async function POST(req: NextRequest) {

@@ -28,6 +28,9 @@ function rangeToInterval(range: string): string {
   return "7 days"
 }
 
+const VALID_PLATFORMS = ["all", "facebook", "instagram", "tiktok", "youtube"] as const
+type PlatformFilter = (typeof VALID_PLATFORMS)[number]
+
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)
   const payload = token ? await verifyToken(token) : null
@@ -36,9 +39,13 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const range = searchParams.get("range") || "7d"
   const rawPlatform = searchParams.get("platform") || "all"
-  const VALID_PLATFORMS = ["all", "facebook", "instagram", "tiktok", "youtube"]
-  const platformFilter = VALID_PLATFORMS.includes(rawPlatform) ? rawPlatform : "all"
+  const platformFilter: PlatformFilter = (VALID_PLATFORMS as readonly string[]).includes(rawPlatform)
+    ? (rawPlatform as PlatformFilter)
+    : "all"
   const interval = rangeToInterval(range)
+
+  const platformClause = platformFilter !== "all" ? `AND sa.platform = $2` : ""
+  const platformParam = platformFilter !== "all" ? [payload.sub, platformFilter] : [payload.sub]
 
   const aggRows = await query<{
     total_likes: string
@@ -65,12 +72,12 @@ export async function GET(request: NextRequest) {
        WHERE account_id IN (
          SELECT sa.account_id FROM social_accounts sa
          WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
-         ${platformFilter !== "all" ? `AND sa.platform = '${platformFilter}'` : ""}
+         ${platformClause}
        )
        AND date >= CURRENT_DATE - INTERVAL '${interval}'
        ORDER BY account_id, date DESC
      ) latest`,
-    [payload.sub]
+    platformParam
   )
 
   const agg = aggRows[0]
@@ -81,8 +88,8 @@ export async function GET(request: NextRequest) {
       `SELECT COALESCE(SUM(followers_count), 0) AS followers_count
        FROM social_accounts
        WHERE user_id = $1 AND connection_status = 'connected'
-       ${platformFilter !== "all" ? `AND platform = '${platformFilter}'` : ""}`,
-      [payload.sub]
+       ${platformFilter !== "all" ? `AND platform = $2` : ""}`,
+      platformParam
     )
     totalFollowers = parseInt(fallback[0]?.followers_count ?? "0", 10)
   }
@@ -112,13 +119,13 @@ export async function GET(request: NextRequest) {
        WHERE account_id IN (
          SELECT sa.account_id FROM social_accounts sa
          WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
-         ${platformFilter !== "all" ? `AND sa.platform = '${platformFilter}'` : ""}
+         ${platformClause}
        )
        AND date >= CURRENT_DATE - INTERVAL '${interval}' * 2
        AND date < CURRENT_DATE - INTERVAL '${interval}'
        ORDER BY account_id, date DESC
      ) latest`,
-    [payload.sub]
+    platformParam
   )
   const prevAgg = prevAggRows[0]
 
@@ -176,31 +183,21 @@ export async function GET(request: NextRequest) {
         LIMIT 1
       ) latest ON true
       WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
-      ${platformFilter !== "all" ? `AND sa.platform = '${platformFilter}'` : ""}
+      ${platformFilter !== "all" ? `AND sa.platform = $2` : ""}
       GROUP BY sa.platform`,
-    [payload.sub]
+    platformParam
   )
 
   const platformStats = platformStatsRows.map((row) => {
     const analyticsFollowers = parseInt(row.followers, 10)
-    const followers =
-      analyticsFollowers > 0 ? analyticsFollowers : parseInt(row.sa_followers, 10)
+    const followers = analyticsFollowers > 0 ? analyticsFollowers : parseInt(row.sa_followers, 10)
     const totalInteractions =
-      parseInt(row.total_likes, 10) +
-      parseInt(row.total_comments, 10) +
-      parseInt(row.total_shares, 10)
+      parseInt(row.total_likes, 10) + parseInt(row.total_comments, 10) + parseInt(row.total_shares, 10)
     const views = parseInt(row.total_views, 10)
     const reach = parseInt(row.total_reach, 10)
     const base = views > 0 ? views : reach
-    const engagement =
-      base > 0 ? Math.round((totalInteractions / base) * 100 * 10) / 10 : 0
-    return {
-      platform: row.platform,
-      followers,
-      engagement,
-      reach,
-      views,
-    }
+    const engagement = base > 0 ? Math.round((totalInteractions / base) * 100 * 10) / 10 : 0
+    return { platform: row.platform, followers, engagement, reach, views }
   })
 
   const allPostsRows = await query<{
@@ -228,10 +225,10 @@ export async function GET(request: NextRequest) {
      LEFT JOIN post_stats ps ON ps.post_id = p.id
      WHERE p.user_id = $1
        AND p.status = 'published'
-       ${platformFilter !== "all" ? `AND p.platform = '${platformFilter}'` : ""}
+       ${platformFilter !== "all" ? `AND p.platform = $2` : ""}
      GROUP BY p.id
      ORDER BY p.published_at DESC NULLS LAST, p.created_at DESC`,
-    [payload.sub]
+    platformParam
   )
 
   interface PostItem {
@@ -269,8 +266,8 @@ export async function GET(request: NextRequest) {
     `SELECT account_id, platform, access_token, page_id
      FROM social_accounts
      WHERE user_id = $1 AND connection_status = 'connected'
-     ${platformFilter !== "all" ? `AND platform = '${platformFilter}'` : ""}`,
-    [payload.sub]
+     ${platformFilter !== "all" ? `AND platform = $2` : ""}`,
+    platformParam
   )
 
   const livePostsByExternalId = new Map<string, {
@@ -307,8 +304,7 @@ export async function GET(request: NextRequest) {
           platform: account.platform,
         })
       }
-    } catch {
-    }
+    } catch {}
   }
 
   if (allPosts.length === 0) {
@@ -347,11 +343,8 @@ export async function GET(request: NextRequest) {
   }
 
   const metricsAreEmpty =
-    metrics.likes === 0 &&
-    metrics.comments === 0 &&
-    metrics.shares === 0 &&
-    metrics.reach === 0 &&
-    metrics.impressions === 0
+    metrics.likes === 0 && metrics.comments === 0 && metrics.shares === 0 &&
+    metrics.reach === 0 && metrics.impressions === 0
 
   if (metricsAreEmpty && allPosts.length > 0) {
     for (const post of allPosts) {
@@ -414,19 +407,17 @@ export async function GET(request: NextRequest) {
      JOIN social_accounts sa ON sa.account_id = aa.account_id
      WHERE sa.user_id = $1
        AND aa.date >= CURRENT_DATE - INTERVAL '${interval}'
-       ${platformFilter !== "all" ? `AND sa.platform = '${platformFilter}'` : ""}
+       ${platformFilter !== "all" ? `AND sa.platform = $2` : ""}
      GROUP BY aa.date, sa.platform
      ORDER BY aa.date ASC`,
-    [payload.sub]
+    platformParam
   )
 
   const trendsMap: Record<string, Record<string, number>> = {}
   for (const row of trendsRows) {
     if (!trendsMap[row.date]) trendsMap[row.date] = {}
     const engagement =
-      parseInt(row.total_likes, 10) +
-      parseInt(row.total_comments, 10) +
-      parseInt(row.total_shares, 10)
+      parseInt(row.total_likes, 10) + parseInt(row.total_comments, 10) + parseInt(row.total_shares, 10)
     const views = parseInt(row.total_views, 10)
     trendsMap[row.date][row.platform] = views > 0 ? views : engagement
   }
