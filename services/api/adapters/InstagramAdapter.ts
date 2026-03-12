@@ -56,6 +56,14 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     }
   }
 
+  private toPublicUrl(url: string): string {
+    // Already absolute — use as-is
+    if (/^https?:\/\//i.test(url)) return url
+    // Relative path — prepend the public app URL
+    const base = (process.env.NEXT_PUBLIC_APP_URL || "").replace(/\/$/, "")
+    return `${base}${url.startsWith("/") ? "" : "/"}${url}`
+  }
+
   async schedulePost(post: PostData): Promise<PostResponse> {
     if (!this.igUserId) {
       throw new Error("No Instagram User ID found. Please reconnect your Instagram account.")
@@ -79,20 +87,17 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     if (isCarousel) {
       const childIds: string[] = await Promise.all(
         imageUrls.map(async (imgUrl) => {
-          const filename = imgUrl.split("/").pop()!
-          const filePath = join(process.cwd(), "public", "uploads", filename)
-          const imgBuffer = await readFile(filePath)
-          const imgBlob = new Blob([imgBuffer])
-
-          const form = new FormData()
-          form.append("source", imgBlob, filename)
-          form.append("is_carousel_item", "true")
-          form.append("access_token", this.accessToken)
-          if (proof) form.append("appsecret_proof", proof)
-
+          const publicUrl = this.toPublicUrl(imgUrl)
+          const params: Record<string, string> = {
+            image_url: publicUrl,
+            is_carousel_item: "true",
+            access_token: this.accessToken,
+            ...(proof ? { appsecret_proof: proof } : {}),
+          }
           const res = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
             method: "POST",
-            body: form,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(params),
           })
           const resData = await res.json()
           if (resData.error) {
@@ -125,24 +130,20 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       creationId = containerData.id
 
     } else if (isImage) {
-      const filename = imageUrls[0].split("/").pop()!
-      const filePath = join(process.cwd(), "public", "uploads", filename)
-      const imgBuffer = await readFile(filePath)
-      const imgBlob = new Blob([imgBuffer])
-
-      const form = new FormData()
-      form.append("source", imgBlob, filename)
-      form.append("caption", post.content)
-      form.append("access_token", this.accessToken)
-      if (proof) form.append("appsecret_proof", proof)
-      if (isScheduled) {
-        form.append("published", "false")
-        form.append("scheduled_publish_time", String(scheduledUnix))
+      const publicUrl = this.toPublicUrl(imageUrls[0])
+      const imageParams: Record<string, string> = {
+        image_url: publicUrl,
+        caption: post.content,
+        access_token: this.accessToken,
+        ...(proof ? { appsecret_proof: proof } : {}),
+        ...(isScheduled
+          ? { published: "false", scheduled_publish_time: String(scheduledUnix) }
+          : {}),
       }
-
       const containerRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
         method: "POST",
-        body: form,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(imageParams),
       })
       const containerData = await containerRes.json()
       if (containerData.error) {
@@ -151,7 +152,8 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       creationId = containerData.id
 
     } else if (isVideo) {
-      if (/localhost|127\.0\.0\.1/.test(firstMedia)) {
+      const publicVideoUrl = this.toPublicUrl(firstMedia)
+      if (/localhost|127\.0\.0\.1/.test(publicVideoUrl)) {
         throw new Error(
           "Instagram video upload requires a publicly accessible URL. " +
           "Set NEXT_PUBLIC_APP_URL to your production or tunnel URL in .env."
@@ -161,7 +163,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       const containerParams: Record<string, string> = {
         caption: post.content,
         media_type: "REELS",
-        video_url: firstMedia,
+        video_url: publicVideoUrl,
         share_to_feed: "true",
         access_token: this.accessToken,
         ...(proof ? { appsecret_proof: proof } : {}),

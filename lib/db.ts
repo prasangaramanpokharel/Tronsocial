@@ -29,4 +29,5 @@ export async function queryOne<T>(text: string, params?: unknown[]): Promise<T |
   return rows[0] ?? null
 }
 
+// Export the getter, not the result of calling it, so no connection is opened at module load time.
 export default pool
