@@ -1,4 +1,4 @@
-import { ISocialPlatformAdapter } from "./ISocialPlatformAdapter"
+import { ISocialPlatformAdapter } from "./iSocialPlatformAdapter"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message, ThreadMessage } from "@/types/social"
 import { createHmac } from "crypto"
 import { readFile } from "fs/promises"
@@ -43,49 +43,34 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
   }
 
   async fetchProfile(): Promise<Profile> {
-    try {
-      const fields = "id,name,picture,followers_count"
-      const endpoint = this.pageId
-        ? `${GRAPH_API_BASE}/${this.pageId}?fields=${fields}&${this.authParams()}`
-        : `${GRAPH_API_BASE}/me?fields=${fields}&${this.authParams()}`
+    const fields = "id,name,picture,followers_count"
+    const endpoint = this.pageId
+      ? `${GRAPH_API_BASE}/${this.pageId}?fields=${fields}&${this.authParams()}`
+      : `${GRAPH_API_BASE}/me?fields=${fields}&${this.authParams()}`
 
-      const response = await fetch(endpoint)
-      const data = await response.json()
+    const response = await fetch(endpoint)
+    const data = await response.json()
 
-      if (data.error) throw new Error(data.error.message)
+    if (data.error) throw new Error(data.error.message)
 
-      return {
-        id: data.id,
-        platform: "facebook",
-        username: `@${data.name.toLowerCase().replace(/\s+/g, "")}`,
-        displayName: data.name,
-        avatarUrl: data.picture?.data?.url,
-        followersCount: data.followers_count || 0,
-        isConnected: true,
-        accessToken: this.accessToken,
-      }
-    } catch (error) {
-      throw error
+    return {
+      id: data.id,
+      platform: "facebook",
+      username: `@${data.name.toLowerCase().replace(/\s+/g, "")}`,
+      displayName: data.name,
+      avatarUrl: data.picture?.data?.url,
+      followersCount: data.followers_count || 0,
+      isConnected: true,
+      accessToken: this.accessToken,
     }
   }
 
   async schedulePost(post: PostData): Promise<PostResponse> {
-    try {
-      if (!this.pageId) {
-        throw new Error("No Facebook Page ID found. Please reconnect your Facebook account.")
-      }
+    if (!this.pageId) {
+      throw new Error("No Facebook Page ID found. Please reconnect your Facebook account.")
+    }
 
       const isScheduledFuture = post.scheduledAt && new Date(post.scheduledAt) > new Date()
-
-      if (isScheduledFuture) {
-        return {
-          id: post.id || `fb_scheduled_${Date.now()}`,
-          platform: "facebook",
-          accountId: this.accountId,
-          status: "scheduled",
-          externalId: undefined,
-        }
-      }
 
       const mediaUrls = post.mediaUrls ?? []
       const firstMedia = mediaUrls[0]
@@ -99,7 +84,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         throw new Error(err.message ?? "Facebook API error")
       }
 
-      let data: any
+      let data: { id?: string; error?: { code?: number; message?: string } }
 
       if (isVideo) {
         const filename = firstMedia.split("/").pop()!
@@ -112,6 +97,10 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         form.append("description", post.content)
         form.append("access_token", this.accessToken)
         form.append("appsecret_proof", this.appSecretProof)
+        if (isScheduledFuture) {
+          form.append("published", "false")
+          form.append("scheduled_publish_time", Math.floor(new Date(post.scheduledAt!).getTime() / 1000).toString())
+        }
 
         const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/videos`, {
           method: "POST",
@@ -144,11 +133,15 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
           })
         )
 
-        const feedBody: Record<string, any> = {
+        const feedBody: Record<string, string | number | boolean | { media_fbid: string }[]> = {
           message: post.content,
           attached_media: photoIds.map((id) => ({ media_fbid: id })),
           access_token: this.accessToken,
           appsecret_proof: this.appSecretProof,
+          ...(isScheduledFuture && {
+            published: false,
+            scheduled_publish_time: Math.floor(new Date(post.scheduledAt!).getTime() / 1000),
+          }),
         }
 
         const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/feed`, {
@@ -170,6 +163,10 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         form.append("caption", post.content)
         form.append("access_token", this.accessToken)
         form.append("appsecret_proof", this.appSecretProof)
+        if (isScheduledFuture) {
+          form.append("published", "false")
+          form.append("scheduled_publish_time", Math.floor(new Date(post.scheduledAt!).getTime() / 1000).toString())
+        }
 
         const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/photos`, {
           method: "POST",
@@ -179,10 +176,14 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         if (data.error) throwFbError(data.error)
 
       } else {
-        const body: Record<string, any> = {
+        const body: Record<string, string | number | boolean> = {
           message: post.content,
           access_token: this.accessToken,
           appsecret_proof: this.appSecretProof,
+          ...(isScheduledFuture && {
+            published: false,
+            scheduled_publish_time: Math.floor(new Date(post.scheduledAt!).getTime() / 1000),
+          }),
         }
 
         const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/feed`, {
@@ -198,109 +199,92 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         id: post.id || `fb_post_${Date.now()}`,
         platform: "facebook",
         accountId: this.accountId,
-        status: "published",
+        status: isScheduledFuture ? "scheduled" : "published",
         externalId: data.id,
       }
-    } catch (error) {
-      throw error
-    }
   }
 
   async getAnalytics(params: AnalyticsParams): Promise<AnalyticsData> {
+    if (!this.pageId) throw new Error("Page ID required for analytics")
+
+    const since = Math.floor(params.startDate.getTime() / 1000)
+    const until = Math.floor(params.endDate.getTime() / 1000)
+
+    const DAY_METRICS = [
+      "page_impressions",
+      "page_impressions_unique",
+      "page_engaged_users",
+      "page_post_engagements",
+    ]
+
+    const insightsUrl =
+      `${GRAPH_API_BASE}/${this.pageId}/insights` +
+      `?metric=${DAY_METRICS.join(",")}&period=day&since=${since}&until=${until}` +
+      `&${this.authParams()}`
+
+    let metricsData: Record<string, number> = {}
     try {
-      if (!this.pageId) throw new Error("Page ID required for analytics")
-
-      const since = Math.floor(params.startDate.getTime() / 1000)
-      const until = Math.floor(params.endDate.getTime() / 1000)
-
-      const DAY_METRICS = [
-        "page_impressions",
-        "page_impressions_unique",
-        "page_engaged_users",
-        "page_post_engagements",
-      ]
-
-      const insightsUrl =
-        `${GRAPH_API_BASE}/${this.pageId}/insights` +
-        `?metric=${DAY_METRICS.join(",")}&period=day&since=${since}&until=${until}` +
-        `&${this.authParams()}`
-
-      let metricsData: Record<string, number> = {}
-      try {
-        const insightsRes = await fetch(insightsUrl)
-        const insightsData = await insightsRes.json()
-        if (!insightsData.error) {
-          for (const insight of (insightsData.data || []) as { name: string; values?: { value: number }[] }[]) {
-            metricsData[insight.name] = (insight.values ?? []).reduce(
-              (s: number, v) => s + (Number(v.value) || 0),
-              0
-            )
-          }
+      const insightsRes = await fetch(insightsUrl)
+      const insightsData = await insightsRes.json()
+      if (!insightsData.error) {
+        for (const insight of (insightsData.data || []) as { name: string; values?: { value: number }[] }[]) {
+          metricsData[insight.name] = (insight.values ?? []).reduce(
+            (s: number, v) => s + (Number(v.value) || 0),
+            0
+          )
         }
-      } catch {
       }
+    } catch {
+    }
 
-      let fanCount = 0
-      try {
-        const pageRes = await fetch(
-          `${GRAPH_API_BASE}/${this.pageId}?fields=fan_count,followers_count&${this.authParams()}`
-        )
-        const pageData = await pageRes.json()
-        fanCount = pageData.fan_count || pageData.followers_count || 0
-      } catch {}
+    const posts = await this._fetchPagePostsRaw()
+    const totalReactions   = posts.reduce((s, p) => s + p.reactions, 0)
+    const totalComments    = posts.reduce((s, p) => s + p.comments, 0)
+    const totalShares      = posts.reduce((s, p) => s + p.shares, 0)
+    const totalImpressions = posts.reduce((s, p) => s + p.impressions, 0)
+    const totalReach       = posts.reduce((s, p) => s + p.reach, 0)
 
-      const posts = await this._fetchPagePostsRaw()
-      const totalReactions    = posts.reduce((s, p) => s + p.reactions, 0)
-      const totalComments     = posts.reduce((s, p) => s + p.comments, 0)
-      const totalShares       = posts.reduce((s, p) => s + p.shares, 0)
-      const totalImpressions  = posts.reduce((s, p) => s + p.impressions, 0)
-      const totalReach        = posts.reduce((s, p) => s + p.reach, 0)
-
-      return {
-        platform: "facebook",
-        period: { start: params.startDate, end: params.endDate },
-        metrics: {
-          likes:       totalReactions,
-          comments:    totalComments,
-          shares:      totalShares,
-          reach:       totalReach   || metricsData.page_impressions_unique || 0,
-          impressions: totalImpressions || metricsData.page_impressions    || 0,
-          engagement:  metricsData.page_post_engagements || 0,
-          views:       0,
-        },
-        trends: [],
-      }
-    } catch (error) {
-      throw error
+    return {
+      platform: "facebook",
+      period: { start: params.startDate, end: params.endDate },
+      metrics: {
+        likes:       totalReactions,
+        comments:    totalComments,
+        shares:      totalShares,
+        reach:       totalReach       || metricsData.page_impressions_unique || 0,
+        impressions: totalImpressions || metricsData.page_impressions        || 0,
+        engagement:  metricsData.page_post_engagements || 0,
+        views:       0,
+      },
+      trends: [],
     }
   }
 
   private async _fetchPagePostsRaw(): Promise<FacebookPagePost[]> {
     if (!this.pageId) return []
 
-    const fields = [
-      "id",
-      "message",
-      "story",
-      "created_time",
-      "full_picture",
-      "reactions.summary(true)",
-      "comments.summary(true)",
-      "shares",
+    const feedFields = [
+      "id", "message", "story", "created_time", "full_picture",
+      "reactions.summary(true)", "comments.summary(true)", "shares",
     ].join(",")
 
     const allPosts: FacebookPagePost[] = []
+
+    type RawFbPost = {
+      id: string; message?: string; story?: string; created_time: string
+      full_picture?: string
+      reactions?: { summary?: { total_count?: number } }
+      comments?: { summary?: { total_count?: number } }
+      shares?: { count?: number }
+    }
+
     let url: string | null =
-      `${GRAPH_API_BASE}/${this.pageId}/feed?fields=${fields}&limit=100&${this.authParams()}`
-
+      `${GRAPH_API_BASE}/${this.pageId}/feed?fields=${feedFields}&limit=100&${this.authParams()}`
     while (url) {
-      const res: Response = await fetch(url)
-      const data: any = await res.json()
-      if (data.error) {
-        break
-      }
-
-      for (const post of (data.data ?? []) as any[]) {
+      const res = await fetch(url)
+      const data: { data?: RawFbPost[]; error?: unknown; paging?: { next?: string } } = await res.json()
+      if (data.error) break
+      for (const post of (data.data ?? [])) {
         allPosts.push({
           externalId:  post.id,
           message:     post.message || post.story || "",
@@ -313,13 +297,59 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
           reach:       0,
         })
       }
-
       url = data.paging?.next ?? null
     }
+
+    try {
+      type RawVideo = {
+        id: string; description?: string; title?: string; created_time: string
+        picture?: string
+        likes?: { summary?: { total_count?: number } }
+        comments?: { summary?: { total_count?: number } }
+        shares?: { count?: number }
+        video_insights?: { data?: { name: string; values?: { value: number }[] }[] }
+      }
+      const videoFields = [
+        "id", "description", "title", "created_time", "picture",
+        "likes.summary(true)", "comments.summary(true)", "shares",
+        "video_insights.fields(name,values)",
+      ].join(",")
+      let videoUrl: string | null =
+        `${GRAPH_API_BASE}/${this.pageId}/videos?fields=${videoFields}&limit=50&${this.authParams()}`
+      while (videoUrl) {
+        const res = await fetch(videoUrl)
+        const data: { data?: RawVideo[]; error?: unknown; paging?: { next?: string } } = await res.json()
+        if (data.error) break
+        for (const v of (data.data ?? [])) {
+          const alreadyIn = allPosts.some((p) => p.externalId === v.id)
+          if (alreadyIn) continue
+          let views = 0
+          let reach = 0
+          for (const insight of (v.video_insights?.data ?? [])) {
+            const val = insight.values?.[0]?.value ?? 0
+            if (insight.name === "post_video_views") views = Number(val)
+            if (insight.name === "post_video_views_unique") reach = Number(val)
+          }
+          allPosts.push({
+            externalId:  v.id,
+            message:     v.description || v.title || "",
+            createdTime: v.created_time,
+            fullPicture: v.picture,
+            reactions:   v.likes?.summary?.total_count ?? 0,
+            comments:    v.comments?.summary?.total_count ?? 0,
+            shares:      v.shares?.count ?? 0,
+            impressions: views,
+            reach:       reach,
+          })
+        }
+        videoUrl = data.paging?.next ?? null
+      }
+    } catch {}
 
     if (allPosts.length > 0) {
       await Promise.all(
         allPosts.map(async (post) => {
+          if (post.impressions > 0 || post.reach > 0) return
           try {
             const insightsUrl =
               `${GRAPH_API_BASE}/${post.externalId}/insights` +
@@ -347,27 +377,23 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
   }
 
   async fetchComments(postId?: string): Promise<Comment[]> {
-    try {
-      if (!postId) throw new Error("Post ID required to fetch comments")
+    if (!postId) throw new Error("Post ID required to fetch comments")
 
-      const endpoint = `${GRAPH_API_BASE}/${postId}/comments?fields=id,from,message,created_time&${this.authParams()}`
-      const response = await fetch(endpoint)
-      const data = await response.json()
+    const endpoint = `${GRAPH_API_BASE}/${postId}/comments?fields=id,from,message,created_time&${this.authParams()}`
+    const response = await fetch(endpoint)
+    const data = await response.json()
 
-      return (data.data || []).map((comment: { id: string; from: { id: string; name: string }; message: string; created_time: string }) => ({
-        id: comment.id,
-        accountId: this.accountId,
-        platform: "facebook" as const,
-        postId: postId,
-        author: comment.from.name,
-        authorAvatar: `https://graph.facebook.com/${comment.from.id}/picture?type=square`,
-        content: comment.message,
-        timestamp: new Date(comment.created_time),
-        isRead: false,
-      }))
-    } catch (error) {
-      throw error
-    }
+    return (data.data || []).map((comment: { id: string; from: { id: string; name: string }; message: string; created_time: string }) => ({
+      id: comment.id,
+      accountId: this.accountId,
+      platform: "facebook" as const,
+      postId: postId,
+      author: comment.from.name,
+      authorAvatar: `https://graph.facebook.com/${comment.from.id}/picture?type=square`,
+      content: comment.message,
+      timestamp: new Date(comment.created_time),
+      isRead: false,
+    }))
   }
 
   private async resolveAvatarUrl(userId: string): Promise<string | undefined> {
@@ -389,7 +415,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       `?fields=id,updated_time,participants,messages{id,message,from,created_time,attachments}` +
       `&limit=50&${this.authParams()}`
     const response = await fetch(endpoint)
-    const data: any = await response.json()
+    const data: { data?: unknown[]; error?: { code?: number; message?: string }; paging?: { next?: string } } = await response.json()
 
     if (data.error) {
       const err = data.error
@@ -399,7 +425,11 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       throw new Error(err.message || "Failed to fetch Facebook conversations")
     }
 
-    const conversations = (data.data ?? []) as any[]
+    const conversations = (data.data ?? []) as {
+      id: string
+      participants?: { data: { id: string; name: string }[] }
+      messages?: { data: { id: string; from?: { id: string; name: string }; message: string; created_time: string; attachments?: { data: { image_data?: { url: string }; mime_type?: string; file_url?: string }[] } }[] }
+    }[]
 
     const avatarCache = new Map<string, string | undefined>()
     const customerIds = new Set<string>()
@@ -461,17 +491,18 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       `${GRAPH_API_BASE}/${conversationId}/messages` +
       `?fields=id,message,from,created_time,attachments` +
       `&limit=100&${this.authParams()}`
-    const res = await fetch(endpoint)
-    const data: any = await res.json()
-    if (data.error) throw new Error(data.error.message || "Failed to fetch thread")
-
-    const rawMsgs: {
+  type RawThreadMsg = {
       id: string
       from?: { id: string; name: string }
       message: string
       created_time: string
       attachments?: { data: { image_data?: { url: string }; file_url?: string }[] }
-    }[] = (data.data ?? []).slice().reverse()
+    }
+    const res = await fetch(endpoint)
+    const data: { data?: RawThreadMsg[]; error?: { message?: string } } = await res.json()
+    if (data.error) throw new Error(data.error.message || "Failed to fetch thread")
+
+    const rawMsgs: RawThreadMsg[] = (data.data ?? []).slice().reverse()
 
     const senderIds = new Set<string>()
     for (const m of rawMsgs) {
@@ -502,63 +533,55 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
   }
 
   async replyToComment(commentId: string, content: string): Promise<void> {
-    try {
-      const endpoint = `${GRAPH_API_BASE}/${commentId}/comments`
+    const endpoint = `${GRAPH_API_BASE}/${commentId}/comments`
 
-      const response = await fetch(endpoint, {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: content,
+        access_token: this.accessToken,
+        appsecret_proof: this.appSecretProof,
+      }),
+    })
+
+    const data = await response.json()
+    if (data.error) throw new Error(data.error.message)
+  }
+
+  async sendMessage(recipientId: string, content: string, attachmentId?: string): Promise<void> {
+    if (!this.pageId) throw new Error("Page ID required to send messages")
+
+    const endpoint = `${GRAPH_API_BASE}/${this.pageId}/messages`
+
+    if (attachmentId) {
+      const attachRes = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          message: content,
+          recipient: { id: recipientId },
+          message: { attachment: { type: "image", payload: { attachment_id: attachmentId } } },
           access_token: this.accessToken,
           appsecret_proof: this.appSecretProof,
         }),
       })
-
-      const data = await response.json()
-      if (data.error) throw new Error(data.error.message)
-    } catch (error) {
-      throw error
+      const attachData = await attachRes.json()
+      if (attachData.error) throw new Error(attachData.error.message)
     }
-  }
 
-  async sendMessage(recipientId: string, content: string, attachmentId?: string): Promise<void> {
-    try {
-      if (!this.pageId) throw new Error("Page ID required to send messages")
-
-      const endpoint = `${GRAPH_API_BASE}/${this.pageId}/messages`
-
-      if (attachmentId) {
-        const attachRes = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            recipient: { id: recipientId },
-            message: { attachment: { type: "image", payload: { attachment_id: attachmentId } } },
-            access_token: this.accessToken,
-            appsecret_proof: this.appSecretProof,
-          }),
-        })
-        const attachData = await attachRes.json()
-        if (attachData.error) throw new Error(attachData.error.message)
-      }
-
-      if (content.trim()) {
-        const textRes = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            recipient: { id: recipientId },
-            message: { text: content },
-            access_token: this.accessToken,
-            appsecret_proof: this.appSecretProof,
-          }),
-        })
-        const textData = await textRes.json()
-        if (textData.error) throw new Error(textData.error.message)
-      }
-    } catch (error) {
-      throw error
+    if (content.trim()) {
+      const textRes = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recipient: { id: recipientId },
+          message: { text: content },
+          access_token: this.accessToken,
+          appsecret_proof: this.appSecretProof,
+        }),
+      })
+      const textData = await textRes.json()
+      if (textData.error) throw new Error(textData.error.message)
     }
   }
 

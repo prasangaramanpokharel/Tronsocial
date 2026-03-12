@@ -33,6 +33,7 @@ export async function exchangeInstagramCode(
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: formData.toString(),
   })
+  if (!tokenRes.ok) throw new Error(`Instagram token exchange failed (${tokenRes.status})`)
   const tokenData = await tokenRes.json()
 
   if (tokenData.error_type || !tokenData.access_token) {
@@ -42,9 +43,12 @@ export async function exchangeInstagramCode(
   const accessToken: string = tokenData.access_token
   const userId: string = tokenData.user_id?.toString() || ""
 
-  const profileRes = await fetch(
-    `https://graph.instagram.com/${userId}?fields=id,username&access_token=${accessToken}`
-  )
+  const profileUrl = new URL(`https://graph.instagram.com/${userId}`)
+  profileUrl.searchParams.set("fields", "id,username")
+  profileUrl.searchParams.set("access_token", accessToken)
+
+  const profileRes = await fetch(profileUrl.toString())
+  if (!profileRes.ok) throw new Error(`Failed to fetch Instagram profile (${profileRes.status})`)
   const profileData = await profileRes.json()
 
   if (profileData.error) {

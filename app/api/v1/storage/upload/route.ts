@@ -6,7 +6,6 @@ import {
   buildBlobPath,
   ALLOWED_MIME_TYPES,
   MAX_FILE_SIZE_BYTES,
-  sanitiseSegment,
 } from "@/services/storage/azure"
 import {
   ensureStorageKey,
@@ -91,7 +90,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     )
   }
 
-  const blobPath = buildBlobPath(jwtPayload.name, platform, file.name)
+  const blobPath = buildBlobPath(jwtPayload.sub, platform, file.name)
 
   try {
     const buffer = Buffer.from(await file.arrayBuffer())
@@ -143,6 +142,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
   return NextResponse.json({
     storageKey: key,
-    pathPrefix: `storage/${sanitiseSegment(jwtPayload.name)}/`,
+    pathPrefix: `storage/${jwtPayload.sub}/`,
   })
 }

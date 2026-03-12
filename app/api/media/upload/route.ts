@@ -58,7 +58,8 @@ export async function POST(request: NextRequest) {
     const buffer = Buffer.from(bytes)
     await writeFile(filepath, buffer)
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || `${request.nextUrl.protocol}//${request.nextUrl.host}`
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL
+    if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is not configured")
     const url = `${appUrl}/uploads/${filename}`
     const mediaId = `media_${timestamp}`
 

@@ -6,7 +6,7 @@ export function AuthHeader({ title, subtitle }: { title: string; subtitle: strin
       <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center">
         <Image
           src="/images/logo/logo.png"
-          alt="Vibe Social"
+          alt="SMMAssistant"
           width={48}
           height={48}
           className="dark:invert"

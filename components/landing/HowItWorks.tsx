@@ -28,7 +28,6 @@ export default function HowItWorks() {
   return (
     <section id="how-it-works" className="bg-[#dce8f5] py-24 px-4">
       <div className="max-w-5xl mx-auto">
-        {/* Header */}
         <div className="text-center mb-16">
           <p className="text-xs uppercase tracking-widest text-blue-500 font-semibold mb-3">
             How it works
@@ -42,7 +41,6 @@ export default function HowItWorks() {
           </h2>
         </div>
 
-        {/* Steps */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {steps.map((step, i) => {
             const Icon = step.icon

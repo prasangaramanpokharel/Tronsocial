@@ -82,7 +82,7 @@ export default function Features() {
       <div className="max-w-6xl mx-auto">
         <div className="text-center mb-16">
           <p className="text-xs uppercase tracking-widest text-blue-500 font-semibold mb-3">
-            Everything you need
+            Built for creators
           </p>
           <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 leading-tight">
             Everything you need to create

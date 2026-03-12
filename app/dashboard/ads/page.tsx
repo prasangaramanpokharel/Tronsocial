@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { Megaphone, Zap, ArrowRight } from "lucide-react"
+import { Megaphone, Zap, ArrowLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 
@@ -48,12 +48,12 @@ export default function AdsPage() {
         <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
           <Button asChild>
             <Link href="/dashboard">
-              <ArrowRight className="size-4" />
+              <ArrowLeft className="size-4" />
               Back to Dashboard
             </Link>
           </Button>
           <Button variant="outline" asChild>
-            <Link href="/dashboard/settings">
+            <Link href="/dashboard/billing">
               <Zap className="size-4" />
               Upgrade Plan
             </Link>

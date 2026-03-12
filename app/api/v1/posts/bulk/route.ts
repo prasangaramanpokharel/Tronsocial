@@ -8,7 +8,7 @@ export async function POST(request: NextRequest) {
   const payload = token ? await verifyToken(token) : null
   if (!payload) return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
 
-  let rows: Array<{ platform: string; content: string; scheduled_at: string; tags?: string }> = []
+  let rows: Array<{ platform: string; content: string; scheduled_at: string; tags?: string; account_ids?: string }> = []
 
   const contentType = request.headers.get("content-type") ?? ""
   if (contentType.includes("text/csv") || contentType.includes("text/plain")) {
@@ -63,6 +63,12 @@ export async function POST(request: NextRequest) {
       ? row.tags.split("|").map((t) => t.trim()).filter(Boolean)
       : []
 
+    const accountIds = Array.isArray(row.account_ids)
+      ? (row.account_ids as string[])
+      : row.account_ids
+        ? row.account_ids.split("|").map((a: string) => a.trim()).filter(Boolean)
+        : []
+
     try {
       const result = await query<{ id: string }>(
         `INSERT INTO posts (user_id, platform, account_ids, content, tags, scheduled_at, status)
@@ -71,7 +77,7 @@ export async function POST(request: NextRequest) {
         [
           payload.sub,
           row.platform.toLowerCase(),
-          [],
+          accountIds,
           row.content.trim(),
           tags,
           scheduledAt,
@@ -91,7 +97,7 @@ export async function POST(request: NextRequest) {
   })
 }
 
-function parseCSV(text: string): Array<{ platform: string; content: string; scheduled_at: string; tags?: string }> {
+function parseCSV(text: string): Array<{ platform: string; content: string; scheduled_at: string; tags?: string; account_ids?: string }> {
   const lines = text.trim().split(/\r?\n/)
   if (lines.length < 2) return []
 
@@ -111,6 +117,7 @@ function parseCSV(text: string): Array<{ platform: string; content: string; sche
       content: row["content"] ?? "",
       scheduled_at: row["scheduled_at"] ?? row["scheduledat"] ?? "",
       tags: row["tags"] ?? "",
+      account_ids: row["account_ids"] ?? row["accountids"] ?? "",
     })
   }
   return rows

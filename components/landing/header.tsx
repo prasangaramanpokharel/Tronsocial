@@ -4,7 +4,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { useState, useRef, useEffect } from "react"
 import { Menu, X, LayoutDashboard, LogOut, ChevronDown } from "lucide-react"
-import { useAuth } from "@/contexts/AuthContext"
+import { useAuth } from "@/contexts/authContext"
 
 const navLinks = [
   { label: "Home", href: "/" },

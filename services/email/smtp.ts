@@ -29,7 +29,7 @@ function loadTemplate(name: string, vars: Record<string, string>): string {
 
 async function send(options: SendMailOptions): Promise<void> {
   await transporter.sendMail({
-    from: `"Vibe Social" <${process.env.MAIL_FROM}>`,
+    from: `"SMMAssistant" <${process.env.MAIL_FROM}>`,
     ...options,
   })
 }
@@ -37,7 +37,7 @@ async function send(options: SendMailOptions): Promise<void> {
 export async function sendWelcomeEmail(to: string, name: string): Promise<void> {
   await send({
     to,
-    subject: "Welcome to Vibe Social",
+    subject: "Welcome to SMMAssistant",
     html: loadTemplate("signup", { name, email: to }),
   })
 }
@@ -45,7 +45,7 @@ export async function sendWelcomeEmail(to: string, name: string): Promise<void> 
 export async function sendLoginNotificationEmail(to: string, name: string): Promise<void> {
   await send({
     to,
-    subject: "New sign-in to your Vibe Social account",
+    subject: "New sign-in to your SMMAssistant account",
     html: loadTemplate("login", {
       name,
       time: new Date().toUTCString(),
@@ -60,7 +60,7 @@ export async function sendSubscriptionEmail(
 ): Promise<void> {
   await send({
     to,
-    subject: `Your Vibe Social ${plan} plan is active`,
+    subject: `Your SMMAssistant ${plan} plan is active`,
     html: loadTemplate("subscription", { name, plan }),
   })
 }
@@ -72,7 +72,7 @@ export async function sendSubscriptionExpiredEmail(
 ): Promise<void> {
   await send({
     to,
-    subject: "Your Vibe Social subscription has expired",
+    subject: "Your SMMAssistant subscription has expired",
     html: loadTemplate("expired", { name, plan }),
   })
 }
@@ -80,7 +80,7 @@ export async function sendSubscriptionExpiredEmail(
 export async function sendPasswordResetEmail(to: string, resetUrl: string): Promise<void> {
   await send({
     to,
-    subject: "Reset your Vibe Social password",
+    subject: "Reset your SMMAssistant password",
     html: loadTemplate("reset", { resetUrl }),
   })
 }

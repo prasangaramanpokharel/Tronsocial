@@ -1,5 +1,3 @@
-import type { Platform, MediaSource } from "@/types/social"
-
 export const PLATFORM_CHAR_LIMITS: Record<string, number> = {
   facebook: 63206,
   instagram: 2200,
@@ -39,22 +37,4 @@ export function isImage(file: File) {
 export function formatBytes(bytes: number) {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
-
-export interface ComposerState {
-  content: string
-  selectedAccountId: string
-  mediaSource: MediaSource
-  mediaFiles: File[]
-  scheduledDate: string
-  scheduledTime: string
-  tags: string[]
-  tagInput: string
-  perPlatformMode: boolean
-  activePlatformTab: Platform | null
-  platformCaptions: Partial<Record<Platform, string>>
-  isRecurring: boolean
-  recurringFrequency: "daily" | "weekly" | "monthly"
-  recurringEndDate: string
-  isEvergreen: boolean
 }

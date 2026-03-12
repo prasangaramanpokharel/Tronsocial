@@ -1,5 +1,3 @@
-// ── Subscription (plan) ──────────────────────────────────────────────────────
-
 export interface Subscription {
   id: string
   name: string
@@ -14,8 +12,6 @@ export interface Subscription {
   updatedAt: string
 }
 
-// ── Feature ──────────────────────────────────────────────────────────────────
-
 export interface Feature {
   id: string
   name: string
@@ -25,8 +21,6 @@ export interface Feature {
   updatedAt: string
 }
 
-// ── SubscriptionFeature (junction) ──────────────────────────────────────────
-
 export interface SubscriptionFeature {
   id: string
   subscriptionId: string
@@ -34,13 +28,9 @@ export interface SubscriptionFeature {
   createdAt: string
 }
 
-// ── Subscription with its features ──────────────────────────────────────────
-
 export interface SubscriptionWithFeatures extends Subscription {
   features: Feature[]
 }
-
-// ── SubscriptionEnrollment ───────────────────────────────────────────────────
 
 export interface SubscriptionEnrollment {
   id: string
@@ -51,11 +41,8 @@ export interface SubscriptionEnrollment {
   isActive: boolean
   createdAt: string
   updatedAt: string
-  /** Joined from subscriptions table */
   subscription?: Subscription
 }
-
-// ── Ticket ────────────────────────────────────────────────────────────────────
 
 export type TicketType =
   | "general"
@@ -77,26 +64,19 @@ export interface Ticket {
   respondedAt: string | null
   createdAt: string
   updatedAt: string
-  /** Joined from users */
   userName?: string
   userEmail?: string
-  /** Joined from users (responder) */
   responderName?: string
 }
-
-// ── TicketAssignment ──────────────────────────────────────────────────────────
 
 export interface TicketAssignment {
   id: string
   ticketId: string
   assignedTo: string
   assignedAt: string
-  /** Joined from users */
   assigneeName?: string
   assigneeEmail?: string
 }
-
-// ── API payloads ──────────────────────────────────────────────────────────────
 
 export interface CreateSubscriptionPayload {
   name: string
@@ -144,8 +124,6 @@ export interface UpdateTicketPayload {
   type?: TicketType
 }
 
-// ── /api/v1/me/plan response ─────────────────────────────────────────────────
-
 export interface UserPlanResponse {
   plan: {
     id: string
@@ -155,7 +133,7 @@ export interface UserPlanResponse {
     scheduledLimit: number
     accountLimit: number
   }
-  features: string[]   // array of endpoint keys, e.g. ["post:publish", "post:schedule"]
+  features: string[]
   usage: {
     postsThisMonth: number
     scheduledPosts: number

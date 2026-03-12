@@ -2,8 +2,8 @@ import type { Metadata } from "next"
 import Link from "next/link"
 
 export const metadata: Metadata = {
-  title: "Terms and Conditions | Vibe Social",
-  description: "Read the Terms and Conditions governing your use of Vibe Social.",
+  title: "Terms and Conditions | SMMAssistant",
+  description: "Read the Terms and Conditions governing your use of SMMAssistant.",
 }
 
 const LAST_UPDATED = "March 7, 2026"
@@ -11,11 +11,11 @@ const LAST_UPDATED = "March 7, 2026"
 const sections = [
   {
     title: "1. Acceptance of Terms",
-    body: `By accessing or using Vibe Social ("the Service"), you agree to be bound by these Terms and Conditions ("Terms"). If you do not agree to all of these Terms, do not use the Service. These Terms apply to all visitors, users, and others who access or use the Service.`,
+    body: `By accessing or using SMMAssistant ("the Service"), you agree to be bound by these Terms and Conditions ("Terms"). If you do not agree to all of these Terms, do not use the Service. These Terms apply to all visitors, users, and others who access or use the Service.`,
   },
   {
     title: "2. Description of Service",
-    body: `Vibe Social is a social media management platform that allows users to schedule, publish, and analyze content across multiple social media platforms including Facebook, Instagram, TikTok, YouTube, LinkedIn, and Twitter/X. Features may change over time at our sole discretion.`,
+    body: `SMMAssistant is a social media management platform that allows users to schedule, publish, and analyze content across multiple social media platforms including Facebook, Instagram, TikTok, YouTube, LinkedIn, and Twitter/X. Features may change over time at our sole discretion.`,
   },
   {
     title: "3. Accounts and Registration",
@@ -27,11 +27,11 @@ const sections = [
   },
   {
     title: "5. Content Ownership and License",
-    body: `You retain full ownership of content you create and publish through Vibe Social. By using the Service, you grant Vibe Social a limited, non-exclusive, royalty-free license to store, display, and transmit your content solely for the purpose of operating and improving the Service. We do not sell or share your content with third parties for advertising purposes.`,
+    body: `You retain full ownership of content you create and publish through SMMAssistant. By using the Service, you grant SMMAssistant a limited, non-exclusive, royalty-free license to store, display, and transmit your content solely for the purpose of operating and improving the Service. We do not sell or share your content with third parties for advertising purposes.`,
   },
   {
     title: "6. Third-Party Platforms",
-    body: `Vibe Social connects to third-party social media platforms via their official APIs. Your use of those platforms remains subject to their respective terms of service and privacy policies. We are not responsible for any changes to third-party APIs, account suspensions by those platforms, or any loss of access resulting from platform policy changes.`,
+    body: `SMMAssistant connects to third-party social media platforms via their official APIs. Your use of those platforms remains subject to their respective terms of service and privacy policies. We are not responsible for any changes to third-party APIs, account suspensions by those platforms, or any loss of access resulting from platform policy changes.`,
   },
   {
     title: "7. Subscription and Billing",
@@ -39,7 +39,7 @@ const sections = [
   },
   {
     title: "8. Intellectual Property",
-    body: `All intellectual property in the Service — including but not limited to software, design, trademarks, and logos — is owned by Vibe Social or its licensors. Nothing in these Terms grants you a right to use any Vibe Social trademarks, logos, or proprietary content without prior written consent.`,
+    body: `All intellectual property in the Service — including but not limited to software, design, trademarks, and logos — is owned by SMMAssistant or its licensors. Nothing in these Terms grants you a right to use any SMMAssistant trademarks, logos, or proprietary content without prior written consent.`,
   },
   {
     title: "9. Disclaimer of Warranties",
@@ -47,11 +47,11 @@ const sections = [
   },
   {
     title: "10. Limitation of Liability",
-    body: `To the fullest extent permitted by law, Vibe Social shall not be liable for any indirect, incidental, special, consequential, or punitive damages — including loss of profits, data, or goodwill — arising from your use of or inability to use the Service, even if advised of the possibility of such damages. Our total liability to you for any claim shall not exceed the amount you paid us in the 12 months preceding the claim.`,
+    body: `To the fullest extent permitted by law, SMMAssistant shall not be liable for any indirect, incidental, special, consequential, or punitive damages — including loss of profits, data, or goodwill — arising from your use of or inability to use the Service, even if advised of the possibility of such damages. Our total liability to you for any claim shall not exceed the amount you paid us in the 12 months preceding the claim.`,
   },
   {
     title: "11. Indemnification",
-    body: `You agree to indemnify and hold harmless Vibe Social and its officers, directors, employees, and agents from any claims, liabilities, damages, losses, and expenses (including reasonable legal fees) arising out of or in any way connected with your access to or use of the Service, your violation of these Terms, or your infringement of any third-party rights.`,
+    body: `You agree to indemnify and hold harmless SMMAssistant and its officers, directors, employees, and agents from any claims, liabilities, damages, losses, and expenses (including reasonable legal fees) arising out of or in any way connected with your access to or use of the Service, your violation of these Terms, or your infringement of any third-party rights.`,
   },
   {
     title: "12. Termination",
@@ -59,7 +59,7 @@ const sections = [
   },
   {
     title: "13. Governing Law",
-    body: `These Terms are governed by and construed in accordance with applicable laws. Any disputes arising under or in connection with these Terms shall be subject to the exclusive jurisdiction of the competent courts in the jurisdiction where Vibe Social is registered.`,
+    body: `These Terms are governed by and construed in accordance with applicable laws. Any disputes arising under or in connection with these Terms shall be subject to the exclusive jurisdiction of the competent courts in the jurisdiction where SMMAssistant is registered.`,
   },
   {
     title: "14. Changes to Terms",
@@ -67,14 +67,13 @@ const sections = [
   },
   {
     title: "15. Contact",
-    body: `If you have any questions about these Terms, please contact us at legal@vibesocial.app.`,
+    body: `If you have any questions about these Terms, please contact us at legal@smmassistant.io.`,
   },
 ]
 
 export default function TermsPage() {
   return (
     <div className="min-h-screen bg-[#dce8f5] text-gray-900">
-      {/* Hero */}
       <div className="border-b border-blue-200/50 pt-32 pb-12 px-4 bg-white/50 backdrop-blur-sm">
         <div className="max-w-3xl mx-auto">
           <p className="text-xs font-bold uppercase tracking-widest text-blue-500 mb-3">
@@ -89,16 +88,13 @@ export default function TermsPage() {
         </div>
       </div>
 
-      {/* Body */}
       <div className="max-w-3xl mx-auto px-4 py-14">
-        {/* Intro */}
         <p className="text-gray-500 leading-relaxed mb-12 text-[15px]">
-          Please read these Terms and Conditions carefully before using Vibe
-          Social. These Terms constitute a legally binding agreement between you
-          and Vibe Social regarding your use of our platform and services.
+          Please read these Terms and Conditions carefully before using
+          SMMAssistant. These Terms constitute a legally binding agreement between you
+          and SMMAssistant regarding your use of our platform and services.
         </p>
 
-        {/* Sections */}
         <div className="flex flex-col gap-10">
           {sections.map((s) => (
             <section key={s.title}>
@@ -112,10 +108,9 @@ export default function TermsPage() {
           ))}
         </div>
 
-        {/* Footer note */}
         <div className="mt-16 pt-8 border-t border-blue-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <p className="text-xs text-gray-400">
-            &copy; {new Date().getFullYear()} Vibe Social. All rights reserved.
+            &copy; {new Date().getFullYear()} SMMAssistant. All rights reserved.
           </p>
           <div className="flex items-center gap-5">
             <Link

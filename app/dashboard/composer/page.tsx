@@ -1,12 +1,12 @@
 "use client"
 
-import { useState, useCallback, useRef } from "react"
+import { useState, useCallback, useRef, useEffect } from "react"
 import Link from "next/link"
 import { CheckCircle2, XCircle, X } from "lucide-react"
-import { useAccounts } from "@/contexts/AccountsContext"
+import { useAccounts } from "@/contexts/accountsContext"
 import { usePlan } from "@/hooks/usePlan"
-import { publishPost, uploadMediaWithProgress } from "@/services/api/social-api"
-import { UpgradeModal } from "@/components/upgrade-modal"
+import { publishPost, uploadMediaWithProgress } from "@/services/api/socialApi"
+import { UpgradeModal } from "@/components/upgradeModal"
 import { PlanBanner } from "@/components/composer/PlanBanner"
 import { AccountSelector } from "@/components/composer/AccountSelector"
 import { PlatformCaptionToggle, PlatformCaptionTabs } from "@/components/composer/PlatformCaptionTabs"
@@ -22,11 +22,11 @@ import {
 import type { Platform, MediaSource } from "@/types/social"
 
 export default function ComposerPage() {
-  const { accounts, updateAccount } = useAccounts()
+  const { accounts } = useAccounts()
   const { plan, usage, hasFeature, isLoading: planLoading, refresh: refreshPlan } = usePlan()
 
   const [content, setContent] = useState("")
-  const [selectedAccountId, setSelectedAccountId] = useState<string>("")
+  const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([])
   const [mediaSource, setMediaSource] = useState<MediaSource>("local")
   const [mediaFiles, setMediaFiles] = useState<File[]>([])
   const [scheduledDate, setScheduledDate] = useState("")
@@ -56,6 +56,12 @@ export default function ComposerPage() {
   const [isEvergreen, setIsEvergreen] = useState(false)
 
   const urlCacheRef = useRef(new Map<string, string>())
+
+  useEffect(() => {
+    const cache = urlCacheRef.current
+    return () => { cache.forEach((url) => URL.revokeObjectURL(url)); cache.clear() }
+  }, [])
+
   const getObjectUrl = useCallback((file: File) => {
     const cache = urlCacheRef.current
     const key = `${file.name}_${file.size}_${file.lastModified}`
@@ -70,14 +76,24 @@ export default function ComposerPage() {
   const limitReached = !planLoading && postsUsed >= postLimit
   const limitPct = Math.min(100, Math.round((postsUsed / postLimit) * 100))
 
-  const selectedAccount = accounts.find((acc) => acc.accountId === selectedAccountId)
-  const selectedPlatform = selectedAccount?.platform as Platform | undefined
-  const maxChars = selectedPlatform ? (PLATFORM_CHAR_LIMITS[selectedPlatform] ?? 2200) : 2200
+  const selectedAccounts = accounts.filter((a) => selectedAccountIds.includes(a.accountId))
+  const previewAccount = selectedAccounts[0]
+  const selectedPlatforms = Array.from(new Set(selectedAccounts.map((a) => a.platform as Platform)))
+  const hasYouTube = selectedPlatforms.includes("youtube")
+  const maxChars = selectedPlatforms.length > 0
+    ? Math.min(...selectedPlatforms.map((p) => PLATFORM_CHAR_LIMITS[p] ?? 2200))
+    : 2200
   const activeContent =
-    perPlatformMode && selectedPlatform && platformCaptions[selectedPlatform]
-      ? platformCaptions[selectedPlatform]!
+    perPlatformMode && previewAccount && platformCaptions[previewAccount.platform as Platform]
+      ? platformCaptions[previewAccount.platform as Platform]!
       : content
   const charCount = activeContent.length
+
+  const handleToggleAccount = (id: string) => {
+    setSelectedAccountIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    )
+  }
 
   const showNotification = (type: "success" | "error", message: string) => {
     setNotification({ type, message })
@@ -86,7 +102,7 @@ export default function ComposerPage() {
 
   const resetForm = () => {
     setContent("")
-    setSelectedAccountId("")
+    setSelectedAccountIds([])
     setMediaFiles([])
     setScheduledDate("")
     setScheduledTime("")
@@ -95,6 +111,7 @@ export default function ComposerPage() {
     setScheduleOpen(false)
     setPlatformCaptions({})
     setPerPlatformMode(false)
+    setActivePlatformTab(null)
     setIsRecurring(false)
     setIsEvergreen(false)
     setRecurringEndDate("")
@@ -136,30 +153,6 @@ export default function ComposerPage() {
     if (e.key === "Enter" || e.key === ",") { e.preventDefault(); handleAddTag() }
   }
 
-  const buildTokenMaps = (ids: string[]) => {
-    const accountTokens: Record<string, string> = {}
-    const accountRefreshTokens: Record<string, string> = {}
-    const accountTokenExpiries: Record<string, string> = {}
-    for (const id of ids) {
-      const acc = accounts.find((a) => a.accountId === id)
-      if (acc?.accessToken) accountTokens[id] = acc.accessToken
-      if (acc?.refreshToken) accountRefreshTokens[id] = acc.refreshToken
-      if (acc?.tokenExpiresAt) accountTokenExpiries[id] = new Date(acc.tokenExpiresAt).toISOString()
-    }
-    return { accountTokens, accountRefreshTokens, accountTokenExpiries }
-  }
-
-  const persistRefreshedTokens = (results: { accountId?: string; newAccessToken?: string; newTokenExpiresAt?: string }[]) => {
-    for (const r of results) {
-      if (r.newAccessToken && r.accountId) {
-        updateAccount(r.accountId, {
-          accessToken: r.newAccessToken,
-          tokenExpiresAt: r.newTokenExpiresAt ? new Date(r.newTokenExpiresAt) : undefined,
-        })
-      }
-    }
-  }
-
   const uploadAllMediaWithProgress = async (onOverallProgress: (pct: number) => void) => {
     const urls: string[] = []
     const total = mediaFiles.length
@@ -182,14 +175,15 @@ export default function ComposerPage() {
   }
 
   const saveRecurringTemplate = async () => {
-    if (!selectedAccount) return
-    await fetch("/api/v1/posts/recurring", {
+    if (selectedAccounts.length === 0) return
+    const acc = selectedAccounts[0]
+    const res = await fetch("/api/v1/posts/recurring", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
       body: JSON.stringify({
-        platform: selectedAccount.platform,
-        account_ids: [selectedAccountId],
+        platform: acc.platform,
+        account_ids: selectedAccountIds,
         content, tags,
         frequency: recurringFrequency,
         interval_value: 1,
@@ -199,19 +193,21 @@ export default function ComposerPage() {
           : null,
       }),
     })
+    if (!res.ok) throw new Error("Failed to save recurring template")
   }
 
   const addToEvergreenQueue = async (postId: string) => {
-    await fetch("/api/v1/posts/evergreen", {
+    const res = await fetch("/api/v1/posts/evergreen", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
       body: JSON.stringify({ post_id: postId }),
     })
+    if (!res.ok) throw new Error("Failed to add to evergreen queue")
   }
 
   const handlePublishNow = async () => {
-    if (!content || !selectedAccountId) return
+    if (!content || selectedAccountIds.length === 0) return
     setIsPublishing(true)
     setPublishProgress(0)
     setPublishStep("uploading")
@@ -221,32 +217,34 @@ export default function ComposerPage() {
       })
       setPublishProgress(60)
       setPublishStep("publishing")
-      const acc = accounts.find((a) => a.accountId === selectedAccountId)!
-      const ids = [selectedAccountId]
-      const tokens = buildTokenMaps(ids)
-      const results = await publishPost({
-        accountIds: ids, ...tokens,
-        platform: acc.platform,
-        content: getEffectiveContent(acc.platform),
-        tags: tags.length > 0 ? tags : undefined,
-        mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
-        mediaSource, status: "published",
-        createdAt: new Date(), updatedAt: new Date(),
-      })
-      persistRefreshedTokens(results)
+
+      const allResults = await Promise.all(
+        selectedAccounts.map((acc) =>
+          publishPost({
+            accountIds: [acc.accountId],
+            platform: acc.platform,
+            content: getEffectiveContent(acc.platform),
+            tags: tags.length > 0 ? tags : undefined,
+            mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
+            mediaSource, status: "published",
+            createdAt: new Date(), updatedAt: new Date(),
+          })
+        )
+      )
+      const results = allResults.flat()
       setPublishProgress(100)
       setPublishStep("done")
       const failed = results.filter((r) => r.status === "failed")
       const succeeded = results.filter((r) => r.status !== "failed")
-      await new Promise((res) => setTimeout(res, 600))
+      await new Promise((resolve) => setTimeout(resolve, 600))
       if (failed.length === 0) {
         if (isEvergreen && succeeded[0]?.id) await addToEvergreenQueue(succeeded[0].id).catch(() => {})
-        showNotification("success", "Published successfully!")
+        showNotification("success", `Published to ${succeeded.length} account${succeeded.length > 1 ? "s" : ""} successfully!`)
         resetForm(); refreshPlan()
       } else if (succeeded.length === 0) {
         showNotification("error", `Failed to publish: ${failed[0]?.error ?? "Unknown error"}`)
       } else {
-        showNotification("error", `Published to ${succeeded.length} account(s), but ${failed.length} failed`)
+        showNotification("error", `Published to ${succeeded.length} account(s), but ${failed.length} failed: ${failed[0]?.error ?? ""}`)
       }
     } catch (e) {
       showNotification("error", e instanceof Error ? e.message : "Failed to publish post")
@@ -258,7 +256,7 @@ export default function ComposerPage() {
   }
 
   const handleSchedule = async () => {
-    if (!content || !selectedAccountId || !scheduledDate || !scheduledTime) return
+    if (!content || selectedAccountIds.length === 0 || !scheduledDate || !scheduledTime) return
     setIsScheduling(true); setScheduleOpen(false)
     setPublishProgress(0)
     setPublishStep("uploading")
@@ -268,35 +266,37 @@ export default function ComposerPage() {
       })
       setPublishProgress(60)
       setPublishStep("publishing")
-      const acc = accounts.find((a) => a.accountId === selectedAccountId)!
-      const ids = [selectedAccountId]
-      const tokens = buildTokenMaps(ids)
-      const results = await publishPost({
-        accountIds: ids, ...tokens,
-        platform: acc.platform,
-        content: getEffectiveContent(acc.platform),
-        tags: tags.length > 0 ? tags : undefined,
-        mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
-        mediaSource,
-        scheduledAt: new Date(`${scheduledDate}T${scheduledTime}`),
-        status: "scheduled",
-        createdAt: new Date(), updatedAt: new Date(),
-      })
-      persistRefreshedTokens(results)
+
+      const allResults = await Promise.all(
+        selectedAccounts.map((acc) =>
+          publishPost({
+            accountIds: [acc.accountId],
+            platform: acc.platform,
+            content: getEffectiveContent(acc.platform),
+            tags: tags.length > 0 ? tags : undefined,
+            mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
+            mediaSource,
+            scheduledAt: new Date(`${scheduledDate}T${scheduledTime}`),
+            status: "scheduled",
+            createdAt: new Date(), updatedAt: new Date(),
+          })
+        )
+      )
+      const results = allResults.flat()
       setPublishProgress(100)
       setPublishStep("done")
       const failed = results.filter((r) => r.status === "failed")
       const succeeded = results.filter((r) => r.status !== "failed")
-      await new Promise((res) => setTimeout(res, 600))
+      await new Promise((resolve) => setTimeout(resolve, 600))
       if (failed.length === 0) {
         if (isRecurring) await saveRecurringTemplate().catch(() => {})
         if (isEvergreen && succeeded[0]?.id) await addToEvergreenQueue(succeeded[0].id).catch(() => {})
-        showNotification("success", `Scheduled for ${scheduledDate} at ${scheduledTime}!`)
+        showNotification("success", `Scheduled ${succeeded.length} account${succeeded.length > 1 ? "s" : ""} for ${scheduledDate} at ${scheduledTime}!`)
         resetForm(); refreshPlan()
       } else if (succeeded.length === 0) {
         showNotification("error", `Failed to schedule: ${failed[0]?.error ?? "Unknown error"}`)
       } else {
-        showNotification("error", `Scheduled for ${succeeded.length} account(s), but ${failed.length} failed`)
+        showNotification("error", `Scheduled ${succeeded.length} account(s), but ${failed.length} failed`)
       }
     } catch (e) {
       showNotification("error", e instanceof Error ? e.message : "Failed to schedule post")
@@ -308,20 +308,17 @@ export default function ComposerPage() {
   }
 
   const handleSaveDraft = async () => {
-    if (!content || !selectedAccountId) return
+    if (!content || selectedAccountIds.length === 0) return
     setIsSavingDraft(true)
     try {
-      const acc = accounts.find((a) => a.accountId === selectedAccountId)!
-      const ids = [selectedAccountId]
-      const tokens = buildTokenMaps(ids)
-      const results = await publishPost({
-        accountIds: ids, ...tokens,
+      const acc = selectedAccounts[0]
+      await publishPost({
+        accountIds: selectedAccountIds,
         platform: acc.platform, content,
         tags: tags.length > 0 ? tags : undefined,
         mediaUrls: [], mediaSource, status: "draft",
         createdAt: new Date(), updatedAt: new Date(),
       })
-      persistRefreshedTokens(results)
       showNotification("success", "Saved as draft!")
       resetForm()
     } catch (e) {
@@ -333,8 +330,7 @@ export default function ComposerPage() {
   const firstVideo = mediaFiles.find(isVideo)
   const previewImageUrl = firstImage ? getObjectUrl(firstImage) : null
   const previewVideoUrl = firstVideo ? getObjectUrl(firstVideo) : null
-  const canPublish = content.trim().length > 0 && !!selectedAccountId
-  const platformTabList: Platform[] = selectedPlatform ? [selectedPlatform] : []
+  const canPublish = content.trim().length > 0 && selectedAccountIds.length > 0
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)]">
@@ -343,8 +339,8 @@ export default function ComposerPage() {
       {notification && (
         <div className={`flex items-center gap-3 px-6 py-3 text-sm shrink-0 ${
           notification.type === "success"
-            ? "bg-green-500/10 text-green-700 dark:text-green-400 border-b border-green-500/20"
-            : "bg-red-500/10 text-red-700 dark:text-red-400 border-b border-red-500/20"
+            ? "bg-green-500/10 text-green-600 dark:text-green-400 border-b border-green-500/20"
+            : "bg-red-500/10 text-red-600 dark:text-red-400 border-b border-red-500/20"
         }`}>
           {notification.type === "success"
             ? <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -364,7 +360,7 @@ export default function ComposerPage() {
       <div className="flex flex-1 min-h-0 divide-x divide-border">
         <div className="flex flex-col flex-1 min-w-0">
           <div className="px-6 py-4 border-b shrink-0">
-            <h1 className="text-lg font-semibold tracking-tight">Create a post</h1>
+            <h1 className="text-xl font-semibold tracking-tight">Create a post</h1>
           </div>
 
           {!planLoading && plan && (
@@ -381,30 +377,28 @@ export default function ComposerPage() {
           <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
             <AccountSelector
               accounts={accounts}
-              selectedAccountId={selectedAccountId}
-              selectedAccount={selectedAccount}
-              onSelect={setSelectedAccountId}
+              selectedAccountIds={selectedAccountIds}
+              onToggle={handleToggleAccount}
             />
 
-            {selectedPlatform && (
+            {selectedPlatforms.length > 0 && (
               <PlatformCaptionToggle
-                selectedPlatform={selectedPlatform}
+                selectedPlatforms={selectedPlatforms}
                 perPlatformMode={perPlatformMode}
                 onToggle={() => {
                   setPerPlatformMode((v) => !v)
-                  if (!perPlatformMode) setActivePlatformTab(selectedPlatform)
+                  if (!perPlatformMode) setActivePlatformTab(selectedPlatforms[0] ?? null)
                   else setActivePlatformTab(null)
                 }}
               />
             )}
 
-            {perPlatformMode && platformTabList.length > 0 && (
+            {perPlatformMode && selectedPlatforms.length > 0 && (
               <PlatformCaptionTabs
-                platforms={platformTabList}
+                platforms={selectedPlatforms}
                 activePlatformTab={activePlatformTab}
                 platformCaptions={platformCaptions}
                 onSelectTab={setActivePlatformTab}
-                onDisable={() => { setPerPlatformMode(false); setActivePlatformTab(null) }}
               />
             )}
 
@@ -439,7 +433,7 @@ export default function ComposerPage() {
               getObjectUrl={getObjectUrl}
             />
 
-            {selectedAccount?.platform === "youtube" && (
+            {hasYouTube && (
               <YouTubeOptions
                 tags={tags}
                 tagInput={tagInput}
@@ -492,7 +486,7 @@ export default function ComposerPage() {
         </div>
 
         <PreviewPanel
-          selectedAccount={selectedAccount}
+          selectedAccount={previewAccount}
           activeContent={activeContent}
           previewImageUrl={previewImageUrl}
           previewVideoUrl={previewVideoUrl}
@@ -502,6 +496,7 @@ export default function ComposerPage() {
           isRecurring={isRecurring}
           isEvergreen={isEvergreen}
           recurringFrequency={recurringFrequency}
+          selectedAccountsCount={selectedAccountIds.length}
         />
       </div>
     </div>

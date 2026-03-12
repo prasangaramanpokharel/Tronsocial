@@ -6,7 +6,9 @@ function connectionString(): string {
     const pass = encodeURIComponent(process.env.SUPABASE_DB_PASSWORD || "postgres")
     return `postgresql://postgres.${ref}:${pass}@aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true`
   }
-  return process.env.DATABASE_URL!
+  const url = process.env.DATABASE_URL
+  if (!url) throw new Error("DATABASE_URL environment variable is required")
+  return url
 }
 
 const pool = new Pool({
@@ -17,12 +19,12 @@ const pool = new Pool({
   connectionTimeoutMillis: 10000,
 })
 
-export async function query<T = any>(text: string, params?: any[]): Promise<T[]> {
-  const result = await pool.query(text, params)
-  return result.rows
+export async function query<T>(text: string, params?: unknown[]): Promise<T[]> {
+  const result = await pool.query(text, params as unknown[])
+  return result.rows as T[]
 }
 
-export async function queryOne<T = any>(text: string, params?: any[]): Promise<T | null> {
+export async function queryOne<T>(text: string, params?: unknown[]): Promise<T | null> {
   const rows = await query<T>(text, params)
   return rows[0] ?? null
 }

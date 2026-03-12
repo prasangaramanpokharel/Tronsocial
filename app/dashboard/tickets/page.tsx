@@ -101,7 +101,6 @@ export default function TicketsPage() {
 
   return (
     <div className="p-6 space-y-6 max-w-3xl mx-auto">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
@@ -134,9 +133,8 @@ export default function TicketsPage() {
         </div>
       </div>
 
-      {/* Status messages */}
       {successMsg && (
-        <div className="flex items-center gap-2 rounded-lg border border-green-500/30 bg-green-500/10 p-3 text-sm text-green-700">
+        <div className="flex items-center gap-2 rounded-lg border border-green-500/30 bg-green-500/10 p-3 text-sm text-green-600 dark:text-green-400">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           {successMsg}
         </div>
@@ -148,7 +146,6 @@ export default function TicketsPage() {
         </div>
       )}
 
-      {/* New ticket form */}
       {showForm && (
         <Card>
           <CardHeader className="pb-3">
@@ -227,7 +224,6 @@ export default function TicketsPage() {
         </Card>
       )}
 
-      {/* Ticket list */}
       <div>
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-semibold text-muted-foreground">
@@ -321,18 +317,16 @@ export default function TicketsPage() {
 
                   {isExpanded && (
                     <div className="px-5 pb-5 border-t bg-muted/10 space-y-4 pt-4">
-                      {/* Full issue text */}
                       <div>
                         <p className="text-xs font-medium text-muted-foreground mb-1.5">Your message</p>
                         <p className="text-sm leading-relaxed whitespace-pre-wrap">{ticket.issue}</p>
                       </div>
 
-                      {/* Support response */}
                       {ticket.response ? (
-                        <div className="rounded-lg border border-green-500/20 bg-green-500/8 p-4">
+                        <div className="rounded-lg border border-green-500/20 bg-green-500/10 p-4">
                           <div className="flex items-center gap-2 mb-2">
                             <CheckCircle2 className="h-3.5 w-3.5 text-green-600" />
-                            <p className="text-xs font-semibold text-green-700">Support Response</p>
+                            <p className="text-xs font-semibold text-green-600 dark:text-green-400">Support Response</p>
                             {ticket.respondedAt && (
                               <span className="text-[10px] text-muted-foreground ml-auto">
                                 {new Date(ticket.respondedAt).toLocaleDateString("en-US", {
@@ -355,7 +349,6 @@ export default function TicketsPage() {
                         </div>
                       )}
 
-                      {/* Ticket ID for reference */}
                       <p className="text-[10px] text-muted-foreground">
                         Ticket ID: <span className="font-mono">{ticket.id}</span>
                       </p>

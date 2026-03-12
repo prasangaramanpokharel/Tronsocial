@@ -11,8 +11,8 @@ import {
   Video, Building2, Coins, Smartphone, BarChart2, Mic, PenSquare,
 } from "lucide-react"
 import { formatCompactNumber } from "@/utils/formatting"
-import { useAccounts } from "@/contexts/AccountsContext"
-import { useAuth } from "@/contexts/AuthContext"
+import { useAccounts } from "@/contexts/accountsContext"
+import { useAuth } from "@/contexts/authContext"
 import { usePlan } from "@/hooks/usePlan"
 import { PlatformIcon } from "@/components/icons/platform-icons"
 import type { PostRecord } from "@/app/api/posts/route"
@@ -310,7 +310,7 @@ export default function DashboardPage() {
 
   const hasAccounts = accounts.length > 0
   const hasPosts = posts.length > 0
-  const showOnboarding = !accountsLoading && !postsLoading && (!hasAccounts || !hasPosts)
+  const showOnboarding = !accountsLoading && !postsLoading && (!hasAccounts || !hasPosts || !templateApplied)
 
   const totalFollowers = accounts.reduce((sum, acc) => sum + (acc.followersCount ?? 0), 0)
   const scheduledPosts = posts.filter((p) => p.status === "scheduled")
@@ -376,15 +376,15 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {showOnboarding && !templateApplied && (
-        <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-5">
+      {showOnboarding && (
+        <div className="rounded-xl border border-primary/20 bg-primary/5 p-5">
           <h2 className="font-semibold text-base mb-1">Get started in 3 steps</h2>
           <p className="text-sm text-muted-foreground mb-4">Complete these steps to unlock the full power of SMMAssistant.</p>
           <div className="space-y-3">
             {ONBOARDING_STEPS.map((step) => {
               const done =
                 step.id === "template"
-                  ? false
+                  ? templateApplied
                   : step.checkFn(hasAccounts, hasPosts)
               const isTemplate = step.id === "template"
               return (
@@ -450,7 +450,7 @@ export default function DashboardPage() {
           </div>
           {planName === "Free" && (
             <Button size="sm" variant="outline" asChild className="shrink-0">
-              <Link href="/dashboard/settings">
+              <Link href="/dashboard/billing">
                 <Crown className="size-3.5" />
                 Upgrade
               </Link>
@@ -458,7 +458,7 @@ export default function DashboardPage() {
           )}
           {usagePct >= 90 && planName !== "Team" && (
             <Button size="sm" asChild className="shrink-0">
-              <Link href="/dashboard/settings">Upgrade now</Link>
+              <Link href="/dashboard/billing">Upgrade now</Link>
             </Button>
           )}
         </div>
@@ -467,7 +467,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {PLAYBOOKS.map((pb) => (
           <Link key={pb.id} href={pb.href} className="group">
-            <div className="rounded-xl border p-4 flex items-center gap-3 transition-all hover:border-primary/40 hover:bg-primary/5 bg-white/50 backdrop-blur-sm">
+            <div className="rounded-xl border p-4 flex items-center gap-3 transition-all hover:border-primary/40 hover:bg-primary/5 bg-card">
               <div className={`rounded-lg p-2 ${pb.bg} shrink-0`}>
                 <span className={pb.color}>{pb.icon}</span>
               </div>
@@ -619,7 +619,7 @@ export default function DashboardPage() {
                 </Button>
               </div>
             ) : (
-              <div className="space-y-2">
+                  <div className="space-y-2">
                 {accounts.map((account) => (
                   <div key={account.id} className="flex items-center gap-3 rounded-lg border p-3">
                     <PlatformIcon platform={account.platform} size={36} />
@@ -629,9 +629,13 @@ export default function DashboardPage() {
                         {formatCompactNumber(account.followersCount ?? 0)} followers
                       </p>
                     </div>
-                    <Badge variant="outline" className="bg-green-500/10 text-green-600 shrink-0 text-[10px]">
-                      Active
-                    </Badge>
+                    {account.connectionStatus === "error" ? (
+                      <Badge variant="destructive" className="shrink-0 text-[10px]">Error</Badge>
+                    ) : (
+                      <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/20 shrink-0 text-[10px]">
+                        Active
+                      </Badge>
+                    )}
                   </div>
                 ))}
               </div>

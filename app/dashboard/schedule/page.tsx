@@ -579,7 +579,7 @@ export default function SchedulePage() {
       <div className="max-w-6xl mx-auto space-y-6">
       {notification && (
         <div className={`flex items-center gap-3 rounded-lg border px-4 py-3 text-sm ${
-          notification.type === "success" ? "bg-green-500/10 border-green-500/30 text-green-700" : "bg-red-500/10 border-red-500/30 text-red-700"
+          notification.type === "success" ? "bg-green-500/10 border-green-500/30 text-green-600 dark:text-green-400" : "bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400"
         }`}>
           {notification.type === "success" ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <XCircle className="h-4 w-4 shrink-0" />}
           <span className="flex-1">{notification.message}</span>

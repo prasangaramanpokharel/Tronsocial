@@ -10,6 +10,7 @@ import {
   Users, BarChart2, TrendingUp,
 } from "lucide-react"
 import { PlatformIcon } from "@/components/icons/platform-icons"
+import { useAccounts } from "@/contexts/accountsContext"
 
 interface Keyword {
   id: string
@@ -44,12 +45,9 @@ const sentimentConfig = {
   negative: { label: "Negative", color: "bg-red-500/15 text-red-700 dark:text-red-400",     dot: "bg-red-500" },
 }
 
-const MOCK_COMPETITORS = [
-  { handle: "@competitor1", followers: "12.4K", postsPerWeek: 5, avgEngagement: "3.2%" },
-  { handle: "@competitor2", followers: "8.7K",  postsPerWeek: 3, avgEngagement: "2.1%" },
-]
-
 export default function ListeningPage() {
+  const { accounts } = useAccounts()
+  const connectedPlatforms = [...new Set(accounts.map((a) => a.platform))] as PlatformFilter[]
   const [data, setData] = useState<ListeningResponse | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isAdding, setIsAdding] = useState(false)
@@ -58,7 +56,7 @@ export default function ListeningPage() {
   const [mentionFilter, setMentionFilter] = useState<"all" | "positive" | "neutral" | "negative">("all")
   const [error, setError] = useState<string | null>(null)
   const [competitorInput, setCompetitorInput] = useState("")
-  const [competitors, setCompetitors] = useState(MOCK_COMPETITORS)
+  const [competitors, setCompetitors] = useState<{ handle: string; followers: string; postsPerWeek: number; avgEngagement: string }[]>([])
 
   const fetchData = useCallback(async () => {
     setIsLoading(true); setError(null)
@@ -173,20 +171,26 @@ export default function ListeningPage() {
               </div>
 
               <div className="flex items-center gap-1 flex-wrap">
-                {PLATFORMS.map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => setPlatformFilter(p)}
-                    className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors border ${
-                      platformFilter === p
-                        ? "bg-primary text-primary-foreground border-primary"
-                        : "text-muted-foreground border-border hover:text-foreground"
-                    }`}
-                  >
-                    {p !== "all" && <PlatformIcon platform={p} size={10} />}
-                    <span className="capitalize">{p}</span>
-                  </button>
-                ))}
+                {PLATFORMS.map((p) => {
+                  const isConnected = p !== "all" && connectedPlatforms.includes(p)
+                  return (
+                    <button
+                      key={p}
+                      onClick={() => setPlatformFilter(p)}
+                      className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors border ${
+                        platformFilter === p
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "text-muted-foreground border-border hover:text-foreground"
+                      }`}
+                    >
+                      {p !== "all" && <PlatformIcon platform={p} size={10} />}
+                      <span className="capitalize">{p}</span>
+                      {isConnected && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-green-500 ml-0.5 shrink-0" />
+                      )}
+                    </button>
+                  )
+                })}
               </div>
             </div>
 
@@ -198,7 +202,21 @@ export default function ListeningPage() {
               ) : keywords.length === 0 ? (
                 <div className="text-center py-8 text-sm text-muted-foreground">
                   <Search className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                  No keywords yet. Add one above to start tracking.
+                  <p>No keywords yet.</p>
+                  {connectedPlatforms.length > 0 ? (
+                    <p className="text-xs mt-1">
+                      Monitoring{" "}
+                      {connectedPlatforms.map((p, i) => (
+                        <span key={p} className="inline-flex items-center gap-0.5">
+                          {i > 0 && <span className="mx-0.5">&</span>}
+                          <PlatformIcon platform={p} size={10} />
+                          <span className="capitalize ml-0.5">{p}</span>
+                        </span>
+                      ))}
+                    </p>
+                  ) : (
+                    <p className="text-xs mt-1">Add one above to start tracking.</p>
+                  )}
                 </div>
               ) : (
                 keywords.map((kw) => (

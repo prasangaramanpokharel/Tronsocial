@@ -10,15 +10,14 @@ interface PlatformCaptionTabsProps {
   activePlatformTab: Platform | null
   platformCaptions: Partial<Record<Platform, string>>
   onSelectTab: (tab: Platform | null) => void
-  onDisable: () => void
 }
 
 export function PlatformCaptionToggle({
-  selectedPlatform,
+  selectedPlatforms,
   perPlatformMode,
   onToggle,
 }: {
-  selectedPlatform: Platform
+  selectedPlatforms: Platform[]
   perPlatformMode: boolean
   onToggle: () => void
 }) {

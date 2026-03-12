@@ -1,9 +1,9 @@
 import { Platform } from "@/types/social"
-import { ISocialPlatformAdapter } from "./ISocialPlatformAdapter"
-import { FacebookAdapter } from "./FacebookAdapter"
-import { InstagramAdapter } from "./InstagramAdapter"
-import { TikTokAdapter } from "./TikTokAdapter"
-import { YouTubeAdapter } from "./YouTubeAdapter"
+import { ISocialPlatformAdapter } from "./iSocialPlatformAdapter"
+import { FacebookAdapter } from "./facebookAdapter"
+import { InstagramAdapter } from "./instagramAdapter"
+import { TikTokAdapter } from "./tikTokAdapter"
+import { YouTubeAdapter } from "./youTubeAdapter"
 
 export class AdapterFactory {
   static getAdapter(platform: Platform, accessToken: string, accountId: string, pageId?: string): ISocialPlatformAdapter {

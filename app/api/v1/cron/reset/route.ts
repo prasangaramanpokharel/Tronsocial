@@ -11,9 +11,6 @@ function isAuthorized(req: NextRequest): boolean {
   const headerSecret = req.headers.get("x-cron-secret")
   if (headerSecret === secret) return true
 
-  const querySecret = new URL(req.url).searchParams.get("secret")
-  if (querySecret === secret) return true
-
   return false
 }
 

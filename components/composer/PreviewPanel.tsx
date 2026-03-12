@@ -2,10 +2,9 @@
 
 import { Badge } from "@/components/ui/badge"
 import Image from "next/image"
-import { MoreHorizontal, Heart, MessageCircle, Share2, ThumbsUp, Bookmark, Image as ImageIcon, Film } from "lucide-react"
+import { MoreHorizontal, Heart, MessageCircle, Share2, ThumbsUp, Bookmark, Image as ImageIcon } from "lucide-react"
 import { PlatformIcon } from "@/components/icons/platform-icons"
-import type { Platform } from "@/types/social"
-import type { SocialAccount } from "@/types/social"
+import type { Platform, SocialAccount } from "@/types/social"
 
 interface PreviewPanelProps {
   selectedAccount: SocialAccount | undefined
@@ -18,6 +17,7 @@ interface PreviewPanelProps {
   isRecurring: boolean
   isEvergreen: boolean
   recurringFrequency: string
+  selectedAccountsCount: number
 }
 
 export function PreviewPanel({
@@ -31,6 +31,7 @@ export function PreviewPanel({
   isRecurring,
   isEvergreen,
   recurringFrequency,
+  selectedAccountsCount,
 }: PreviewPanelProps) {
   const now = new Date()
   const timeLabel = `Today at ${now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
@@ -57,7 +58,12 @@ export function PreviewPanel({
               <span className="text-xs font-semibold text-muted-foreground capitalize">
                 {selectedAccount.platform} Preview
               </span>
-              {perPlatformMode && platformCaptions[selectedAccount.platform as Platform] && (
+              {selectedAccountsCount > 1 && (
+                <Badge variant="secondary" className="text-[10px] h-4 px-1.5 ml-auto">
+                  +{selectedAccountsCount - 1} more
+                </Badge>
+              )}
+              {selectedAccountsCount <= 1 && perPlatformMode && platformCaptions[selectedAccount.platform] && (
                 <Badge variant="secondary" className="text-[10px] h-4 px-1.5 ml-auto">
                   Custom caption
                 </Badge>
@@ -136,7 +142,7 @@ export function PreviewPanel({
               ) : null}
 
               <div className="px-3.5 py-2.5 border-t">
-                <PlatformEngagement platform={selectedAccount.platform as Platform} />
+                <PlatformEngagement platform={selectedAccount.platform} />
               </div>
             </div>
           </div>

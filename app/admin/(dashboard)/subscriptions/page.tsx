@@ -3,16 +3,7 @@
 import { useEffect, useState, useCallback } from "react"
 import { Plus, Pencil, Trash2, AlertCircle, Check, X, ChevronDown, ChevronUp } from "lucide-react"
 import { SubscriptionWithFeatures, Feature, CreateSubscriptionPayload, UpdateSubscriptionPayload } from "@/types/subscription"
-
-async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
-  const r = await fetch(url, options)
-  if (!r.ok) {
-    const body = await r.json().catch(() => ({}))
-    throw new Error(body.message ?? `HTTP ${r.status}`)
-  }
-  if (r.status === 204) return undefined as unknown as T
-  return r.json()
-}
+import { apiFetch } from "@/lib/admin-fetch"
 
 function Modal({
   title,
@@ -209,6 +200,7 @@ export default function AdminSubscriptionsPage() {
   const [modal, setModal] = useState<"create" | SubscriptionWithFeatures | null>(null)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [deleting, setDeleting] = useState<string | null>(null)
+  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -239,13 +231,17 @@ export default function AdminSubscriptionsPage() {
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this plan? This cannot be undone.")) return
+    if (deleteConfirm !== id) {
+      setDeleteConfirm(id)
+      return
+    }
+    setDeleteConfirm(null)
     setDeleting(id)
     try {
       await apiFetch(`/api/v1/admin/subscriptions/${id}`, { method: "DELETE" })
-      load()
+      await load()
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to delete")
+      setError(err instanceof Error ? err.message : "Failed to delete")
     } finally {
       setDeleting(null)
     }
@@ -274,7 +270,6 @@ export default function AdminSubscriptionsPage() {
         </div>
       )}
 
-      {/* Plan list */}
       {loading ? (
         <div className="flex flex-col gap-3">
           {[1, 2, 3].map((i) => (
@@ -325,8 +320,12 @@ export default function AdminSubscriptionsPage() {
                     <button
                       onClick={() => handleDelete(plan.id)}
                       disabled={deleting === plan.id}
-                      className="p-1.5 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors disabled:opacity-40"
-                      title="Delete"
+                      className={`p-1.5 rounded-lg transition-colors disabled:opacity-40 ${
+                        deleteConfirm === plan.id
+                          ? "bg-destructive/10 text-destructive hover:bg-destructive/20"
+                          : "hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
+                      }`}
+                      title={deleteConfirm === plan.id ? "Click again to confirm delete" : "Delete"}
                     >
                       <Trash2 className="size-4" />
                     </button>

@@ -1,4 +1,3 @@
-// Core types for social media platforms
 export type Platform = "facebook" | "instagram" | "tiktok" | "youtube"
 
 export type PostStatus = "draft" | "scheduled" | "published" | "failed"
@@ -9,7 +8,7 @@ export type MediaSource = "local" | "google-drive" | "dropbox"
 
 export interface SocialAccount {
   id: string
-  accountId: string // Unique identifier combining platform + external ID
+  accountId: string
   platform: Platform
   username: string
   displayName: string
@@ -48,12 +47,9 @@ export interface Profile {
 export interface PostData {
   id?: string
   platform: Platform
-  accountIds: string[] // Support multiple accounts
-  accountTokens?: Record<string, string>       // accountId -> accessToken
-  accountRefreshTokens?: Record<string, string> // accountId -> refreshToken
-  accountTokenExpiries?: Record<string, string> // accountId -> tokenExpiresAt ISO string
+  accountIds: string[]
   content: string
-  tags?: string[]           // YouTube video tags
+  tags?: string[]
   mediaUrls?: string[]
   mediaSource?: MediaSource
   scheduledAt?: Date
@@ -69,7 +65,6 @@ export interface PostResponse {
   status: PostStatus
   externalId?: string
   error?: string
-  // Returned when the server refreshed an expired OAuth token so the client can persist it
   newAccessToken?: string
   newTokenExpiresAt?: string
 }
@@ -116,7 +111,7 @@ export interface Comment {
 }
 
 export interface MessageReaction {
-  emoji: string   // e.g. "❤️", "😂", "👍"
+  emoji: string
   count: number
 }
 

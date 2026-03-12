@@ -79,7 +79,7 @@ export function PostEditor({
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}
-        className={`rounded-lg border bg-background transition-all focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-0 ${
+        className={`relative rounded-lg border bg-background transition-all focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-0 ${
           isDragging ? "border-primary border-dashed bg-primary/5 ring-2 ring-primary ring-offset-0" : ""
         }`}
       >

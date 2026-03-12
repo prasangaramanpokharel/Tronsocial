@@ -3,6 +3,7 @@ import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 import { AdapterFactory } from "@/services/api/adapters"
 import type { Platform } from "@/types/social"
+import { redisCache } from "@/lib/upstash/upstash"
 
 async function refreshYouTubeToken(refreshToken: string): Promise<string | null> {
   const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
@@ -43,7 +44,9 @@ export async function GET(request: NextRequest) {
     ? (rawPlatform as PlatformFilter)
     : "all"
   const interval = rangeToInterval(range)
+  const cacheKey = `analytics:${payload.sub}:${range}:${platformFilter}`
 
+  const result = await redisCache.cache(cacheKey, 120, async () => {
   const platformClause = platformFilter !== "all" ? `AND sa.platform = $2` : ""
   const platformParam = platformFilter !== "all" ? [payload.sub, platformFilter] : [payload.sub]
 
@@ -225,6 +228,10 @@ export async function GET(request: NextRequest) {
      LEFT JOIN post_stats ps ON ps.post_id = p.id
      WHERE p.user_id = $1
        AND p.status = 'published'
+       AND p.platform IN (
+         SELECT DISTINCT sa.platform FROM social_accounts sa
+         WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
+       )
        ${platformFilter !== "all" ? `AND p.platform = $2` : ""}
      GROUP BY p.id
      ORDER BY p.published_at DESC NULLS LAST, p.created_at DESC`,
@@ -331,15 +338,55 @@ export async function GET(request: NextRequest) {
       if (hasStats) continue
       const dbRow = allPostsRows.find((r) => r.id === post.id)
       const extId = dbRow?.external_id
-      if (!extId) continue
-      const live = livePostsByExternalId.get(extId)
-      if (!live) continue
-      post.likes = live.reactions
-      post.comments = live.comments
-      post.shares = live.shares
-      post.reach = live.reach
-      post.impressions = live.impressions
+      if (extId) {
+        const live = livePostsByExternalId.get(extId)
+        if (live) {
+          post.likes = live.reactions
+          post.comments = live.comments
+          post.shares = live.shares
+          post.reach = live.reach
+          post.impressions = live.impressions
+        }
+      } else {
+        const normalize = (s: string) => s.trim().toLowerCase().slice(0, 80)
+        const postSnippet = normalize(post.content)
+        for (const [, lp] of livePostsByExternalId) {
+          if (lp.platform !== post.platform) continue
+          if (normalize(lp.message) === postSnippet) {
+            post.likes = lp.reactions
+            post.comments = lp.comments
+            post.shares = lp.shares
+            post.reach = lp.reach
+            post.impressions = lp.impressions
+            break
+          }
+        }
+      }
     }
+
+    for (const [externalId, lp] of livePostsByExternalId) {
+      const alreadyPresent = allPostsRows.some((r) => r.external_id === externalId)
+      if (alreadyPresent) continue
+      const normalize = (s: string) => s.trim().toLowerCase().slice(0, 80)
+      const liveSnippet = normalize(lp.message)
+      const matchedByContent = allPosts.some(
+        (p) => p.platform === lp.platform && normalize(p.content) === liveSnippet
+      )
+      if (matchedByContent) continue
+      allPosts.push({
+        id: externalId,
+        content: lp.message,
+        platform: lp.platform,
+        publishedAt: lp.createdTime,
+        mediaUrls: lp.fullPicture ? [lp.fullPicture] : [],
+        likes: lp.reactions,
+        comments: lp.comments,
+        shares: lp.shares,
+        reach: lp.reach,
+        impressions: lp.impressions,
+      })
+    }
+    allPosts.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
   }
 
   const metricsAreEmpty =
@@ -406,6 +453,7 @@ export async function GET(request: NextRequest) {
      FROM account_analytics aa
      JOIN social_accounts sa ON sa.account_id = aa.account_id
      WHERE sa.user_id = $1
+       AND sa.connection_status = 'connected'
        AND aa.date >= CURRENT_DATE - INTERVAL '${interval}'
        ${platformFilter !== "all" ? `AND sa.platform = $2` : ""}
      GROUP BY aa.date, sa.platform
@@ -430,5 +478,8 @@ export async function GET(request: NextRequest) {
     youtube: vals.youtube || 0,
   }))
 
-  return NextResponse.json({ metrics, platformStats, topPosts, allPosts, trends })
+  return { metrics, platformStats, topPosts, allPosts, trends }
+  })
+
+  return NextResponse.json(result)
 }

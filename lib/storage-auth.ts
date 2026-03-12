@@ -2,14 +2,11 @@ import { randomBytes } from "crypto"
 import { NextRequest, NextResponse } from "next/server"
 import { verifyToken } from "@/lib/auth"
 import { queryOne, query } from "@/lib/db"
-import { extractNameFromPath, sanitiseSegment } from "@/services/storage/azure"
-
-export { sanitiseSegment }
+import { extractUserIdFromPath } from "@/services/storage/azure"
 
 export interface StorageAuthResult {
   ok: true
   userId: string
-  userName: string
 }
 
 export interface StorageAuthError {
@@ -88,15 +85,12 @@ export async function verifyStorageAccess(
     }
   }
 
-  const pathNameRaw = extractNameFromPath(blobPath)
-  if (!pathNameRaw) {
+  const pathUserId = extractUserIdFromPath(blobPath)
+  if (!pathUserId) {
     return { ok: false, status: 400, message: "Invalid storage path format" }
   }
 
-  const pathNameSanitised = sanitiseSegment(pathNameRaw)
-  const userNameSanitised = sanitiseSegment(jwtPayload.name)
-
-  if (pathNameSanitised !== userNameSanitised) {
+  if (pathUserId !== jwtPayload.sub) {
     return {
       ok: false,
       status: 403,
@@ -104,7 +98,7 @@ export async function verifyStorageAccess(
     }
   }
 
-  return { ok: true, userId: jwtPayload.sub, userName: jwtPayload.name }
+  return { ok: true, userId: jwtPayload.sub }
 }
 
 export async function ensureStorageKey(userId: string): Promise<string> {
@@ -121,7 +115,12 @@ export async function ensureStorageKey(userId: string): Promise<string> {
     [userId, key]
   )
 
-  return key
+  const stored = await queryOne<{ key: string }>(
+    "SELECT key FROM storage_keys WHERE user_id = $1",
+    [userId]
+  )
+  if (!stored) throw new Error("Failed to persist storage key")
+  return stored.key
 }
 
 export async function persistUserToken(

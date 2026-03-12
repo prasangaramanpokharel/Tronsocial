@@ -64,7 +64,6 @@ export default function Templates() {
   return (
     <section id="templates" className="bg-[#0a0a0f] py-24 px-4">
       <div className="max-w-6xl mx-auto">
-        {/* Header */}
         <div className="text-center mb-14">
           <h2 className="text-3xl sm:text-4xl font-bold text-white leading-tight">
             Post templates{" "}
@@ -77,32 +76,27 @@ export default function Templates() {
           </p>
         </div>
 
-        {/* Templates grid */}
         <div className="grid grid-cols-3 gap-3 auto-rows-[160px]">
           {templates.map((t) => (
             <div
               key={t.id}
               className={`relative rounded-xl bg-gradient-to-br ${t.bg} border border-white/5 overflow-hidden group cursor-pointer ${t.size}`}
             >
-              {/* Inner glow */}
               <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-              {/* Label */}
               <div className="absolute bottom-3 left-3">
                 <span className={`text-xs font-bold tracking-wider uppercase ${t.accent}`}>
                   {t.label}
                 </span>
               </div>
-              {/* Decorative blobs */}
               <div className="absolute top-4 right-4 w-12 h-12 rounded-full bg-white/5 blur-xl" />
               <div className="absolute -bottom-4 -left-4 w-20 h-20 rounded-full bg-white/5 blur-2xl" />
             </div>
           ))}
         </div>
 
-        {/* CTA */}
         <div className="mt-10 text-center">
           <Link
-            href="/dashboard"
+            href="/dashboard/composer"
             className="inline-flex items-center gap-2 bg-white text-gray-900 font-semibold px-6 py-3 rounded-full hover:bg-gray-100 transition-colors text-sm shadow-md"
           >
             Browse all templates

@@ -15,9 +15,9 @@ export function PlanBanner({ planName, postsUsed, postLimit, limitReached, limit
   return (
     <div className={`shrink-0 px-6 py-2.5 flex items-center gap-3 text-xs border-b ${
       limitReached
-        ? "bg-red-500/8 border-red-500/20"
+        ? "bg-red-500/10 border-red-500/20"
         : limitPct >= 80
-        ? "bg-amber-500/8 border-amber-500/20"
+        ? "bg-amber-500/10 border-amber-500/20"
         : "bg-blue-500/5 border-blue-500/10"
     }`}>
       {limitReached

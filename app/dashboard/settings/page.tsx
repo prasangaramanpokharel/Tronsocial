@@ -7,8 +7,8 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
-import { useAuth } from "@/contexts/AuthContext"
-import { useAccounts } from "@/contexts/AccountsContext"
+import { useAuth } from "@/contexts/authContext"
+import { useAccounts } from "@/contexts/accountsContext"
 import { usePlan } from "@/hooks/usePlan"
 import { Camera, PlugZap, Check, Crown, Users } from "lucide-react"
 import Link from "next/link"
@@ -66,9 +66,22 @@ export default function SettingsPage() {
   const [savingPassword, setSavingPassword] = useState(false)
   const [passwordMsg, setPasswordMsg] = useState("")
 
+  const [planIds, setPlanIds] = useState<Record<string, string>>({})
+
   useEffect(() => {
     if (user) setName(user.name)
   }, [user])
+
+  useEffect(() => {
+    fetch("/api/v1/plans")
+      .then((r) => r.json())
+      .then((plans: Array<{ id: string; name: string }>) => {
+        const map: Record<string, string> = {}
+        for (const p of plans) map[p.name] = p.id
+        setPlanIds(map)
+      })
+      .catch(() => {})
+  }, [])
 
   const handleSaveProfile = async () => {
     setSavingProfile(true)
@@ -77,6 +90,7 @@ export default function SettingsPage() {
       const res = await fetch("/api/v1/auth/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ name }),
       })
       if (res.ok) {
@@ -103,7 +117,7 @@ export default function SettingsPage() {
     try {
       const form = new FormData()
       form.append("avatar", file)
-      const res = await fetch("/api/v1/auth/me/avatar", { method: "POST", body: form })
+      const res = await fetch("/api/v1/auth/me/avatar", { method: "POST", body: form, credentials: "include" })
       if (res.ok) {
         await refreshUser()
         setAvatarMsg("Avatar updated.")
@@ -131,6 +145,7 @@ export default function SettingsPage() {
       const res = await fetch("/api/v1/auth/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ currentPassword, newPassword }),
       })
       const data = await res.json()
@@ -334,7 +349,7 @@ export default function SettingsPage() {
                       variant={planName === "Free" ? "default" : "outline"}
                       asChild
                     >
-                      <Link href="/dashboard/settings">
+                      <Link href={planName === "Free" ? (planIds["Pro"] ? `/dashboard/checkout/${planIds["Pro"]}` : "#") : (planIds["Team"] ? `/dashboard/checkout/${planIds["Team"]}` : "#")}>
                         <PlugZap className="size-3.5" />
                         {planName === "Free" ? "Upgrade" : "Change Plan"}
                       </Link>
@@ -361,7 +376,11 @@ export default function SettingsPage() {
                   </p>
                 </div>
                 <Button size="sm" asChild>
-                  <Link href="/dashboard/settings">
+                  <Link href={
+                    planName === "Free"
+                      ? (planIds["Pro"] ? `/dashboard/checkout/${planIds["Pro"]}` : "#")
+                      : (planIds["Team"] ? `/dashboard/checkout/${planIds["Team"]}` : "#")
+                  }>
                     <Crown className="size-3.5" />
                     {planName === "Free" ? "Try Pro — NPR 2,599/mo" : "Try Team — NPR 6,699/mo"}
                   </Link>
@@ -387,7 +406,7 @@ export default function SettingsPage() {
                       isCurrent
                         ? "border-primary bg-primary/5"
                         : p.highlight
-                        ? "border-blue-300 bg-blue-50/50 dark:bg-blue-950/20"
+                        ? "border-primary/40 bg-primary/5"
                         : "border-border"
                     }`}
                   >
@@ -416,10 +435,9 @@ export default function SettingsPage() {
               })}
             </div>
             <p className="text-xs text-muted-foreground mt-3 text-center">
-              To upgrade, contact{" "}
-              <a href="mailto:support@smmassistant.io" className="underline underline-offset-2">
-                support@smmassistant.io
-              </a>
+              <Link href="/dashboard/billing" className="underline underline-offset-2 text-primary">
+                View billing history
+              </Link>
             </p>
           </CardContent>
         </Card>

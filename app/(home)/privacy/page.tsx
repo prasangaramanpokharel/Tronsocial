@@ -2,8 +2,8 @@ import type { Metadata } from "next"
 import Link from "next/link"
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | Vibe Social",
-  description: "Learn how Vibe Social collects, uses, and protects your personal information.",
+  title: "Privacy Policy | SMMAssistant",
+  description: "Learn how SMMAssistant collects, uses, and protects your personal information.",
 }
 
 const LAST_UPDATED = "March 7, 2026"
@@ -11,7 +11,7 @@ const LAST_UPDATED = "March 7, 2026"
 const sections = [
   {
     title: "1. Introduction",
-    body: `Vibe Social ("we," "us," or "our") respects your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our platform and services. Please read this policy carefully. If you disagree with its terms, please stop using the Service.`,
+    body: `SMMAssistant ("we," "us," or "our") respects your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our platform and services. Please read this policy carefully. If you disagree with its terms, please stop using the Service.`,
   },
   {
     title: "2. Information We Collect",
@@ -43,7 +43,7 @@ const sections = [
   },
   {
     title: "9. Your Rights",
-    body: `Depending on your jurisdiction, you may have the right to: access the personal data we hold about you; request correction of inaccurate data; request deletion of your data; object to or restrict processing of your data; receive a portable copy of your data; withdraw consent at any time where processing is based on consent. To exercise any of these rights, contact us at privacy@vibesocial.app.`,
+    body: `Depending on your jurisdiction, you may have the right to: access the personal data we hold about you; request correction of inaccurate data; request deletion of your data; object to or restrict processing of your data; receive a portable copy of your data; withdraw consent at any time where processing is based on consent. To exercise any of these rights, contact us at privacy@smmassistant.io.`,
   },
   {
     title: "10. Children's Privacy",
@@ -63,14 +63,13 @@ const sections = [
   },
   {
     title: "14. Contact Us",
-    body: `If you have questions or concerns about this Privacy Policy or our data practices, please contact our privacy team at privacy@vibesocial.app. We will respond to all requests within 30 days.`,
+    body: `If you have questions or concerns about this Privacy Policy or our data practices, please contact our privacy team at privacy@smmassistant.io. We will respond to all requests within 30 days.`,
   },
 ]
 
 export default function PrivacyPage() {
   return (
     <div className="min-h-screen bg-[#dce8f5] text-gray-900">
-      {/* Hero */}
       <div className="border-b border-blue-200/50 pt-32 pb-12 px-4 bg-white/50 backdrop-blur-sm">
         <div className="max-w-3xl mx-auto">
           <p className="text-xs font-bold uppercase tracking-widest text-blue-500 mb-3">
@@ -85,17 +84,14 @@ export default function PrivacyPage() {
         </div>
       </div>
 
-      {/* Body */}
       <div className="max-w-3xl mx-auto px-4 py-14">
-        {/* Intro */}
         <p className="text-gray-500 leading-relaxed mb-12 text-[15px]">
-          At Vibe Social, your privacy is important to us. This policy describes
+          At SMMAssistant, your privacy is important to us. This policy describes
           what data we collect, why we collect it, and how we use it — written
           in plain language so you can make informed decisions about your
           information.
         </p>
 
-        {/* Sections */}
         <div className="flex flex-col gap-10">
           {sections.map((s) => (
             <section key={s.title}>
@@ -109,10 +105,9 @@ export default function PrivacyPage() {
           ))}
         </div>
 
-        {/* Footer note */}
         <div className="mt-16 pt-8 border-t border-blue-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <p className="text-xs text-gray-400">
-            &copy; {new Date().getFullYear()} Vibe Social. All rights reserved.
+            &copy; {new Date().getFullYear()} SMMAssistant. All rights reserved.
           </p>
           <div className="flex items-center gap-5">
             <Link

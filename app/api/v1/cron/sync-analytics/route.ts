@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { query } from "@/lib/db"
 import { AdapterFactory } from "@/services/api/adapters"
+import type { Platform } from "@/types/social"
 
 interface AccountRow {
   account_id: string
@@ -40,7 +41,7 @@ async function syncAccount(account: AccountRow): Promise<void> {
   const token = await resolveToken(account)
 
   const adapter = AdapterFactory.getAdapter(
-    account.platform as any,
+    account.platform as Platform,
     token,
     account.account_id,
     account.page_id ?? undefined
@@ -51,7 +52,7 @@ async function syncAccount(account: AccountRow): Promise<void> {
   startDate.setDate(startDate.getDate() - 30)
 
   const analytics = await adapter.getAnalytics({
-    platform: account.platform as any,
+    platform: account.platform as Platform,
     accountId: account.account_id,
     startDate,
     endDate,
@@ -95,9 +96,17 @@ async function syncAccount(account: AccountRow): Promise<void> {
   }
 }
 
-export async function POST(req: NextRequest) {
-  const secret = req.headers.get("x-cron-secret")
-  if (!secret || secret !== process.env.CRON_SECRET) {
+function isAuthorized(req: NextRequest): boolean {
+  const secret = process.env.CRON_SECRET
+  if (!secret) return false
+  const auth = req.headers.get("authorization")
+  if (auth === `Bearer ${secret}`) return true
+  const h = req.headers.get("x-cron-secret")
+  return h === secret
+}
+
+async function handle(req: NextRequest): Promise<NextResponse> {
+  if (!isAuthorized(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
@@ -123,4 +132,12 @@ export async function POST(req: NextRequest) {
   )
 
   return NextResponse.json({ synced, failed, total: accounts.length })
+}
+
+export async function GET(req: NextRequest) {
+  return handle(req)
+}
+
+export async function POST(req: NextRequest) {
+  return handle(req)
 }

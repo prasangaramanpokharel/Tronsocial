@@ -7,7 +7,7 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const errorDescription = searchParams.get("error_description")
-  const appUrl = `${request.nextUrl.protocol}//${request.nextUrl.host}`
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL!
 
   if (error) {
     return NextResponse.redirect(
@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const redirectUri = `${appUrl}/api/v1/auth/callback/youtube`
+    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/youtube`
 
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",

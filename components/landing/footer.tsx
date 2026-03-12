@@ -9,29 +9,28 @@ const footerLinks: Record<string, { label: string; href: string }[]> = {
     { label: "FAQ", href: "/#faq" },
   ],
   Company: [
-    { label: "About", href: "#" },
-    { label: "Blog", href: "#" },
-    { label: "Careers", href: "#" },
-    { label: "Press", href: "#" },
+    { label: "About", href: "/#how-it-works" },
+    { label: "Blog", href: "mailto:hello@smmassistant.io" },
+    { label: "Careers", href: "mailto:careers@smmassistant.io" },
+    { label: "Contact", href: "mailto:hello@smmassistant.io" },
   ],
   Platforms: [
-    { label: "Instagram", href: "#" },
-    { label: "TikTok", href: "#" },
-    { label: "YouTube", href: "#" },
-    { label: "Facebook", href: "#" },
+    { label: "Instagram", href: "https://business.instagram.com" },
+    { label: "TikTok", href: "https://www.tiktok.com/business" },
+    { label: "YouTube", href: "https://studio.youtube.com" },
+    { label: "Facebook", href: "https://business.facebook.com" },
   ],
   Legal: [
     { label: "Privacy Policy", href: "/privacy" },
     { label: "Terms of Service", href: "/terms" },
-    { label: "Cookie Policy", href: "#" },
+    { label: "Cookie Policy", href: "/privacy" },
   ],
 }
 
 const socialLinks = [
-  { label: "Twitter", href: "#" },
-  { label: "Instagram", href: "#" },
-  { label: "LinkedIn", href: "#" },
-  { label: "GitHub", href: "#" },
+  { label: "Twitter", href: "https://twitter.com/smmassistant" },
+  { label: "Instagram", href: "https://instagram.com/smmassistant" },
+  { label: "LinkedIn", href: "https://linkedin.com/company/smmassistant" },
 ]
 
 export default function Footer() {

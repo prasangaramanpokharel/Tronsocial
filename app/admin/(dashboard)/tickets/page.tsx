@@ -1,18 +1,9 @@
 "use client"
 
 import { useEffect, useState, useCallback } from "react"
-import { AlertCircle, X, MessageSquare, Clock, CheckCircle, XCircle } from "lucide-react"
+import { AlertCircle, X, MessageSquare } from "lucide-react"
 import { Ticket, TicketStatus, TicketType, UpdateTicketPayload } from "@/types/subscription"
-
-async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
-  const r = await fetch(url, options)
-  if (!r.ok) {
-    const body = await r.json().catch(() => ({}))
-    throw new Error(body.message ?? `HTTP ${r.status}`)
-  }
-  if (r.status === 204) return undefined as unknown as T
-  return r.json()
-}
+import { apiFetch } from "@/lib/admin-fetch"
 
 const STATUS_LABELS: Record<TicketStatus, string> = {
   open: "Open",
@@ -82,7 +73,6 @@ function TicketDrawer({
         </div>
 
         <div className="flex flex-col gap-5 p-6 flex-1">
-          {/* Meta */}
           <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/20 p-4">
             <div className="flex items-center gap-2 flex-wrap">
               <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[ticket.status]}`}>
@@ -102,7 +92,6 @@ function TicketDrawer({
             </p>
           </div>
 
-          {/* Issue */}
           <div>
             <p className="text-xs font-medium text-muted-foreground mb-1.5">Issue</p>
             <p className="text-sm leading-relaxed whitespace-pre-wrap rounded-xl border border-border bg-muted/20 px-4 py-3">
@@ -110,7 +99,6 @@ function TicketDrawer({
             </p>
           </div>
 
-          {/* Previous response */}
           {ticket.response && (
             <div>
               <p className="text-xs font-medium text-muted-foreground mb-1.5">Previous Response</p>
@@ -133,7 +121,6 @@ function TicketDrawer({
             </div>
           )}
 
-          {/* Status */}
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-medium text-muted-foreground">Status</label>
             <select
@@ -147,7 +134,6 @@ function TicketDrawer({
             </select>
           </div>
 
-          {/* Response */}
           <div className="flex flex-col gap-1.5 flex-1">
             <label className="text-xs font-medium text-muted-foreground">Response</label>
             <textarea
@@ -218,7 +204,6 @@ export default function AdminTicketsPage() {
         <p className="text-muted-foreground text-sm mt-1">Review and respond to support tickets from users.</p>
       </div>
 
-      {/* Filters */}
       <div className="flex items-center gap-3 flex-wrap">
         <select
           value={statusFilter}
@@ -288,7 +273,6 @@ export default function AdminTicketsPage() {
         </div>
       )}
 
-      {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center justify-center gap-2">
           <button

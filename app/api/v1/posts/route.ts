@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query, queryOne } from "@/lib/db"
 import { AdapterFactory } from "@/services/api/adapters"
-import type { PostData, PostResponse } from "@/types/social"
+import type { PostData, PostResponse, Platform } from "@/types/social"
 import { checkPostLimit, hasFeature } from "@/lib/feature-gate"
 
 export async function GET(request: NextRequest) {
@@ -133,23 +133,30 @@ export async function POST(request: NextRequest) {
 
       try {
         const adapter = AdapterFactory.getAdapter(
-          account.platform as any,
+          account.platform as Platform,
           account.access_token,
           accountId,
           account.page_id ?? undefined
         )
         const response = await adapter.schedulePost({
           ...body,
-          platform: account.platform as any,
+          platform: account.platform as Platform,
           status: "published",
           createdAt: new Date(),
           updatedAt: new Date(),
         })
         results.push({ ...response, accountId })
+
+        if (response.externalId) {
+          await query(
+            `UPDATE posts SET external_id = $1, published_at = NOW(), updated_at = NOW() WHERE id = $2`,
+            [response.externalId, post.id]
+          )
+        }
       } catch (err) {
         results.push({
           id: `err_${accountId}`,
-          platform: account.platform as any,
+          platform: account.platform as Platform,
           accountId,
           status: "failed",
           error: err instanceof Error ? err.message : "Unknown error",
