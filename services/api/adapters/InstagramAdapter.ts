@@ -382,7 +382,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       )
 
       allPosts.push(...mediaBatch)
-      url = allPosts.length < 50 ? (data.paging?.next ?? null) : null
+      url = data.paging?.next ?? null
     }
 
     return allPosts.sort(

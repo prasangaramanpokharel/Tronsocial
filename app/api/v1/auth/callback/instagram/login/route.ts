@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const errorDescription = searchParams.get("error_description")
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
+  const appUrl = `${request.nextUrl.protocol}//${request.nextUrl.host}`
 
   if (error) {
     return NextResponse.redirect(
@@ -57,7 +57,12 @@ export async function GET(request: NextRequest) {
       user = rows[0]
     }
 
-    const appSecret = process.env.FACEBOOK_APP_SECRET || ""
+    const appSecret = process.env.FACEBOOK_APP_SECRET
+    if (!appSecret) {
+      return NextResponse.redirect(
+        new URL("/login?error=ig_not_configured&message=Facebook+App+credentials+not+set", appUrl)
+      )
+    }
     const appsecretProof = createHmac("sha256", appSecret).update(userAccessToken).digest("hex")
     const pagesRes = await fetch(
       `https://graph.facebook.com/v18.0/me/accounts?fields=id,name,access_token,instagram_business_account&access_token=${userAccessToken}&appsecret_proof=${appsecretProof}`

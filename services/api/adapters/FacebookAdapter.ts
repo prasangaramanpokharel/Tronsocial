@@ -317,7 +317,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       url = data.paging?.next ?? null
     }
 
-    if (allPosts.length > 0 && allPosts.length <= 50) {
+    if (allPosts.length > 0) {
       await Promise.all(
         allPosts.map(async (post) => {
           try {
