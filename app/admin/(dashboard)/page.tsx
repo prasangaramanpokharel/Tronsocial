@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Users, Ticket, CreditCard, AlertCircle } from "lucide-react"
+import { Users, Ticket, CreditCard, AlertCircle, Banknote } from "lucide-react"
 import Link from "next/link"
 
 interface Stats {
@@ -9,6 +9,7 @@ interface Stats {
   totalTickets: number
   activeEnrollments: number
   openTickets: number
+  pendingPayments: number
 }
 
 function StatCard({
@@ -55,7 +56,6 @@ export default function AdminOverviewPage() {
 
   return (
     <div className="flex flex-col gap-8 p-6 max-w-5xl mx-auto w-full">
-      {/* Header */}
       <div>
         <h1 className="text-2xl font-bold">Admin Overview</h1>
         <p className="text-muted-foreground text-sm mt-1">
@@ -70,8 +70,7 @@ export default function AdminOverviewPage() {
         </div>
       )}
 
-      {/* Stat cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <StatCard
           label="Total Users"
           value={stats?.totalUsers ?? null}
@@ -84,6 +83,13 @@ export default function AdminOverviewPage() {
           icon={CreditCard}
           href="/admin/subscriptions"
           accent="bg-green-500/10"
+        />
+        <StatCard
+          label="Pending Payments"
+          value={stats?.pendingPayments ?? null}
+          icon={Banknote}
+          href="/admin/payments?status=pending"
+          accent="bg-yellow-500/10"
         />
         <StatCard
           label="Total Tickets"
@@ -101,7 +107,6 @@ export default function AdminOverviewPage() {
         />
       </div>
 
-      {/* Quick links */}
       <div>
         <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">
           Quick Actions
@@ -110,6 +115,7 @@ export default function AdminOverviewPage() {
           {[
             { label: "Manage Subscriptions", href: "/admin/subscriptions", desc: "Create and edit subscription plans" },
             { label: "Manage Features",      href: "/admin/features",      desc: "Define feature flags and endpoints" },
+            { label: "Review Payments",      href: "/admin/payments",      desc: "Approve or process manual payments" },
             { label: "Review Tickets",       href: "/admin/tickets",       desc: "Respond to open support tickets" },
             { label: "Manage Users",         href: "/admin/users",         desc: "View users and change their roles" },
           ].map((item) => (

@@ -1,7 +1,9 @@
-import { ISocialPlatformAdapter } from "./ISocialPlatformAdapter"
+import { ISocialPlatformAdapter } from "./iSocialPlatformAdapter"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message } from "@/types/social"
 import { createHmac } from "crypto"
-import type { FacebookPagePost } from "./FacebookAdapter"
+import { readFile } from "fs/promises"
+import { join } from "path"
+import type { FacebookPagePost } from "./facebookAdapter"
 
 const GRAPH_API_VERSION = "v18.0"
 const GRAPH_API_BASE = `https://graph.facebook.com/${GRAPH_API_VERSION}`
@@ -277,8 +279,8 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     }
 
     const impressionsSeries =
-      insightsData.data?.find((d: any) => d.name === "impressions")?.values || []
-    const trends = impressionsSeries.slice(-7).map((v: any) => ({
+      insightsData.data?.find((d: { name: string }) => d.name === "impressions")?.values || []
+    const trends = impressionsSeries.slice(-7).map((v: { end_time?: string; value?: number }) => ({
       date: v.end_time?.split("T")[0] || "",
       value: v.value || 0,
     }))
@@ -342,14 +344,23 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     let url: string | null =
       `${GRAPH_API_BASE}/${this.igUserId}/media?fields=${fields}&limit=50&${this.authParams()}`
 
+    type RawIgMedia = {
+      id: string
+      caption?: string
+      timestamp: string
+      thumbnail_url?: string
+      media_url?: string
+      like_count?: number
+      comments_count?: number
+    }
     while (url) {
       const res: Response = await fetch(url)
-      const data: any = await res.json()
+      const data: { data?: RawIgMedia[]; error?: unknown; paging?: { next?: string } } = await res.json()
       if (data.error) {
         break
       }
 
-      const mediaBatch: FacebookPagePost[] = (data.data ?? []).map((item: any) => ({
+      const mediaBatch: FacebookPagePost[] = (data.data ?? []).map((item) => ({
         externalId: item.id,
         message: item.caption || "",
         createdTime: item.timestamp,
@@ -368,9 +379,9 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
               `${GRAPH_API_BASE}/${post.externalId}/insights` +
               `?metric=impressions,reach,saved&${this.authParams()}`
             )
-            const iData: any = await iRes.json()
+            const iData: { data?: { name: string; values?: { value: number }[] }[]; error?: unknown } = await iRes.json()
             if (!iData.error) {
-              for (const insight of (iData.data ?? []) as { name: string; values?: { value: number }[] }[]) {
+              for (const insight of (iData.data ?? [])) {
                 const val = insight.values?.[0]?.value ?? 0
                 if (insight.name === "impressions") post.impressions = Number(val)
                 if (insight.name === "reach") post.reach = Number(val)
@@ -516,19 +527,22 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       `?fields=id,message,from,created_time,attachments` +
       `&limit=100&${this.authParams()}`
     )
-    const data: any = await res.json()
+    const data: {
+      data?: {
+        id: string
+        from?: { id: string; name: string; username?: string }
+        message: string
+        created_time: string
+        attachments?: { data: { image_data?: { url: string }; file_url?: string }[] }
+      }[]
+      error?: { message?: string; code?: number; error_subcode?: number }
+    } = await res.json()
     if (data.error) {
       if (this.isCapabilityError(data.error)) throw new Error("INSTAGRAM_MESSAGING_NOT_CONFIGURED")
       throw new Error(data.error.message || "Failed to fetch Instagram thread")
     }
 
-    const rawMsgs: {
-      id: string
-      from?: { id: string; name: string; username?: string }
-      message: string
-      created_time: string
-      attachments?: { data: { image_data?: { url: string }; file_url?: string }[] }
-    }[] = (data.data ?? []).slice().reverse()
+    const rawMsgs = (data.data ?? []).slice().reverse()
 
     return rawMsgs.map((m) => {
       const isPage = m.from?.id === this.igUserId

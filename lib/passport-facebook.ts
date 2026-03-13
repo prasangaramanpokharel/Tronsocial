@@ -39,6 +39,7 @@ export async function exchangeFacebookCode(
   tokenUrl.searchParams.set("code", code)
 
   const tokenRes = await fetch(tokenUrl.toString())
+  if (!tokenRes.ok) throw new Error(`Facebook token exchange failed (${tokenRes.status})`)
   const tokenData = await tokenRes.json()
 
   if (tokenData.error) {
@@ -56,6 +57,7 @@ export async function exchangeFacebookCode(
   profileUrl.searchParams.set("appsecret_proof", appsecretProof)
 
   const profileRes = await fetch(profileUrl.toString())
+  if (!profileRes.ok) throw new Error(`Failed to fetch Facebook profile (${profileRes.status})`)
   const profileData = await profileRes.json()
 
   if (profileData.error) {
@@ -86,6 +88,7 @@ export async function getFacebookPages(accessToken: string): Promise<FacebookPag
   url.searchParams.set("appsecret_proof", appsecretProof)
 
   const res = await fetch(url.toString())
+  if (!res.ok) throw new Error(`Failed to fetch Facebook pages (${res.status})`)
   const data = await res.json()
   if (data.error) throw new Error(data.error.message || "Failed to fetch Facebook pages")
 

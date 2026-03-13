@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { queryOne } from "@/lib/db"
 import { AdapterFactory } from "@/services/api/adapters"
+import type { Platform } from "@/types/social"
 
 export async function POST(request: NextRequest) {
   const token = getTokenFromRequest(request)
@@ -27,7 +28,7 @@ export async function POST(request: NextRequest) {
   if (!account) return NextResponse.json({ message: "Account not found" }, { status: 404 })
 
   const adapter = AdapterFactory.getAdapter(
-    account.platform as any,
+    account.platform as Platform,
     account.access_token,
     account.account_id,
     account.page_id ?? undefined
@@ -36,15 +37,15 @@ export async function POST(request: NextRequest) {
   if (body.type === "comment") {
     try {
       await adapter.replyToComment(body.targetId, body.content)
-    } catch (err: any) {
-      const msg = err?.message ?? String(err)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err)
       return NextResponse.json({ message: `Failed to send reply: ${msg}` }, { status: 500 })
     }
   } else {
     try {
       await adapter.sendMessage(body.targetId, body.content, body.attachmentId)
-    } catch (err: any) {
-      const msg = err?.message ?? String(err)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err)
       return NextResponse.json({ message: `Failed to send reply: ${msg}` }, { status: 500 })
     }
   }

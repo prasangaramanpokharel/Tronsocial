@@ -3,10 +3,9 @@
 import Link from "next/link"
 import NextImage from "next/image"
 import { usePathname } from "next/navigation"
-import { Bell, Plus, Search } from "lucide-react"
+import { Bell, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { ThemeToggle } from "@/components/theme-toggle"
+import { ThemeToggle } from "@/components/themeToggle"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import {
@@ -18,7 +17,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { useAuth } from "@/contexts/AuthContext"
+import { useAuth } from "@/contexts/authContext"
 
 const routeLabels: Record<string, string> = {
   dashboard: "Home",
@@ -31,6 +30,9 @@ const routeLabels: Record<string, string> = {
   ads: "Ads",
   listening: "Listening",
   settings: "Settings",
+  billing: "Billing",
+  tickets: "Help & Support",
+  checkout: "Checkout",
 }
 
 function useBreadcrumbs() {
@@ -81,15 +83,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         </Breadcrumb>
 
         <div className="ml-auto flex items-center gap-1">
-          <div className="relative hidden md:flex">
-            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-            <Input
-              type="search"
-              placeholder="Search..."
-              className="pl-8 h-8 w-48 text-xs bg-muted/50 border-0 focus-visible:ring-1 focus-visible:bg-background"
-            />
-          </div>
-
           <Button asChild size="sm" className="h-8 px-3 text-xs gap-1.5 ml-1">
             <Link href="/dashboard/composer">
               <Plus className="h-3.5 w-3.5" />
@@ -100,12 +93,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           <TooltipProvider delayDuration={0}>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground">
+                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" disabled>
                   <Bell className="h-4 w-4" />
                   <span className="sr-only">Notifications</span>
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Notifications</TooltipContent>
+              <TooltipContent>Notifications — coming soon</TooltipContent>
             </Tooltip>
           </TooltipProvider>
 
@@ -114,7 +107,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           <TooltipProvider delayDuration={0}>
             <Tooltip>
               <TooltipTrigger asChild>
-                 <Link href="/dashboard/settings">
+                 <Link href="/dashboard/settings" className="cursor-pointer">
                    <div className="h-7 w-7 rounded-full bg-primary flex items-center justify-center ml-1 ring-2 ring-primary/20 hover:ring-primary/40 transition-all overflow-hidden">
                      {user?.avatarUrl ? (
                        <NextImage

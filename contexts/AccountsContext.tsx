@@ -20,7 +20,7 @@ function dedupeByAccountId(list: SocialAccount[]): SocialAccount[] {
   return list.reduce((acc: SocialAccount[], account) => {
     const existingIndex = acc.findIndex((a) => a.accountId === account.accountId)
     if (existingIndex >= 0) {
-      acc[existingIndex] = account // keep latest
+      acc[existingIndex] = account
     } else {
       acc.push(account)
     }
@@ -28,7 +28,7 @@ function dedupeByAccountId(list: SocialAccount[]): SocialAccount[] {
   }, [])
 }
 
-function parseAccountDates(acc: any): SocialAccount {
+function parseAccountDates(acc: Omit<SocialAccount, "connectedAt" | "lastSyncedAt" | "tokenExpiresAt"> & { connectedAt: string; lastSyncedAt?: string; tokenExpiresAt?: string }): SocialAccount {
   return {
     ...acc,
     connectedAt: new Date(acc.connectedAt),
@@ -47,28 +47,22 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch("/api/v1/social/accounts", { credentials: "include" })
       if (res.ok) {
         const dbAccounts: SocialAccount[] = (await res.json()).map(parseAccountDates)
-        // DB is authoritative — do NOT merge localStorage (would leak other users' accounts)
         setAccounts(dbAccounts)
         try {
           localStorage.setItem("connectedAccounts", JSON.stringify(dbAccounts))
-        } catch { /* ignore */ }
+        } catch { }
         setIsLoading(false)
         return
       }
-    } catch {
-      // Network error or not authenticated — fall through to localStorage
-    }
+    } catch { }
 
-    // Fallback: load from localStorage only (offline / unauthenticated)
     try {
       const stored = localStorage.getItem("connectedAccounts")
       if (stored) {
         const parsed = JSON.parse(stored).map(parseAccountDates)
         setAccounts(dedupeByAccountId(parsed))
       }
-    } catch (error) {
-      console.error("Failed to load accounts:", error)
-    } finally {
+    } catch { } finally {
       setIsLoading(false)
     }
   }, [])
@@ -77,24 +71,14 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
     refreshAccounts()
   }, [refreshAccounts])
 
-  /**
-   * addAccount - memoized with useCallback to prevent dependency loop
-   * Uses functional state update to avoid needing 'accounts' in dependency array
-   * Prevents duplicate accounts by checking accountId
-   */
   const addAccount = useCallback((account: SocialAccount) => {
     setAccounts(prevAccounts => {
       const accountExists = prevAccounts.some(acc => acc.accountId === account.accountId)
-      if (accountExists) {
-        console.warn(`Account with ID ${account.accountId} already exists. Skipping duplicate.`)
-        return prevAccounts
-      }
+      if (accountExists) return prevAccounts
       const updatedAccounts = [...prevAccounts, account]
       try {
         localStorage.setItem("connectedAccounts", JSON.stringify(updatedAccounts))
-      } catch (error) {
-        console.error("Failed to save accounts:", error)
-      }
+      } catch { }
       return updatedAccounts
     })
   }, [])
@@ -104,9 +88,7 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
       const updatedAccounts = prevAccounts.filter(acc => acc.accountId !== accountId)
       try {
         localStorage.setItem("connectedAccounts", JSON.stringify(updatedAccounts))
-      } catch (error) {
-        console.error("Failed to save accounts:", error)
-      }
+      } catch { }
       return updatedAccounts
     })
   }, [])
@@ -118,9 +100,7 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
       )
       try {
         localStorage.setItem("connectedAccounts", JSON.stringify(updatedAccounts))
-      } catch (error) {
-        console.error("Failed to save accounts:", error)
-      }
+      } catch { }
       return updatedAccounts
     })
   }, [])
@@ -129,29 +109,8 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
     return accounts.filter(acc => acc.platform === platform)
   }, [accounts])
 
-  const connectAccount = async (credentials: ConnectionCredentials): Promise<SocialAccount> => {
-    // TODO: Implement actual OAuth/API connection
-    // This is a mock implementation
-    await new Promise(resolve => setTimeout(resolve, 1000))
-
-    const newAccount: SocialAccount = {
-      id: `acc_${Date.now()}`,
-      accountId: `${credentials.platform}_${Date.now()}`,
-      platform: credentials.platform,
-      username: `user_${credentials.platform}`,
-      displayName: `Demo ${credentials.platform} Account`,
-      email: `demo@${credentials.platform}.com`,
-      followersCount: Math.floor(Math.random() * 10000),
-      connectionStatus: "connected",
-      accessToken: credentials.accessToken || "mock_token_" + Date.now(),
-      refreshToken: "mock_refresh_token",
-      tokenExpiresAt: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000), // 60 days
-      connectedAt: new Date(),
-      lastSyncedAt: new Date(),
-    }
-
-    addAccount(newAccount)
-    return newAccount
+  const connectAccount = async (_credentials: ConnectionCredentials): Promise<SocialAccount> => {
+    throw new Error("connectAccount is not implemented — use the OAuth flow instead")
   }
 
   return (

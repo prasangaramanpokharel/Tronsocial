@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback, useRef } from "react"
+import { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -23,7 +23,7 @@ import {
 import { formatRelativeTime } from "@/utils/formatting"
 import { Message, ThreadMessage, SocialAccount } from "@/types/social"
 import { PlatformIcon } from "@/components/icons/platform-icons"
-import { useAccounts } from "@/contexts/AccountsContext"
+import { useAccounts } from "@/contexts/accountsContext"
 
 const platformColors: Record<string, string> = {
   facebook: "bg-blue-500",
@@ -81,8 +81,11 @@ export default function DMPage() {
   const [bulkResults, setBulkResults] = useState<{ sent: number; failed: number } | null>(null)
   const [bulkError, setBulkError] = useState<string | null>(null)
 
-  const connectedAccounts = accounts.filter(
-    (a) => a.connectionStatus === "connected" && (a.platform === "facebook" || a.platform === "instagram")
+  const connectedAccounts = useMemo(
+    () => accounts.filter(
+      (a) => a.connectionStatus === "connected" && (a.platform === "facebook" || a.platform === "instagram")
+    ),
+    [accounts]
   )
 
   const fetchMessages = useCallback(async (account: SocialAccount) => {
@@ -361,7 +364,7 @@ export default function DMPage() {
       </div>
 
       {connectedAccounts.length === 0 && !accountsLoading && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-400/40 bg-amber-50 dark:bg-amber-950/30 p-4 text-sm text-amber-700 dark:text-amber-400">
+        <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-600">
           <AlertCircle className="h-4 w-4 shrink-0" />
           No Facebook or Instagram accounts connected. Connect an account from the Accounts page.
         </div>
@@ -419,7 +422,7 @@ export default function DMPage() {
                   <div className={`rounded-lg px-3 py-2 text-xs flex items-center gap-2 ${
                     bulkResults.failed === 0
                       ? "bg-green-500/10 border border-green-500/20 text-green-600"
-                      : "bg-amber-50 border border-amber-400/30 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400"
+                      : "bg-amber-500/10 border border-amber-500/30 text-amber-600"
                   }`}>
                     <CheckCheck className="h-3.5 w-3.5 shrink-0" />
                     Sent {bulkResults.sent} message{bulkResults.sent !== 1 ? "s" : ""}
@@ -550,20 +553,20 @@ export default function DMPage() {
                     ))}
                   </div>
                 ) : igSetupRequired ? (
-                  <div className="mx-3 mt-4 rounded-lg border border-amber-400/40 bg-amber-50 dark:bg-amber-950/30 p-4 text-xs text-amber-800 dark:text-amber-300 space-y-2.5">
+                  <div className="mx-3 mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-600 space-y-2.5">
                     <div className="flex items-start gap-2">
                       <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                       <p className="font-semibold">Instagram Messaging permission required</p>
                     </div>
                     <p className="leading-relaxed">
                       The{" "}
-                      <code className="rounded bg-amber-100 dark:bg-amber-900/50 px-1 py-0.5">instagram_business_manage_messages</code>{" "}
+                      <code className="rounded bg-amber-500/10 px-1 py-0.5">instagram_business_manage_messages</code>{" "}
                       permission must be enabled in your Meta app before Instagram DMs can be read.
                     </p>
                     <ol className="list-decimal list-inside space-y-1 leading-relaxed">
                       <li>Go to <strong>developers.facebook.com</strong> → your app</li>
                       <li>Open <strong>App Review → Permissions and Features</strong></li>
-                      <li>Find <code className="rounded bg-amber-100 dark:bg-amber-900/50 px-1 py-0.5">instagram_business_manage_messages</code> → click <strong>Get advanced access</strong></li>
+                      <li>Find <code className="rounded bg-amber-500/10 px-1 py-0.5">instagram_business_manage_messages</code> → click <strong>Get advanced access</strong></li>
                       <li>Reconnect your Instagram account from the <strong>Accounts</strong> page</li>
                     </ol>
                   </div>
@@ -597,7 +600,7 @@ export default function DMPage() {
                         }}
                         className={`flex items-start gap-3 px-4 py-3 cursor-pointer transition-colors ${
                           isActiveMsg && !bulkMode
-                            ? "bg-primary/8 border-l-2 border-l-primary"
+                            ? "bg-primary/10 border-l-2 border-l-primary"
                             : isChecked
                               ? "bg-primary/5 border-l-2 border-l-primary/50"
                               : "hover:bg-muted/50"
@@ -614,7 +617,7 @@ export default function DMPage() {
                         <div className="relative shrink-0">
                           <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center overflow-hidden">
                             {msg.senderAvatar ? (
-                              <Image src={msg.senderAvatar} alt="avatar" width={36} height={36} className="h-full w-full object-cover" />
+                              <Image src={msg.senderAvatar} alt="avatar" width={36} height={36} unoptimized className="h-full w-full object-cover" />
                             ) : (
                               <MessageSquare className="h-4 w-4 text-muted-foreground" />
                             )}
@@ -649,7 +652,7 @@ export default function DMPage() {
                   <div className="flex items-center gap-3 px-5 py-3 border-b bg-muted/30 shrink-0">
                     <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center overflow-hidden shrink-0">
                       {selectedMessage.senderAvatar ? (
-                        <Image src={selectedMessage.senderAvatar} alt="avatar" width={36} height={36} className="h-full w-full object-cover" />
+                        <Image src={selectedMessage.senderAvatar} alt="avatar" width={36} height={36} unoptimized className="h-full w-full object-cover" />
                       ) : (
                         <MessageSquare className="h-4 w-4 text-muted-foreground" />
                       )}
@@ -692,7 +695,7 @@ export default function DMPage() {
                           {!msg.isPage && (
                             <div className="h-7 w-7 rounded-full bg-muted flex items-center justify-center overflow-hidden shrink-0 mt-1">
                               {msg.fromAvatar ? (
-                              <Image src={msg.fromAvatar} alt="avatar" width={28} height={28} className="h-full w-full object-cover" />
+                              <Image src={msg.fromAvatar} alt="avatar" width={28} height={28} unoptimized className="h-full w-full object-cover" />
                               ) : (
                                 <MessageSquare className="h-3.5 w-3.5 text-muted-foreground" />
                               )}
@@ -742,7 +745,7 @@ export default function DMPage() {
 
                   <div className="px-5 py-4 border-t space-y-2.5 shrink-0">
                     {isFbWindowExpired && (
-                      <div className="rounded-lg border border-amber-400/40 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-700 dark:text-amber-400 flex items-start gap-2">
+                      <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-600 flex items-start gap-2">
                         <Clock className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                         <span>24-hour window expired. Facebook only allows replies within 24 hours.</span>
                       </div>

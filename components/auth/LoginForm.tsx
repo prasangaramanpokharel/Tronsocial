@@ -2,7 +2,8 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { useAuth } from "@/contexts/AuthContext"
+import Link from "next/link"
+import { useAuth } from "@/contexts/authContext"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -23,6 +24,7 @@ export function LoginForm() {
     try {
       await login(email, password)
       router.push("/dashboard")
+      router.refresh()
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Invalid email or password")
     } finally {
@@ -36,7 +38,7 @@ export function LoginForm() {
       setError("Facebook login is not configured. Add NEXT_PUBLIC_FACEBOOK_APP_ID to .env")
       return
     }
-    const redirectUri = `${window.location.origin}/api/v1/auth/callback/facebook/login`
+    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/facebook/login`
     const scope = "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,pages_read_user_content,pages_manage_engagement,read_insights,pages_messaging,business_management"
     const state = crypto.randomUUID()
     sessionStorage.setItem("fb_oauth_state", state)
@@ -49,7 +51,7 @@ export function LoginForm() {
       setError("TikTok login is not configured. Add NEXT_PUBLIC_TIKTOK_CLIENT_KEY to .env")
       return
     }
-    const redirectUri = `${window.location.origin}/api/v1/auth/callback/tiktok/login`
+    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/tiktok/login`
     const scope = "user.info.basic,user.info.stats,video.list,video.publish,video.upload"
     const state = crypto.randomUUID()
     sessionStorage.setItem("tiktok_oauth_state", state)
@@ -62,7 +64,7 @@ export function LoginForm() {
       setError("Instagram login is not configured. Add NEXT_PUBLIC_FACEBOOK_APP_ID to .env")
       return
     }
-    const redirectUri = `${window.location.origin}/api/v1/auth/callback/instagram/login`
+    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/instagram/login`
     const scope = "pages_show_list,pages_read_engagement,pages_read_user_content,pages_manage_metadata,instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights,instagram_manage_messages,business_management"
     const state = crypto.randomUUID()
     sessionStorage.setItem("ig_oauth_state", state)
@@ -75,7 +77,7 @@ export function LoginForm() {
       setError("YouTube login is not configured. Add NEXT_PUBLIC_YOUTUBE_CLIENT_ID to .env")
       return
     }
-    const redirectUri = `${window.location.origin}/api/v1/auth/callback/youtube/login`
+    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/youtube/login`
     const scope = [
       "openid",
       "email",
@@ -146,7 +148,12 @@ export function LoginForm() {
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="password">Password</Label>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="password">Password</Label>
+            <Link href="/forgot-password" className="text-xs text-muted-foreground hover:text-foreground transition-colors underline-offset-2 hover:underline">
+              Forgot password?
+            </Link>
+          </div>
           <Input
             id="password"
             type="password"

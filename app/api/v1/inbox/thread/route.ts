@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { queryOne } from "@/lib/db"
-import { FacebookAdapter } from "@/services/api/adapters/FacebookAdapter"
-import { InstagramAdapter } from "@/services/api/adapters/InstagramAdapter"
+import { FacebookAdapter } from "@/services/api/adapters/facebookAdapter"
+import { InstagramAdapter } from "@/services/api/adapters/instagramAdapter"
 import type { Platform } from "@/types/social"
 
 export async function GET(request: NextRequest) {
@@ -44,7 +44,8 @@ export async function GET(request: NextRequest) {
     const adapter = new FacebookAdapter(account.access_token, account.account_id, account.page_id ?? undefined)
     const thread = await adapter.fetchConversationThread(conversationId)
     return NextResponse.json({ thread })
-  } catch (err: any) {
-    return NextResponse.json({ message: err.message || "Failed to fetch thread" }, { status: 502 })
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Failed to fetch thread"
+    return NextResponse.json({ message: msg }, { status: 502 })
   }
 }

@@ -49,6 +49,8 @@ export function BottomBar({
   const canScheduleForm = canPublish && scheduledDate !== "" && scheduledTime !== ""
   const isActive = isPublishing || isScheduling
 
+  const todayStr = new Date().toISOString().slice(0, 10)
+
   const publishLabel = (() => {
     if (!isPublishing) return "Post now"
     if (publishStep === "uploading") return `Uploading… ${publishProgress}%`
@@ -78,7 +80,7 @@ export function BottomBar({
 
       <div className="px-6 py-3 flex flex-col gap-2">
       {limitReached && (
-        <div className="flex items-center gap-2 rounded-lg bg-red-500/8 border border-red-500/20 px-3 py-2 text-xs text-red-600">
+        <div className="flex items-center gap-2 rounded-lg bg-red-500/10 border border-red-500/20 px-3 py-2 text-xs text-red-600">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
           <span className="flex-1">
             You&apos;ve reached your {postLimit}-post {planName} plan limit for this month.
@@ -138,6 +140,7 @@ export function BottomBar({
                       <Input
                         type="date"
                         value={scheduledDate}
+                        min={todayStr}
                         onChange={(e) => onScheduledDateChange(e.target.value)}
                         className="pl-8 h-9 text-sm"
                       />

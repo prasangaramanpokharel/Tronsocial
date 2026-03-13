@@ -1,5 +1,5 @@
 import { query } from "@/lib/db"
-import { AdapterFactory } from "@/services/api/adapters/AdapterFactory"
+import { AdapterFactory } from "@/services/api/adapters/adapterFactory"
 import { Platform, PostData } from "@/types/social"
 
 interface PostRow {
@@ -87,19 +87,14 @@ export async function executePost(postId: string): Promise<ExecuteResult> {
       [lastExternalId ?? null, postId]
     )
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
-    const cronHeaders = { "x-cron-secret": process.env.CRON_SECRET || "" }
-    fetch(`${appUrl}/api/v1/cron/sync-stats`, {
-      method: "POST",
-      headers: cronHeaders,
-    })
-      .then(() =>
-        fetch(`${appUrl}/api/v1/cron/sync-analytics`, {
-          method: "POST",
-          headers: cronHeaders,
-        })
-      )
-      .catch(() => undefined)
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL
+    const cronSecret = process.env.CRON_SECRET
+    if (appUrl && cronSecret) {
+      const cronHeaders = { "x-cron-secret": cronSecret }
+      fetch(`${appUrl}/api/v1/cron/sync-stats`, { method: "POST", headers: cronHeaders })
+        .then(() => fetch(`${appUrl}/api/v1/cron/sync-analytics`, { method: "POST", headers: cronHeaders }))
+        .catch(() => undefined)
+    }
 
     return { postId, status: "published", externalId: lastExternalId }
   } catch (err) {

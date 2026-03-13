@@ -1,5 +1,7 @@
 import { query } from "@/lib/db"
 import { executePost } from "./execute"
+import { AdapterFactory } from "@/services/api/adapters/adapterFactory"
+import type { Platform, PostData } from "@/types/social"
 
 export interface SchedulerResult {
   processed: number
@@ -8,20 +10,19 @@ export interface SchedulerResult {
 }
 
 export async function runScheduler(): Promise<SchedulerResult> {
-  await query(`
+  const rows = await query<{ id: string }>(`
     UPDATE posts
     SET    status     = 'processing',
            updated_at = NOW()
-    WHERE  status       = 'scheduled'
-      AND  scheduled_at <= NOW()
-  `)
-
-  const rows = await query<{ id: string }>(`
-    SELECT id
-    FROM   posts
-    WHERE  status = 'processing'
-    ORDER  BY scheduled_at ASC
-    LIMIT  100
+    WHERE  id IN (
+      SELECT id FROM posts
+      WHERE  status       = 'scheduled'
+        AND  scheduled_at <= NOW()
+      ORDER  BY scheduled_at ASC
+      LIMIT  100
+      FOR UPDATE SKIP LOCKED
+    )
+    RETURNING id
   `)
 
   let published = 0
@@ -49,4 +50,177 @@ export async function resetStuckPosts(): Promise<number> {
     RETURNING id
   `)
   return rows.length
+}
+
+interface RecurringRow {
+  id: string
+  user_id: string
+  platform: Platform
+  account_ids: string[]
+  content: string
+  tags: string[]
+  media_urls: string[]
+  media_source: string
+  frequency: "daily" | "weekly" | "monthly"
+  interval_value: number
+}
+
+interface AccountRow {
+  account_id: string
+  access_token: string
+  page_id: string | null
+}
+
+export async function runRecurringPosts(): Promise<SchedulerResult> {
+  const rows = await query<RecurringRow>(`
+    SELECT id, user_id, platform, account_ids, content, tags, media_urls, media_source,
+           frequency, interval_value
+    FROM   recurring_posts
+    WHERE  is_active    = TRUE
+      AND  next_run_at <= NOW()
+      AND  (end_at IS NULL OR end_at > NOW())
+    ORDER  BY next_run_at ASC
+    LIMIT  50
+  `)
+
+  let published = 0
+  let failed    = 0
+
+  for (const row of rows) {
+    try {
+      const accountIds: string[] = row.account_ids ?? []
+      const errors: string[] = []
+
+      for (const accountId of accountIds) {
+        const accounts = await query<AccountRow>(
+          `SELECT account_id, access_token, page_id FROM social_accounts WHERE account_id = $1`,
+          [accountId]
+        )
+        if (accounts.length === 0) {
+          errors.push(`Account not found: ${accountId}`)
+          continue
+        }
+
+        const account = accounts[0]
+        const adapter = AdapterFactory.getAdapter(
+          row.platform,
+          account.access_token,
+          account.account_id,
+          account.page_id ?? undefined
+        )
+
+        const postData: PostData = {
+          platform: row.platform,
+          accountIds: [accountId],
+          content: row.content,
+          mediaUrls: row.media_urls ?? [],
+          status: "published",
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        }
+
+        await adapter.schedulePost(postData)
+      }
+
+      if (errors.length > 0 && accountIds.length === errors.length) {
+        throw new Error(errors.join("; "))
+      }
+
+      const interval = row.frequency === "daily"
+        ? `${row.interval_value} days`
+        : row.frequency === "weekly"
+          ? `${row.interval_value} weeks`
+          : `${row.interval_value} months`
+
+      await query(
+        `UPDATE recurring_posts SET next_run_at = NOW() + INTERVAL '${interval}', updated_at = NOW() WHERE id = $1`,
+        [row.id]
+      )
+
+      published++
+    } catch {
+      failed++
+    }
+  }
+
+  return { processed: rows.length, published, failed }
+}
+
+interface EvergreenRow {
+  eq_id: string
+  user_id: string
+  platform: Platform
+  account_ids: string[]
+  content: string
+  media_urls: string[]
+  media_source: string
+}
+
+export async function runEvergreenQueue(): Promise<SchedulerResult> {
+  const rows = await query<EvergreenRow>(`
+    SELECT eq.id AS eq_id, eq.user_id,
+           p.platform, p.account_ids, p.content, p.media_urls, p.media_source
+    FROM   evergreen_queue eq
+    JOIN   posts p ON p.id = eq.post_id
+    WHERE  eq.is_active = TRUE
+      AND  (eq.last_recycled_at IS NULL OR eq.last_recycled_at < NOW() - INTERVAL '7 days')
+    ORDER  BY eq.last_recycled_at ASC NULLS FIRST
+    LIMIT  20
+  `)
+
+  let published = 0
+  let failed    = 0
+
+  for (const row of rows) {
+    try {
+      const accountIds: string[] = row.account_ids ?? []
+      const errors: string[] = []
+
+      for (const accountId of accountIds) {
+        const accounts = await query<AccountRow>(
+          `SELECT account_id, access_token, page_id FROM social_accounts WHERE account_id = $1`,
+          [accountId]
+        )
+        if (accounts.length === 0) {
+          errors.push(`Account not found: ${accountId}`)
+          continue
+        }
+
+        const account = accounts[0]
+        const adapter = AdapterFactory.getAdapter(
+          row.platform,
+          account.access_token,
+          account.account_id,
+          account.page_id ?? undefined
+        )
+
+        const postData: PostData = {
+          platform: row.platform,
+          accountIds: [accountId],
+          content: row.content,
+          mediaUrls: row.media_urls ?? [],
+          status: "published",
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        }
+
+        await adapter.schedulePost(postData)
+      }
+
+      if (errors.length > 0 && accountIds.length === errors.length) {
+        throw new Error(errors.join("; "))
+      }
+
+      await query(
+        `UPDATE evergreen_queue SET last_recycled_at = NOW(), recycle_count = recycle_count + 1 WHERE id = $1`,
+        [row.eq_id]
+      )
+
+      published++
+    } catch {
+      failed++
+    }
+  }
+
+  return { processed: rows.length, published, failed }
 }

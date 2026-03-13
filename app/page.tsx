@@ -8,30 +8,42 @@ import FAQ from "@/components/landing/faq"
 import CTA from "@/components/landing/CTA"
 import Footer from "@/components/landing/footer"
 import { CookieConsent } from "@/components/cookies/onboarding"
-import { createServerComponentClient } from "@/lib/supabase/server"
+import { query, queryOne } from "@/lib/db"
 
-async function getCreatorCount(): Promise<number> {
+export interface CreatorAvatar {
+  name: string
+  avatarUrl: string | null
+}
+
+async function getCreatorData(): Promise<{ count: number; avatars: CreatorAvatar[] }> {
   try {
-    const supabase = await createServerComponentClient()
-    const { count } = await supabase.from("users").select("*", { count: "exact", head: true })
-    return count ?? 0
+    const [countRow, rows] = await Promise.all([
+      queryOne<{ count: string }>("SELECT COUNT(*) AS count FROM users"),
+      query<{ name: string; avatar_url: string | null }>(
+        "SELECT name, avatar_url FROM users ORDER BY created_at ASC LIMIT 4"
+      ),
+    ])
+    return {
+      count: parseInt(countRow?.count ?? "0", 10),
+      avatars: rows.map((r) => ({ name: r.name, avatarUrl: r.avatar_url ?? null })),
+    }
   } catch {
-    return 0
+    return { count: 0, avatars: [] }
   }
 }
 
 export default async function Home() {
-  const creatorCount = await getCreatorCount()
+  const { count, avatars } = await getCreatorData()
   return (
     <main className="bg-[#0a0a0f] min-h-screen">
       <Header />
-      <Hero creatorCount={creatorCount} />
+      <Hero creatorCount={count} creatorAvatars={avatars} />
       <HowItWorks />
       <Features />
       <TimeSaving />
       <Pricing />
       <FAQ />
-      <CTA creatorCount={creatorCount} />
+      <CTA creatorCount={count} />
       <Footer />
       <CookieConsent />
     </main>

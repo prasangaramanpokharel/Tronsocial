@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useEffect, useCallback, useMemo } from "react"
+import { useState, useCallback, useMemo } from "react"
+import { useAnalytics } from "@/hooks/upstash/upstash"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -19,7 +20,7 @@ import {
 } from "@/components/ui/chart"
 import { formatCompactNumber, formatPercentage } from "@/utils/formatting"
 import { PlatformIcon } from "@/components/icons/platform-icons"
-import { useAccounts } from "@/contexts/AccountsContext"
+import { useAccounts } from "@/contexts/accountsContext"
 
 interface AnalyticsMetrics {
   likes: number; comments: number; shares: number
@@ -39,6 +40,7 @@ interface TopPost {
 
 interface TrendPoint {
   date: string; facebook: number; instagram: number; tiktok: number; youtube: number
+  [key: string]: string | number
 }
 
 interface AnalyticsData {
@@ -47,21 +49,6 @@ interface AnalyticsData {
   topPosts: TopPost[]
   allPosts: TopPost[]
   trends: TrendPoint[]
-}
-
-interface GrowthPoint {
-  date: string
-  [platform: string]: string | number
-}
-
-interface BestTimesData {
-  bestTimes: { hour: number; avgEngagement: number }[]
-  bestDays: { day: number; avgEngagement: number }[]
-  heatmap: { day: number; hour: number; value: number }[]
-}
-
-interface ContentTypeData {
-  type: string; count: number; avgLikes: number; avgComments: number; avgShares: number; avgEngagement: number
 }
 
 type PostSortKey = "date" | "reactions" | "reach" | "impressions" | "comments"
@@ -99,7 +86,10 @@ function exportPostsCSV(posts: TopPost[]) {
   const blob = new Blob([csv], { type: "text/csv" })
   const url = URL.createObjectURL(blob)
   const a = document.createElement("a")
-  a.href = url; a.download = "posts-analytics.csv"; a.click()
+  a.href = url; a.download = "posts-analytics.csv"
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
   URL.revokeObjectURL(url)
 }
 
@@ -107,19 +97,30 @@ export default function AnalyticsPage() {
   const [timeRange, setTimeRange] = useState<"7d" | "30d" | "90d">("7d")
   const [platformFilter, setPlatformFilter] = useState<string>("all")
   const [chartMetric, setChartMetric] = useState<ChartMetric>("engagement")
-  const [data, setData] = useState<AnalyticsData | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
   const [isSyncing, setIsSyncing] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [syncMessage, setSyncMessage] = useState<string | null>(null)
   const [postSort, setPostSort] = useState<PostSortKey>("date")
 
-  const [growthData, setGrowthData] = useState<GrowthPoint[]>([])
-  const [bestTimes, setBestTimes] = useState<BestTimesData | null>(null)
-  const [contentTypes, setContentTypes] = useState<ContentTypeData[]>([])
-
   const { accounts, isLoading: accountsLoading } = useAccounts()
   const connectedPlatforms = Array.from(new Set(accounts.map((a) => a.platform)))
+
+  const {
+    data,
+    error: analyticsError,
+    isLoading,
+    mutate: mutateAnalytics,
+    growthData,
+    bestTimes,
+    contentTypes,
+  } = useAnalytics(timeRange, platformFilter)
+
+  const error = analyticsError
+    ? analyticsError instanceof Error && /^HTTP \d+$/.test(analyticsError.message)
+      ? "Unable to load analytics right now. Showing last known data."
+      : analyticsError instanceof Error
+        ? analyticsError.message
+        : "Failed to load analytics"
+    : null
 
   const mergedPlatformStats = (data?.platformStats && data.platformStats.length > 0)
     ? data.platformStats
@@ -129,48 +130,21 @@ export default function AnalyticsPage() {
         return { platform: p, followers, engagement: 0, reach: 0, views: 0 }
       })
 
-  const fetchAnalytics = useCallback(async (range: string, platform: string) => {
-    setIsLoading(true); setError(null)
-    try {
-      const res = await fetch(`/api/v1/analytics?range=${range}&platform=${platform}`, { credentials: "include" })
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `Request failed (${res.status})`)
-      setData(await res.json())
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to load analytics")
-    } finally { setIsLoading(false) }
-  }, [])
-
-  const fetchExtraAnalytics = useCallback(async (range: string) => {
-    const [growthRes, timesRes, typesRes] = await Promise.allSettled([
-      fetch(`/api/v1/analytics/growth?range=${range}`, { credentials: "include" }),
-      fetch(`/api/v1/analytics/best-times?range=${range}`, { credentials: "include" }),
-      fetch(`/api/v1/analytics/content-types?range=${range}`, { credentials: "include" }),
-    ])
-    if (growthRes.status === "fulfilled" && growthRes.value.ok)
-      setGrowthData((await growthRes.value.json()).growth ?? [])
-    if (timesRes.status === "fulfilled" && timesRes.value.ok)
-      setBestTimes(await timesRes.value.json())
-    if (typesRes.status === "fulfilled" && typesRes.value.ok)
-      setContentTypes((await typesRes.value.json()).contentTypes ?? [])
-  }, [])
+  const [syncError, setSyncError] = useState<string | null>(null)
 
   const handleRefresh = useCallback(async () => {
-    setIsSyncing(true); setSyncMessage(null); setError(null)
+    setIsSyncing(true); setSyncMessage(null); setSyncError(null)
     try {
       const res = await fetch("/api/v1/sync", { method: "POST", credentials: "include" })
       const body = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(body.error || `Sync failed (${res.status})`)
       setSyncMessage(`Synced ${body.synced} account${body.synced !== 1 ? "s" : ""}${body.failed > 0 ? `, ${body.failed} failed` : ""}`)
+      setTimeout(() => setSyncMessage(null), 5000)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Sync failed")
+      setSyncError(err instanceof Error ? err.message : "Sync failed")
     } finally { setIsSyncing(false) }
-    await fetchAnalytics(timeRange, platformFilter)
-  }, [timeRange, platformFilter, fetchAnalytics])
-
-  useEffect(() => {
-    fetchAnalytics(timeRange, platformFilter)
-    fetchExtraAnalytics(timeRange)
-  }, [timeRange, platformFilter, fetchAnalytics, fetchExtraAnalytics])
+    await mutateAnalytics()
+  }, [mutateAnalytics])
 
   const metricCards = data ? [
     { name: "Likes",       value: data.metrics.likes,       change: data.metrics.likesChange,     icon: Heart,        color: "text-pink-500",   bg: "bg-pink-500/10" },
@@ -179,13 +153,13 @@ export default function AnalyticsPage() {
     { name: "Followers",   value: data.metrics.followers,   change: data.metrics.followersChange, icon: Users,        color: "text-purple-500", bg: "bg-purple-500/10" },
     { name: "Reach",       value: data.metrics.reach,       change: 0,                            icon: Eye,          color: "text-orange-500", bg: "bg-orange-500/10" },
     { name: "Impressions", value: data.metrics.impressions, change: 0,                            icon: BarChart2,    color: "text-cyan-500",   bg: "bg-cyan-500/10" },
-    { name: "Views",       value: data.metrics.views,       change: 0,                            icon: Eye,          color: "text-red-500",    bg: "bg-red-500/10" },
+    { name: "Views",       value: data.metrics.views,       change: 0,                            icon: Film,         color: "text-red-500",    bg: "bg-red-500/10" },
   ] : []
 
   const rangeLabel = timeRange === "7d" ? "7 days" : timeRange === "30d" ? "30 days" : "90 days"
 
-  const chartTrends = useMemo(() => {
-    if (chartMetric === "engagement" && (data?.trends?.length ?? 0) > 0) return data!.trends
+  const chartTrends = useMemo((): TrendPoint[] => {
+    if (chartMetric === "engagement" && (data?.trends?.length ?? 0) > 0) return data?.trends ?? []
     const posts = data?.allPosts ?? []
     if (posts.length === 0) return []
     type DayRow = Record<string, number>
@@ -215,7 +189,7 @@ export default function AnalyticsPage() {
       rows.reduce((acc, row) =>
         acc + (platformFilter === "all"
           ? row.facebook + row.instagram + row.tiktok + row.youtube
-          : (row as unknown as Record<string, number>)[platformFilter] ?? 0), 0)
+          : (row[platformFilter] as number | undefined) ?? 0), 0)
     const prev = sum(chartTrends.slice(0, mid))
     const curr = sum(chartTrends.slice(mid))
     if (prev === 0 && curr === 0) return null
@@ -227,7 +201,7 @@ export default function AnalyticsPage() {
     ? (connectedPlatforms.length > 0 ? connectedPlatforms : ["facebook","instagram","tiktok","youtube"])
     : [platformFilter]
   const linesWithData = activeLines.filter((p) =>
-    chartTrends.some((t) => (t as unknown as Record<string, number>)[p] > 0))
+    chartTrends.some((t) => ((t[p] as number | undefined) ?? 0) > 0))
   const chartLines = linesWithData.length > 0 ? linesWithData : activeLines
 
   const growthPlatforms = growthData.length > 0
@@ -250,9 +224,9 @@ export default function AnalyticsPage() {
                 <Download className="mr-1.5 h-3.5 w-3.5" />
                 Export CSV
               </Button>
-              <Button variant="outline" size="sm" onClick={() => window.print()}>
+              <Button variant="outline" size="sm" onClick={() => typeof window !== "undefined" && window.print()}>
                 <Printer className="mr-1.5 h-3.5 w-3.5" />
-                Export PDF
+                Print
               </Button>
             </>
           )}
@@ -307,9 +281,9 @@ export default function AnalyticsPage() {
           {syncMessage}
         </div>
       )}
-      {error && (
+      {(error || syncError) && (
         <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
-          {error}
+          {error ?? syncError}
         </div>
       )}
 
@@ -486,7 +460,10 @@ export default function AnalyticsPage() {
         </Card>
       )}
 
-      {bestTimes && (bestTimes.bestDays.length > 0 || bestTimes.bestTimes.length > 0) && (
+      {bestTimes && (
+        bestTimes.bestTimes.some((t) => t.avgEngagement > 0) ||
+        bestTimes.bestDays.some((d) => d.avgEngagement > 0)
+      ) && (
         <div className="grid gap-6 lg:grid-cols-2">
           <Card>
             <CardHeader className="pb-2">
@@ -497,7 +474,7 @@ export default function AnalyticsPage() {
               <CardDescription className="text-xs">Based on engagement from published posts</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              {bestTimes.bestTimes.slice(0, 5).map((t, i) => (
+              {bestTimes.bestTimes.filter((t) => t.avgEngagement > 0).slice(0, 5).map((t, i) => (
                 <div key={i} className="flex items-center gap-3">
                   <div className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                     i === 0 ? "bg-amber-500/20 text-amber-600" :
@@ -518,7 +495,7 @@ export default function AnalyticsPage() {
                   </div>
                 </div>
               ))}
-              {bestTimes.bestTimes.length === 0 && (
+              {bestTimes.bestTimes.filter((t) => t.avgEngagement > 0).length === 0 && (
                 <p className="text-sm text-muted-foreground text-center py-4">Publish more posts to see best times</p>
               )}
             </CardContent>
@@ -535,15 +512,15 @@ export default function AnalyticsPage() {
             <CardContent>
               {bestTimes.bestDays.length > 0 ? (
                 <ChartContainer config={{ engagement: { label: "Avg Engagement", color: "#22c55e" } }} className="h-[180px] w-full">
-                  <BarChart data={bestTimes.bestDays.sort((a, b) => a.day - b.day)} margin={{ top: 5, right: 5, left: 0, bottom: 5 }}>
+                  <BarChart data={[...bestTimes.bestDays].sort((a, b) => a.dow - b.dow)} margin={{ top: 5, right: 5, left: 0, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" className="stroke-border/50" />
                     <XAxis dataKey="day" tick={{ fontSize: 10 }} tickLine={false} axisLine={false}
-                      tickFormatter={(v) => DAY_NAMES[v] ?? v} className="fill-muted-foreground" />
+                      tickFormatter={(v) => v} className="fill-muted-foreground" />
                     <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false}
                       tickFormatter={(v) => formatCompactNumber(v)} className="fill-muted-foreground" />
                     <ChartTooltip content={<ChartTooltipContent />} />
                     <Bar dataKey="avgEngagement" name="Avg Engagement" radius={[4,4,0,0]}>
-                      {bestTimes.bestDays.sort((a, b) => a.day - b.day).map((entry, index) => (
+                      {[...bestTimes.bestDays].sort((a, b) => a.dow - b.dow).map((entry, index) => (
                         <Cell key={`cell-${index}`}
                           fill={entry.avgEngagement === Math.max(...bestTimes.bestDays.map((d) => d.avgEngagement)) ? "#22c55e" : "#86efac"} />
                       ))}
@@ -558,7 +535,7 @@ export default function AnalyticsPage() {
         </div>
       )}
 
-      {contentTypes.length > 0 && (
+      {contentTypes.some((ct) => ct.count > 0) && (
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
@@ -569,7 +546,7 @@ export default function AnalyticsPage() {
           </CardHeader>
           <CardContent>
             <div className="grid gap-4 sm:grid-cols-3">
-              {contentTypes.map((ct) => {
+              {contentTypes.filter((ct) => ct.count > 0).map((ct) => {
                 const Icon = ct.type === "video" ? Film : ct.type === "image" ? ImageIcon : Type
                 const color = ct.type === "video" ? "text-purple-500" : ct.type === "image" ? "text-blue-500" : "text-green-500"
                 const bg = ct.type === "video" ? "bg-purple-500/10" : ct.type === "image" ? "bg-blue-500/10" : "bg-green-500/10"
@@ -774,14 +751,16 @@ export default function AnalyticsPage() {
                               <span className="text-[10px] text-muted-foreground">{isInstagram ? "saves" : "shares"}</span>
                             </div>
                           )}
-                          <div className="flex items-center gap-1 rounded-md bg-orange-500/10 px-2 py-1">
-                            <Eye className="h-3 w-3 text-orange-500" />
-                            <span className="text-xs font-semibold text-orange-600 dark:text-orange-400">
-                              {formatCompactNumber(isYouTube ? post.impressions : post.reach)}
-                            </span>
-                            <span className="text-[10px] text-muted-foreground">{isYouTube ? "views" : "reach"}</span>
-                          </div>
-                          {!isYouTube && (
+                          {(isYouTube ? post.impressions > 0 : post.reach > 0) && (
+                            <div className="flex items-center gap-1 rounded-md bg-orange-500/10 px-2 py-1">
+                              <Eye className="h-3 w-3 text-orange-500" />
+                              <span className="text-xs font-semibold text-orange-600 dark:text-orange-400">
+                                {formatCompactNumber(isYouTube ? post.impressions : post.reach)}
+                              </span>
+                              <span className="text-[10px] text-muted-foreground">{isYouTube ? "views" : "reach"}</span>
+                            </div>
+                          )}
+                          {!isYouTube && post.impressions > 0 && (
                             <div className="flex items-center gap-1 rounded-md bg-cyan-500/10 px-2 py-1">
                               <BarChart2 className="h-3 w-3 text-cyan-500" />
                               <span className="text-xs font-semibold text-cyan-600 dark:text-cyan-400">{formatCompactNumber(post.impressions)}</span>

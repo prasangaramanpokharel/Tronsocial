@@ -1,8 +1,20 @@
 {
   "crons": [
     {
-      "path": "/api/v1/cron/run",
-      "schedule": "0 10 * * *"
+      "path": "/api/cron",
+      "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/v1/cron/reset",
+      "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/api/v1/cron/sync-stats",
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/v1/cron/sync-analytics",
+      "schedule": "0 2 * * *"
     }
   ]
 }

@@ -40,6 +40,7 @@ const PLAN_META: Record<string, {
   description: string
   cta: string
   ctaStyle: string
+  ctaHref?: string
   highlight: boolean
 }> = {
   Free: {
@@ -61,6 +62,7 @@ const PLAN_META: Record<string, {
     description: "For agencies and growing teams",
     cta: "Contact sales",
     ctaStyle: "bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200",
+    ctaHref: "mailto:hello@smmassistant.io",
     highlight: false,
   },
 }
@@ -100,7 +102,7 @@ function buildBullets(plan: Plan): string[] {
 
 async function fetchPlans(): Promise<Plan[]> {
   try {
-    const baseUrl = `http://localhost:${process.env.PORT ?? 3000}`
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL!
     const res = await fetch(`${baseUrl}/api/v1/plans`, { next: { revalidate: 300 } })
     if (!res.ok) throw new Error("fetch failed")
     const data = await res.json()
@@ -148,7 +150,6 @@ export default async function Pricing() {
   return (
     <section id="pricing" className="bg-[#dce8f5] py-24 px-4">
       <div className="max-w-5xl mx-auto">
-        {/* Header */}
         <div className="text-center mb-16">
           <p className="text-xs uppercase tracking-widest text-blue-500 font-semibold mb-3">
             Pricing
@@ -165,7 +166,6 @@ export default async function Pricing() {
           </p>
         </div>
 
-        {/* Plans grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-4">
           {plans.map((plan) => {
             const meta = PLAN_META[plan.name] ?? PLAN_META.Free
@@ -213,7 +213,7 @@ export default async function Pricing() {
                 </ul>
 
                 <Link
-                  href="/register"
+                  href={meta.ctaHref ?? "/register"}
                   className={`text-sm font-semibold px-5 py-2.5 rounded-full text-center transition-all ${meta.ctaStyle}`}
                 >
                   {meta.cta}

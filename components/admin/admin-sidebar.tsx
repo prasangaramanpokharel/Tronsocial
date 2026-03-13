@@ -12,8 +12,10 @@ import {
   Users,
   LogOut,
   ShieldCheck,
+  Banknote,
+  Wallet,
 } from "lucide-react"
-import { useAuth } from "@/contexts/AuthContext"
+import { useAuth } from "@/contexts/authContext"
 import {
   Sidebar,
   SidebarContent,
@@ -28,11 +30,13 @@ import {
 } from "@/components/ui/sidebar"
 
 const navItems = [
-  { name: "Overview",      href: "/admin",                    icon: LayoutDashboard },
-  { name: "Subscriptions", href: "/admin/subscriptions",      icon: CreditCard },
-  { name: "Features",      href: "/admin/features",           icon: Zap },
-  { name: "Tickets",       href: "/admin/tickets",            icon: Ticket },
-  { name: "Users",         href: "/admin/users",              icon: Users },
+  { name: "Overview",         href: "/admin",                         icon: LayoutDashboard },
+  { name: "Subscriptions",    href: "/admin/subscriptions",           icon: CreditCard },
+  { name: "Payments",         href: "/admin/payments",                icon: Banknote },
+  { name: "Payment Methods",  href: "/admin/payment-methods",         icon: Wallet },
+  { name: "Features",         href: "/admin/features",                icon: Zap },
+  { name: "Tickets",          href: "/admin/tickets",                 icon: Ticket },
+  { name: "Users",            href: "/admin/users",                   icon: Users },
 ]
 
 export function AdminSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
@@ -62,7 +66,7 @@ export function AdminSidebar({ ...props }: React.ComponentProps<typeof Sidebar>)
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">Admin Panel</span>
-                  <span className="truncate text-xs text-muted-foreground">Vibe Social</span>
+                  <span className="truncate text-xs text-muted-foreground">SMMAssistant</span>
                 </div>
               </Link>
             </SidebarMenuButton>

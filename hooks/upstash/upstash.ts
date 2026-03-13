@@ -1,0 +1,129 @@
+import useSWR from "swr"
+import type { SWRConfiguration } from "swr"
+
+const fetcher = (url: string) =>
+  fetch(url, { credentials: "include" }).then((r) => {
+    if (!r.ok) throw new Error(`HTTP ${r.status}`)
+    return r.json()
+  })
+
+interface AnalyticsMetrics {
+  likes: number; comments: number; shares: number
+  reach: number; impressions: number; followers: number; views: number
+  likesChange: number; commentsChange: number; sharesChange: number; followersChange: number
+}
+
+interface PlatformStat {
+  platform: string; followers: number; engagement: number; reach: number; views: number
+}
+
+interface TopPost {
+  id: string; content: string; platform: string; publishedAt: string
+  mediaUrls: string[]; likes: number; comments: number; shares: number
+  reach: number; impressions: number
+}
+
+interface TrendPoint {
+  date: string; facebook: number; instagram: number; tiktok: number; youtube: number
+  [key: string]: string | number
+}
+
+export interface AnalyticsData {
+  metrics: AnalyticsMetrics
+  platformStats: PlatformStat[]
+  topPosts: TopPost[]
+  allPosts: TopPost[]
+  trends: TrendPoint[]
+}
+
+export interface GrowthData {
+  growth: Array<Record<string, string | number>>
+  platforms: string[]
+}
+
+export interface BestTimesData {
+  bestTimes: { hour: number; dow: number; timeLabel: string; avgEngagement: number; postCount: number; totalEngagement: number }[]
+  bestDays: { day: string; dow: number; avgEngagement: number; postCount: number }[]
+  heatmap: { dow: number; hour: number; value: number }[]
+}
+
+export interface ContentTypesData {
+  contentTypes: {
+    type: string; count: number; avgLikes: number; avgComments: number
+    avgShares: number; avgEngagement: number; avgReach: number; totalEngagement: number
+  }[]
+}
+
+export interface ConnectedAccount {
+  id: string
+  accountId: string
+  platform: string
+  username: string
+  displayName: string
+  email?: string
+  avatarUrl?: string
+  followersCount: number
+  connectionStatus: string
+  connectedAt: string
+  lastSyncedAt?: string
+}
+
+const SWR_OPTIONS: SWRConfiguration = {
+  revalidateOnFocus: false,
+  refreshInterval: 120_000,
+  keepPreviousData: true,
+}
+
+export function useAnalytics(range: string, platform: string) {
+  const main = useSWR<AnalyticsData>(
+    `/api/v1/analytics?range=${range}&platform=${platform}`,
+    fetcher,
+    SWR_OPTIONS
+  )
+
+  const growth = useSWR<GrowthData>(
+    `/api/v1/analytics/growth?range=${range}`,
+    fetcher,
+    SWR_OPTIONS
+  )
+
+  const bestTimes = useSWR<BestTimesData>(
+    `/api/v1/analytics/best-times?range=${range}`,
+    fetcher,
+    SWR_OPTIONS
+  )
+
+  const contentTypes = useSWR<ContentTypesData>(
+    `/api/v1/analytics/content-types?range=${range}`,
+    fetcher,
+    SWR_OPTIONS
+  )
+
+  return {
+    data: main.data,
+    error: main.error,
+    isLoading: main.isLoading,
+    mutate: main.mutate,
+    growthData: growth.data?.growth ?? [],
+    growthLoading: growth.isLoading,
+    bestTimes: bestTimes.data ?? null,
+    bestTimesLoading: bestTimes.isLoading,
+    contentTypes: contentTypes.data?.contentTypes ?? [],
+    contentTypesLoading: contentTypes.isLoading,
+  }
+}
+
+export function useConnectData() {
+  const { data, error, isLoading, mutate } = useSWR<ConnectedAccount[]>(
+    "/api/v1/social/accounts",
+    fetcher,
+    { ...SWR_OPTIONS, refreshInterval: 60_000 }
+  )
+
+  return {
+    accounts: data ?? [],
+    error,
+    isLoading,
+    mutate,
+  }
+}

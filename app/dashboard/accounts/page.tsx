@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Plus, RefreshCw, CheckCircle2, XCircle, Unplug } from "lucide-react"
 import { formatCompactNumber } from "@/utils/formatting"
-import { useAccounts } from "@/contexts/AccountsContext"
-import { ConnectAccountModal } from "@/components/connect-account-modal"
-import { disconnectSocialAccount } from "@/services/api/social-api"
+import { useAccounts } from "@/contexts/accountsContext"
+import { useConnectData } from "@/hooks/upstash/upstash"
+import { ConnectAccountModal } from "@/components/connectAccountModal"
+import { disconnectSocialAccount } from "@/services/api/socialApi"
 import type { Platform } from "@/types/social"
 import { useSearchParams } from "next/navigation"
 import { PlatformIcon } from "@/components/icons/platform-icons"
@@ -23,6 +24,7 @@ const platformInfo: Record<Platform, { name: string }> = {
 
 function AccountsContent() {
   const { accounts, removeAccount, refreshAccounts } = useAccounts()
+  const { mutate: revalidateAccounts } = useConnectData()
   const searchParams = useSearchParams()
   const [isConnectModalOpen, setIsConnectModalOpen] = useState(false)
   const [selectedPlatform, setSelectedPlatform] = useState<Platform | undefined>(undefined)
@@ -31,6 +33,9 @@ function AccountsContent() {
     type: "success" | "error"
     message: string
   } | null>(null)
+
+  const [disconnectTargetId, setDisconnectTargetId] = useState<string | null>(null)
+  const disconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const oauthProcessedRef = useRef(false)
 
@@ -45,18 +50,17 @@ function AccountsContent() {
 
     if (success === "true") {
       refreshAccounts().then(() => {
+        revalidateAccounts()
         setNotification({ type: "success", message: "Account connected successfully!" })
-        const t = setTimeout(() => setNotification(null), 5000)
-        return () => clearTimeout(t)
-      })
+        setTimeout(() => setNotification(null), 5000)
+      }).catch(() => {})
     } else if (error) {
       setNotification({ type: "error", message: message || `Failed to connect: ${error}` })
-      const t = setTimeout(() => setNotification(null), 5000)
-      return () => clearTimeout(t)
+      setTimeout(() => setNotification(null), 5000)
     }
 
     window.history.replaceState({}, "", "/dashboard/accounts")
-  }, [searchParams, refreshAccounts])
+  }, [searchParams, refreshAccounts, revalidateAccounts])
 
   const handleConnectClick = (platform?: Platform) => {
     setSelectedPlatform(platform)
@@ -64,20 +68,46 @@ function AccountsContent() {
   }
 
   const handleDisconnect = async (accountId: string) => {
-    if (!confirm("Are you sure you want to disconnect this account?")) return
+    if (disconnectTargetId !== accountId) {
+      setDisconnectTargetId(accountId)
+      if (disconnectTimerRef.current) clearTimeout(disconnectTimerRef.current)
+      disconnectTimerRef.current = setTimeout(() => setDisconnectTargetId(null), 5000)
+      return
+    }
+    if (disconnectTimerRef.current) clearTimeout(disconnectTimerRef.current)
+    setDisconnectTargetId(null)
     try {
       await disconnectSocialAccount(accountId)
       removeAccount(accountId)
+      revalidateAccounts()
+      setNotification({ type: "success", message: "Account disconnected." })
+      setTimeout(() => setNotification(null), 4000)
     } catch {
-      alert("Failed to disconnect account. Please try again.")
+      setNotification({ type: "error", message: "Failed to disconnect account. Please try again." })
+      setTimeout(() => setNotification(null), 5000)
     }
   }
 
   const handleSync = async (accountId: string) => {
     setSyncingAccountId(accountId)
     try {
-      await fetch("/api/v1/sync", { method: "POST", credentials: "include" })
+      const res = await fetch("/api/v1/sync", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accountId }),
+      })
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        throw new Error(d.message ?? `Sync failed (${res.status})`)
+      }
       await refreshAccounts()
+      revalidateAccounts()
+      setNotification({ type: "success", message: "Account synced successfully." })
+      setTimeout(() => setNotification(null), 4000)
+    } catch (err: unknown) {
+      setNotification({ type: "error", message: err instanceof Error ? err.message : "Failed to sync account" })
+      setTimeout(() => setNotification(null), 5000)
     } finally {
       setSyncingAccountId(null)
     }
@@ -163,7 +193,7 @@ function AccountsContent() {
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-16">
             <div className="flex gap-2 mb-4 opacity-30">
-              {["facebook", "instagram", "youtube", "tiktok"].map((p) => (
+              {(["facebook", "instagram", "youtube", "tiktok"] as Platform[]).map((p) => (
                 <PlatformIcon key={p} platform={p} size={32} />
               ))}
             </div>
@@ -196,6 +226,7 @@ function AccountsContent() {
                             alt={account.displayName}
                             width={20}
                             height={20}
+                            unoptimized
                             className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full border-2 border-card object-cover"
                           />
                       )}
@@ -247,9 +278,13 @@ function AccountsContent() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          className={`h-8 w-8 transition-colors ${
+                            disconnectTargetId === account.accountId
+                              ? "text-destructive hover:text-destructive hover:bg-destructive/10"
+                              : "text-muted-foreground hover:text-destructive"
+                          }`}
                           onClick={() => handleDisconnect(account.accountId)}
-                          title="Disconnect"
+                          title={disconnectTargetId === account.accountId ? "Click again to confirm" : "Disconnect"}
                         >
                           <Unplug className="h-3.5 w-3.5" />
                         </Button>

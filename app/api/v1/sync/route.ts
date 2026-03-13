@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { query } from "@/lib/db"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { AdapterFactory } from "@/services/api/adapters"
+import type { Platform } from "@/types/social"
+import { redisCache } from "@/lib/upstash/upstash"
 
 interface SocialAccountRow {
   account_id: string
@@ -12,7 +14,7 @@ interface SocialAccountRow {
 }
 
 async function resolveYouTubeAccessToken(account: SocialAccountRow): Promise<string> {
-  const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
+  const clientId = process.env.YOUTUBE_CLIENT_ID || process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
   const clientSecret = process.env.YOUTUBE_CLIENT_SECRET
   if (!clientId || !clientSecret) {
     throw new Error("YouTube OAuth credentials not configured")
@@ -49,7 +51,7 @@ async function syncAccountAnalytics(account: SocialAccountRow): Promise<void> {
       : account.access_token
 
   const adapter = AdapterFactory.getAdapter(
-    account.platform as any,
+    account.platform as Platform,
     effectiveToken,
     account.account_id,
     account.page_id ?? undefined
@@ -60,7 +62,7 @@ async function syncAccountAnalytics(account: SocialAccountRow): Promise<void> {
   startDate.setDate(startDate.getDate() - 90)
 
   const analytics = await adapter.getAnalytics({
-    platform: account.platform as any,
+    platform: account.platform as Platform,
     accountId: account.account_id,
     startDate,
     endDate,
@@ -107,15 +109,16 @@ async function syncAccountAnalytics(account: SocialAccountRow): Promise<void> {
     try {
       const pagePosts = await adapter.fetchPagePosts()
       for (const post of pagePosts) {
+        if (!post.externalId) continue
         const rows = await query<{ id: string }>(
           `INSERT INTO posts
              (user_id, platform, account_ids, content, status, external_id, published_at, created_at, updated_at)
            VALUES ($1, $2, ARRAY[$3]::text[], $4, 'published', $5, $6, NOW(), NOW())
-           ON CONFLICT (external_id) DO UPDATE SET
-             content     = EXCLUDED.content,
+           ON CONFLICT (external_id) WHERE external_id IS NOT NULL
+           DO UPDATE SET
+             content      = EXCLUDED.content,
              published_at = EXCLUDED.published_at,
-             updated_at  = NOW()
-           WHERE posts.external_id IS NOT NULL
+             updated_at   = NOW()
            RETURNING id`,
           [
             account.user_id,
@@ -170,14 +173,26 @@ export async function POST(req: NextRequest) {
   }
 
   const userId = payload.sub
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
-  const accounts = await query<SocialAccountRow>(
-    `SELECT account_id, platform, access_token, page_id, user_id
-     FROM social_accounts
-     WHERE user_id = $1
-       AND connection_status = 'connected'`,
-    [userId]
-  )
+  let body: { accountId?: string } = {}
+  try { body = await req.json() } catch {}
+
+  const accounts = body.accountId
+    ? await query<SocialAccountRow>(
+        `SELECT account_id, platform, access_token, page_id, user_id
+         FROM social_accounts
+         WHERE user_id = $1 AND account_id = $2
+           AND connection_status = 'connected'`,
+        [userId, body.accountId]
+      )
+    : await query<SocialAccountRow>(
+        `SELECT account_id, platform, access_token, page_id, user_id
+         FROM social_accounts
+         WHERE user_id = $1
+           AND connection_status = 'connected'`,
+        [userId]
+      )
 
   let synced = 0
   let failed = 0
@@ -196,6 +211,18 @@ export async function POST(req: NextRequest) {
       }
     })
   )
+
+  const platforms = Array.from(new Set(accounts.map((a) => a.platform)))
+  const ranges = ["7d", "30d", "90d"]
+  const keysToDelete: string[] = [
+    `accounts:${userId}`,
+    ...ranges.map((r) => `analytics:${userId}:${r}:all`),
+    ...ranges.map((r) => `analytics:growth:${userId}:${r}`),
+    ...ranges.map((r) => `analytics:best-times:${userId}:${r}`),
+    ...ranges.map((r) => `analytics:content-types:${userId}:${r}`),
+    ...platforms.flatMap((p) => ranges.map((r) => `analytics:${userId}:${r}:${p}`)),
+  ]
+  await Promise.all(keysToDelete.map((k) => redisCache.delete(k)))
 
   return NextResponse.json({
     synced,

@@ -1,12 +1,12 @@
 import { google } from "googleapis"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message } from "@/types/social"
-import { ISocialPlatformAdapter } from "./ISocialPlatformAdapter"
-import type { FacebookPagePost } from "./FacebookAdapter"
+import { ISocialPlatformAdapter } from "./iSocialPlatformAdapter"
+import type { FacebookPagePost } from "./facebookAdapter"
 
 const YOUTUBE_UPLOAD_BASE = "https://www.googleapis.com/upload/youtube/v3"
 
 function makeAuth(token: string) {
-  const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
+  const clientId = process.env.YOUTUBE_CLIENT_ID || process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
   const clientSecret = process.env.YOUTUBE_CLIENT_SECRET
   const auth = clientId && clientSecret
     ? new google.auth.OAuth2(clientId, clientSecret)
@@ -344,9 +344,29 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
     return []
   }
 
-  async replyToComment(_commentId: string, _content: string): Promise<void> {}
+  async replyToComment(commentId: string, content: string): Promise<void> {
+    const auth = makeAuth(this.accessToken)
+    const youtube = google.youtube({ version: "v3", auth })
+    await youtube.comments.insert({
+      part: ["snippet"],
+      requestBody: {
+        snippet: {
+          parentId: commentId,
+          textOriginal: content,
+        },
+      },
+    })
+  }
 
   async sendMessage(_recipientId: string, _content: string): Promise<void> {}
 
-  async disconnect(): Promise<void> {}
+  async disconnect(): Promise<void> {
+    try {
+      await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(this.accessToken)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      })
+    } catch {}
+    this.accessToken = ""
+  }
 }

@@ -24,23 +24,22 @@ export function sanitiseSegment(segment: string): string {
 }
 
 export function buildBlobPath(
-  userFullName: string,
+  userId: string,
   platform: string,
   filename: string
 ): string {
-  const safeName = sanitiseSegment(userFullName)
   const safePlatform = sanitiseSegment(platform)
   const lastDot = filename.lastIndexOf(".")
   const stem = lastDot > 0 ? filename.slice(0, lastDot) : filename
   const ext = lastDot > 0 ? filename.slice(lastDot) : ""
   const safeFilename = sanitiseSegment(stem) + ext.toLowerCase()
-  return `storage/${safeName}/${safePlatform}/${safeFilename}`
+  return `storage/${userId}/${safePlatform}/${safeFilename}`
 }
 
-export function extractNameFromPath(blobPath: string): string | null {
+export function extractUserIdFromPath(blobPath: string): string | null {
   const parts = blobPath.split("/")
   if (parts.length < 4 || parts[0] !== "storage") return null
-  return parts[1].replace(/_/g, " ")
+  return parts[1]
 }
 
 let _containerClient: ContainerClient | null = null
@@ -155,15 +154,14 @@ export interface BlobInfo {
 }
 
 export async function listUserBlobs(
-  userFullName: string,
+  userId: string,
   platform?: string
 ): Promise<BlobInfo[]> {
   await ensureContainer()
 
-  const safeName = sanitiseSegment(userFullName)
   const prefix = platform
-    ? `storage/${safeName}/${sanitiseSegment(platform)}/`
-    : `storage/${safeName}/`
+    ? `storage/${userId}/${sanitiseSegment(platform)}/`
+    : `storage/${userId}/`
 
   const client = getContainerClient()
   const results: BlobInfo[] = []

@@ -1,5 +1,5 @@
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message } from "@/types/social"
-import type { FacebookPagePost } from "./FacebookAdapter"
+import type { FacebookPagePost } from "./facebookAdapter"
 
 export interface ISocialPlatformAdapter {
   fetchProfile(): Promise<Profile>

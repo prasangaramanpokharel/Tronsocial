@@ -10,7 +10,7 @@ const faqs = [
   },
   {
     q: "Which social media platforms do you support?",
-    a: "We currently support Instagram, TikTok, YouTube, and Facebook. Twitter/X and LinkedIn support are on our roadmap for Q2 2026.",
+    a: "We currently support Instagram, TikTok, YouTube, and Facebook. Twitter/X and LinkedIn support are coming soon.",
   },
   {
     q: "Does native scheduling work on all platforms?",

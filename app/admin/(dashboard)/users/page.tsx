@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from "react"
 import Image from "next/image"
 import { AlertCircle, Search, ChevronDown, KeyRound, X } from "lucide-react"
-import { useDebounce } from "@/hooks/use-debounce"
+import { useDebounce } from "@/hooks/useDebounce"
 
 interface AdminUser {
   id: string
@@ -172,12 +172,14 @@ function UserRow({
   onRoleChange,
   onPlanChange,
   onResetPassword,
+  onError,
 }: {
   user: AdminUser
   plans: PlanOption[]
   onRoleChange: (id: string, role: string) => void
   onPlanChange: (id: string, sub: AdminUser["subscription"]) => void
   onResetPassword: (user: AdminUser) => void
+  onError: (msg: string) => void
 }) {
   const [roleOpen, setRoleOpen] = useState(false)
   const [planOpen, setPlanOpen] = useState(false)
@@ -195,7 +197,7 @@ function UserRow({
       })
       onRoleChange(user.id, role)
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to change role")
+      onError(err instanceof Error ? err.message : "Failed to change role")
     } finally {
       setSaving(false)
     }
@@ -213,7 +215,7 @@ function UserRow({
       const matched = planId ? (plans.find((p) => p.id === planId) ?? null) : null
       onPlanChange(user.id, matched ? { id: matched.id, name: matched.name, price: matched.price } : null)
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to change plan")
+      onError(err instanceof Error ? err.message : "Failed to change plan")
     } finally {
       setSaving(false)
     }
@@ -417,6 +419,7 @@ export default function AdminUsersPage() {
               onRoleChange={handleRoleChange}
               onPlanChange={handlePlanChange}
               onResetPassword={setResetTarget}
+              onError={setError}
             />
           ))}
         </div>

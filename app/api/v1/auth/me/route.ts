@@ -28,8 +28,7 @@ export async function GET(request: NextRequest) {
       avatarUrl: user.avatar_url,
       role: user.role,
     })
-  } catch (err) {
-    console.error("[me] error:", err)
+  } catch {
     return NextResponse.json({ message: "Internal server error" }, { status: 500 })
   }
 }
@@ -95,8 +94,7 @@ export async function PATCH(request: NextRequest) {
     })
 
     return response
-  } catch (err) {
-    console.error("[me PATCH] error:", err)
+  } catch {
     return NextResponse.json({ message: "An unexpected error occurred. Please try again." }, { status: 500 })
   }
 }

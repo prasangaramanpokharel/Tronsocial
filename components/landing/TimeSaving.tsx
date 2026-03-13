@@ -20,7 +20,6 @@ export default function TimeSaving() {
     <section className="bg-[#dce8f5] py-24 px-4">
       <div className="max-w-6xl mx-auto">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
-          {/* Left */}
           <div>
             <p className="text-xs uppercase tracking-widest text-blue-500 font-semibold mb-3">
               Time saving
@@ -45,7 +44,6 @@ export default function TimeSaving() {
             </ul>
           </div>
 
-          {/* Right — stats cards */}
           <div className="grid grid-cols-1 gap-4">
             {stats.map((s, i) => (
               <div
@@ -59,7 +57,6 @@ export default function TimeSaving() {
               </div>
             ))}
 
-            {/* Visual card */}
             <div className="p-5 rounded-2xl border border-blue-200/60 bg-white/50 backdrop-blur-sm">
               <div className="flex items-center justify-between mb-4">
                 <span className="text-xs font-semibold text-gray-500">Weekly content output</span>

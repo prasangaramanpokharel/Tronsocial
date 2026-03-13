@@ -3,6 +3,7 @@ import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 import { AdapterFactory } from "@/services/api/adapters"
 import type { Platform } from "@/types/social"
+import { redisCache } from "@/lib/upstash/upstash"
 
 async function refreshYouTubeToken(refreshToken: string): Promise<string | null> {
   const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
@@ -28,6 +29,9 @@ function rangeToInterval(range: string): string {
   return "7 days"
 }
 
+const VALID_PLATFORMS = ["all", "facebook", "instagram", "tiktok", "youtube"] as const
+type PlatformFilter = (typeof VALID_PLATFORMS)[number]
+
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)
   const payload = token ? await verifyToken(token) : null
@@ -36,9 +40,15 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const range = searchParams.get("range") || "7d"
   const rawPlatform = searchParams.get("platform") || "all"
-  const VALID_PLATFORMS = ["all", "facebook", "instagram", "tiktok", "youtube"]
-  const platformFilter = VALID_PLATFORMS.includes(rawPlatform) ? rawPlatform : "all"
+  const platformFilter: PlatformFilter = (VALID_PLATFORMS as readonly string[]).includes(rawPlatform)
+    ? (rawPlatform as PlatformFilter)
+    : "all"
   const interval = rangeToInterval(range)
+  const cacheKey = `analytics:${payload.sub}:${range}:${platformFilter}`
+
+  const result = await redisCache.cache(cacheKey, 120, async () => {
+  const platformClause = platformFilter !== "all" ? `AND sa.platform = $2` : ""
+  const platformParam = platformFilter !== "all" ? [payload.sub, platformFilter] : [payload.sub]
 
   const aggRows = await query<{
     total_likes: string
@@ -65,12 +75,12 @@ export async function GET(request: NextRequest) {
        WHERE account_id IN (
          SELECT sa.account_id FROM social_accounts sa
          WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
-         ${platformFilter !== "all" ? `AND sa.platform = '${platformFilter}'` : ""}
+         ${platformClause}
        )
        AND date >= CURRENT_DATE - INTERVAL '${interval}'
        ORDER BY account_id, date DESC
      ) latest`,
-    [payload.sub]
+    platformParam
   )
 
   const agg = aggRows[0]
@@ -81,8 +91,8 @@ export async function GET(request: NextRequest) {
       `SELECT COALESCE(SUM(followers_count), 0) AS followers_count
        FROM social_accounts
        WHERE user_id = $1 AND connection_status = 'connected'
-       ${platformFilter !== "all" ? `AND platform = '${platformFilter}'` : ""}`,
-      [payload.sub]
+       ${platformFilter !== "all" ? `AND platform = $2` : ""}`,
+      platformParam
     )
     totalFollowers = parseInt(fallback[0]?.followers_count ?? "0", 10)
   }
@@ -112,13 +122,13 @@ export async function GET(request: NextRequest) {
        WHERE account_id IN (
          SELECT sa.account_id FROM social_accounts sa
          WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
-         ${platformFilter !== "all" ? `AND sa.platform = '${platformFilter}'` : ""}
+         ${platformClause}
        )
        AND date >= CURRENT_DATE - INTERVAL '${interval}' * 2
        AND date < CURRENT_DATE - INTERVAL '${interval}'
        ORDER BY account_id, date DESC
      ) latest`,
-    [payload.sub]
+    platformParam
   )
   const prevAgg = prevAggRows[0]
 
@@ -176,31 +186,21 @@ export async function GET(request: NextRequest) {
         LIMIT 1
       ) latest ON true
       WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
-      ${platformFilter !== "all" ? `AND sa.platform = '${platformFilter}'` : ""}
+      ${platformFilter !== "all" ? `AND sa.platform = $2` : ""}
       GROUP BY sa.platform`,
-    [payload.sub]
+    platformParam
   )
 
   const platformStats = platformStatsRows.map((row) => {
     const analyticsFollowers = parseInt(row.followers, 10)
-    const followers =
-      analyticsFollowers > 0 ? analyticsFollowers : parseInt(row.sa_followers, 10)
+    const followers = analyticsFollowers > 0 ? analyticsFollowers : parseInt(row.sa_followers, 10)
     const totalInteractions =
-      parseInt(row.total_likes, 10) +
-      parseInt(row.total_comments, 10) +
-      parseInt(row.total_shares, 10)
+      parseInt(row.total_likes, 10) + parseInt(row.total_comments, 10) + parseInt(row.total_shares, 10)
     const views = parseInt(row.total_views, 10)
     const reach = parseInt(row.total_reach, 10)
     const base = views > 0 ? views : reach
-    const engagement =
-      base > 0 ? Math.round((totalInteractions / base) * 100 * 10) / 10 : 0
-    return {
-      platform: row.platform,
-      followers,
-      engagement,
-      reach,
-      views,
-    }
+    const engagement = base > 0 ? Math.round((totalInteractions / base) * 100 * 10) / 10 : 0
+    return { platform: row.platform, followers, engagement, reach, views }
   })
 
   const allPostsRows = await query<{
@@ -228,10 +228,14 @@ export async function GET(request: NextRequest) {
      LEFT JOIN post_stats ps ON ps.post_id = p.id
      WHERE p.user_id = $1
        AND p.status = 'published'
-       ${platformFilter !== "all" ? `AND p.platform = '${platformFilter}'` : ""}
+       AND p.platform IN (
+         SELECT DISTINCT sa.platform FROM social_accounts sa
+         WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
+       )
+       ${platformFilter !== "all" ? `AND p.platform = $2` : ""}
      GROUP BY p.id
      ORDER BY p.published_at DESC NULLS LAST, p.created_at DESC`,
-    [payload.sub]
+    platformParam
   )
 
   interface PostItem {
@@ -269,8 +273,8 @@ export async function GET(request: NextRequest) {
     `SELECT account_id, platform, access_token, page_id
      FROM social_accounts
      WHERE user_id = $1 AND connection_status = 'connected'
-     ${platformFilter !== "all" ? `AND platform = '${platformFilter}'` : ""}`,
-    [payload.sub]
+     ${platformFilter !== "all" ? `AND platform = $2` : ""}`,
+    platformParam
   )
 
   const livePostsByExternalId = new Map<string, {
@@ -307,8 +311,7 @@ export async function GET(request: NextRequest) {
           platform: account.platform,
         })
       }
-    } catch {
-    }
+    } catch {}
   }
 
   if (allPosts.length === 0) {
@@ -335,23 +338,60 @@ export async function GET(request: NextRequest) {
       if (hasStats) continue
       const dbRow = allPostsRows.find((r) => r.id === post.id)
       const extId = dbRow?.external_id
-      if (!extId) continue
-      const live = livePostsByExternalId.get(extId)
-      if (!live) continue
-      post.likes = live.reactions
-      post.comments = live.comments
-      post.shares = live.shares
-      post.reach = live.reach
-      post.impressions = live.impressions
+      if (extId) {
+        const live = livePostsByExternalId.get(extId)
+        if (live) {
+          post.likes = live.reactions
+          post.comments = live.comments
+          post.shares = live.shares
+          post.reach = live.reach
+          post.impressions = live.impressions
+        }
+      } else {
+        const normalize = (s: string) => s.trim().toLowerCase().slice(0, 80)
+        const postSnippet = normalize(post.content)
+        for (const [, lp] of livePostsByExternalId) {
+          if (lp.platform !== post.platform) continue
+          if (normalize(lp.message) === postSnippet) {
+            post.likes = lp.reactions
+            post.comments = lp.comments
+            post.shares = lp.shares
+            post.reach = lp.reach
+            post.impressions = lp.impressions
+            break
+          }
+        }
+      }
     }
+
+    for (const [externalId, lp] of livePostsByExternalId) {
+      const alreadyPresent = allPostsRows.some((r) => r.external_id === externalId)
+      if (alreadyPresent) continue
+      const normalize = (s: string) => s.trim().toLowerCase().slice(0, 80)
+      const liveSnippet = normalize(lp.message)
+      const matchedByContent = allPosts.some(
+        (p) => p.platform === lp.platform && normalize(p.content) === liveSnippet
+      )
+      if (matchedByContent) continue
+      allPosts.push({
+        id: externalId,
+        content: lp.message,
+        platform: lp.platform,
+        publishedAt: lp.createdTime,
+        mediaUrls: lp.fullPicture ? [lp.fullPicture] : [],
+        likes: lp.reactions,
+        comments: lp.comments,
+        shares: lp.shares,
+        reach: lp.reach,
+        impressions: lp.impressions,
+      })
+    }
+    allPosts.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
   }
 
   const metricsAreEmpty =
-    metrics.likes === 0 &&
-    metrics.comments === 0 &&
-    metrics.shares === 0 &&
-    metrics.reach === 0 &&
-    metrics.impressions === 0
+    metrics.likes === 0 && metrics.comments === 0 && metrics.shares === 0 &&
+    metrics.reach === 0 && metrics.impressions === 0
 
   if (metricsAreEmpty && allPosts.length > 0) {
     for (const post of allPosts) {
@@ -413,20 +453,19 @@ export async function GET(request: NextRequest) {
      FROM account_analytics aa
      JOIN social_accounts sa ON sa.account_id = aa.account_id
      WHERE sa.user_id = $1
+       AND sa.connection_status = 'connected'
        AND aa.date >= CURRENT_DATE - INTERVAL '${interval}'
-       ${platformFilter !== "all" ? `AND sa.platform = '${platformFilter}'` : ""}
+       ${platformFilter !== "all" ? `AND sa.platform = $2` : ""}
      GROUP BY aa.date, sa.platform
      ORDER BY aa.date ASC`,
-    [payload.sub]
+    platformParam
   )
 
   const trendsMap: Record<string, Record<string, number>> = {}
   for (const row of trendsRows) {
     if (!trendsMap[row.date]) trendsMap[row.date] = {}
     const engagement =
-      parseInt(row.total_likes, 10) +
-      parseInt(row.total_comments, 10) +
-      parseInt(row.total_shares, 10)
+      parseInt(row.total_likes, 10) + parseInt(row.total_comments, 10) + parseInt(row.total_shares, 10)
     const views = parseInt(row.total_views, 10)
     trendsMap[row.date][row.platform] = views > 0 ? views : engagement
   }
@@ -439,5 +478,8 @@ export async function GET(request: NextRequest) {
     youtube: vals.youtube || 0,
   }))
 
-  return NextResponse.json({ metrics, platformStats, topPosts, allPosts, trends })
+  return { metrics, platformStats, topPosts, allPosts, trends }
+  })
+
+  return NextResponse.json(result)
 }

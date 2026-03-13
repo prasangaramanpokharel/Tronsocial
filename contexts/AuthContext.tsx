@@ -43,10 +43,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
     })
-    let data: any = {}
-    try { data = await res.json() } catch { /* empty body */ }
+    let data: { message?: string; user?: User } = {}
+    try { data = await res.json() } catch { }
     if (!res.ok) throw new Error(data.message || "Login failed")
-    setAuthState({ user: data.user, isAuthenticated: true, isLoading: false })
+    setAuthState({ user: data.user ?? null, isAuthenticated: true, isLoading: false })
   }
 
   const signUp = async (email: string, password: string, name: string) => {
@@ -55,15 +55,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, email, password }),
     })
-    let data: any = {}
-    try { data = await res.json() } catch { /* empty body */ }
+    let data: { message?: string; user?: User } = {}
+    try { data = await res.json() } catch { }
     if (!res.ok) throw new Error(data.message || "Registration failed")
-    setAuthState({ user: data.user, isAuthenticated: true, isLoading: false })
+    setAuthState({ user: data.user ?? null, isAuthenticated: true, isLoading: false })
   }
 
   const logout = async () => {
     await fetch("/api/v1/auth/logout", { method: "POST" })
-    try { localStorage.removeItem("connectedAccounts") } catch (_) { }
+    try { localStorage.removeItem("connectedAccounts") } catch { }
     setAuthState({ user: null, isAuthenticated: false, isLoading: false })
   }
 

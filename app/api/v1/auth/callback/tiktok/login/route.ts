@@ -8,7 +8,7 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const errorDescription = searchParams.get("error_description")
-  const appUrl = `${request.nextUrl.protocol}//${request.nextUrl.host}`
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL!
 
   if (error) {
     return NextResponse.redirect(
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const redirectUri = `${appUrl}/api/v1/auth/callback/tiktok/login`
+    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/tiktok/login`
 
     const tokenRes = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
       method: "POST",

@@ -1,8 +1,12 @@
-import { ISocialPlatformAdapter } from "./ISocialPlatformAdapter"
+import { ISocialPlatformAdapter } from "./iSocialPlatformAdapter"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message } from "@/types/social"
-import type { FacebookPagePost } from "./FacebookAdapter"
+import type { FacebookPagePost } from "./facebookAdapter"
 
 const TIKTOK_API_BASE = "https://open.tiktokapis.com/v2"
+const MIN_CHUNK_SIZE = 5 * 1024 * 1024
+const MAX_CHUNK_SIZE = 64 * 1024 * 1024
+const POLL_INTERVAL_MS = 3000
+const POLL_MAX_ATTEMPTS = 40
 
 interface TikTokCreatorInfo {
   privacy_level_options: string[]
@@ -20,6 +24,27 @@ interface TikTokPostStatus {
   downloaded_bytes?: number
 }
 
+function resolveUrl(url: string): string {
+  return url.startsWith("/") ? `${process.env.NEXT_PUBLIC_APP_URL}${url}` : url
+}
+
+function calcChunkPlan(totalSize: number): { chunkSize: number; totalChunkCount: number } {
+  if (totalSize <= MIN_CHUNK_SIZE) {
+    return { chunkSize: totalSize, totalChunkCount: 1 }
+  }
+  const chunkSize = Math.min(MAX_CHUNK_SIZE, Math.max(MIN_CHUNK_SIZE, 10 * 1024 * 1024))
+  const totalChunkCount = Math.floor(totalSize / chunkSize)
+  return { chunkSize, totalChunkCount: Math.max(1, totalChunkCount) }
+}
+
+function isVideoUrl(url: string): boolean {
+  return /\.(mp4|mov|webm|avi|mkv)(\?|$)/i.test(url)
+}
+
+function isImageUrl(url: string): boolean {
+  return /\.(jpg|jpeg|png|webp)(\?|$)/i.test(url)
+}
+
 export class TikTokAdapter implements ISocialPlatformAdapter {
   private accessToken: string
   private accountId: string
@@ -31,17 +56,14 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
 
   async fetchProfile(): Promise<Profile> {
     const fields = "open_id,union_id,display_name,avatar_url,follower_count,following_count,likes_count,video_count"
-    const response = await fetch(
+    const res = await fetch(
       `${TIKTOK_API_BASE}/user/info/?fields=${fields}`,
-      {
-        headers: { Authorization: `Bearer ${this.accessToken}` },
-      }
+      { headers: { Authorization: `Bearer ${this.accessToken}` } }
     )
-    const data = await response.json()
+    const data = await res.json()
     if (data.error && data.error.code !== "ok") {
       throw new Error(data.error.message || "Failed to fetch TikTok profile")
     }
-
     const user = data.data?.user
     return {
       id: user?.open_id || this.accountId,
@@ -71,9 +93,57 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     return data.data as TikTokCreatorInfo
   }
 
-  async pollPostStatus(publishId: string, maxAttempts = 20): Promise<TikTokPostStatus> {
-    const POLL_INTERVAL_MS = 3000
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+  private async fetchMediaBuffer(url: string): Promise<{ buffer: Buffer; mimeType: string; size: number }> {
+    const res = await fetch(resolveUrl(url))
+    if (!res.ok) throw new Error(`Failed to fetch media: ${res.status}`)
+    const arrayBuffer = await res.arrayBuffer()
+    const buffer = Buffer.from(arrayBuffer)
+    const contentType = res.headers.get("content-type") || "video/mp4"
+    const mimeType = contentType.split(";")[0].trim()
+    return { buffer, mimeType, size: buffer.byteLength }
+  }
+
+  private async uploadChunked(
+    uploadUrl: string,
+    buffer: Buffer,
+    mimeType: string,
+    chunkSize: number,
+    totalChunkCount: number
+  ): Promise<void> {
+    const totalSize = buffer.byteLength
+
+    for (let i = 0; i < totalChunkCount; i++) {
+      const start = i * chunkSize
+      const end = i === totalChunkCount - 1 ? totalSize : start + chunkSize
+      const chunk = new Uint8Array(buffer.buffer, buffer.byteOffset + start, end - start)
+      const isLast = i === totalChunkCount - 1
+
+      const res = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: {
+          "Content-Type": mimeType,
+          "Content-Length": String(chunk.byteLength),
+          "Content-Range": `bytes ${start}-${end - 1}/${totalSize}`,
+        },
+        body: chunk as BodyInit,
+      })
+
+      if (isLast) {
+        if (res.status !== 201) {
+          const body = await res.text().catch(() => "")
+          throw new Error(`TikTok final chunk failed (${res.status}): ${body}`)
+        }
+      } else {
+        if (res.status !== 206) {
+          const body = await res.text().catch(() => "")
+          throw new Error(`TikTok chunk ${i + 1}/${totalChunkCount} failed (${res.status}): ${body}`)
+        }
+      }
+    }
+  }
+
+  private async pollPostStatus(publishId: string): Promise<TikTokPostStatus> {
+    for (let attempt = 0; attempt < POLL_MAX_ATTEMPTS; attempt++) {
       const res = await fetch(`${TIKTOK_API_BASE}/post/publish/status/fetch/`, {
         method: "POST",
         headers: {
@@ -99,30 +169,31 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     throw new Error("TikTok post status polling timed out")
   }
 
-  private isImageUrl(url: string): boolean {
-    return /\.(jpg|jpeg|png|webp|gif)(\?|$)/i.test(url)
-  }
-
   async schedulePost(post: PostData): Promise<PostResponse> {
     const mediaUrls = post.mediaUrls ?? []
-    const imageUrls = mediaUrls.filter((u) => this.isImageUrl(u))
-    const videoUrl = mediaUrls.find((u) => !this.isImageUrl(u))
+    const images = mediaUrls.filter((u) => isImageUrl(u))
+    const video = mediaUrls.find((u) => isVideoUrl(u))
 
-    if (imageUrls.length > 0 && !videoUrl) {
-      return this.schedulePhotoPost(post, imageUrls)
+    if (images.length > 0 && !video) {
+      return this.schedulePhotoPost(post, images)
     }
-
-    if (!videoUrl) {
-      throw new Error("TikTok requires at least one image or video to post")
+    if (video) {
+      return this.scheduleVideoPost(post, video)
     }
+    throw new Error("TikTok requires at least one image or video to post")
+  }
 
-    let publishId: string
+  private async scheduleVideoPost(post: PostData, videoUrl: string): Promise<PostResponse> {
+    const { buffer, mimeType, size } = await this.fetchMediaBuffer(videoUrl)
+    const { chunkSize, totalChunkCount } = calcChunkPlan(size)
+
     let usedInboxFallback = false
+    let publishId: string
+    let uploadUrl: string
 
     try {
       const creatorInfo = await this.queryCreatorInfo()
-      const privacyLevel =
-        creatorInfo.privacy_level_options?.[0] ?? "SELF_ONLY"
+      const privacyLevel = creatorInfo.privacy_level_options?.[0] ?? "SELF_ONLY"
 
       const initRes = await fetch(`${TIKTOK_API_BASE}/post/publish/video/init/`, {
         method: "POST",
@@ -132,7 +203,7 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
         },
         body: JSON.stringify({
           post_info: {
-            title: (post.content || "Posted from Vibe Social").slice(0, 150),
+            title: (post.content || "").slice(0, 150),
             privacy_level: privacyLevel,
             disable_duet: creatorInfo.duet_disabled ?? false,
             disable_comment: creatorInfo.comment_disabled ?? false,
@@ -140,8 +211,10 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
             video_cover_timestamp_ms: 1000,
           },
           source_info: {
-            source: "PULL_FROM_URL",
-            video_url: videoUrl,
+            source: "FILE_UPLOAD",
+            video_size: size,
+            chunk_size: chunkSize,
+            total_chunk_count: totalChunkCount,
           },
         }),
       })
@@ -150,8 +223,8 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
         throw new Error(initData.error.message || "Direct post init failed")
       }
       publishId = initData.data?.publish_id
-    } catch (directPostError) {
-      void directPostError
+      uploadUrl = initData.data?.upload_url
+    } catch {
       usedInboxFallback = true
 
       const inboxRes = await fetch(`${TIKTOK_API_BASE}/post/publish/inbox/video/init/`, {
@@ -162,8 +235,10 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
         },
         body: JSON.stringify({
           source_info: {
-            source: "PULL_FROM_URL",
-            video_url: videoUrl,
+            source: "FILE_UPLOAD",
+            video_size: size,
+            chunk_size: chunkSize,
+            total_chunk_count: totalChunkCount,
           },
         }),
       })
@@ -172,11 +247,14 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
         throw new Error(inboxData.error.message || "Inbox upload init failed")
       }
       publishId = inboxData.data?.publish_id
+      uploadUrl = inboxData.data?.upload_url
     }
 
-    if (!publishId) {
-      throw new Error("TikTok did not return a publish_id")
+    if (!publishId || !uploadUrl) {
+      throw new Error("TikTok did not return publish_id or upload_url")
     }
+
+    await this.uploadChunked(uploadUrl, buffer, mimeType, chunkSize, totalChunkCount)
 
     let finalStatus: TikTokPostStatus
     try {
@@ -202,9 +280,7 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
       }
     }
 
-    const externalPostId =
-      finalStatus.publicaly_available_post_id?.[0] ?? publishId
-
+    const externalPostId = finalStatus.publicaly_available_post_id?.[0] ?? publishId
     return {
       id: post.id || externalPostId,
       platform: "tiktok",
@@ -223,6 +299,7 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     }
 
     const privacyLevel = creatorInfo.privacy_level_options?.[0] ?? "SELF_ONLY"
+    const resolvedUrls = imageUrls.slice(0, 35).map(resolveUrl)
 
     const initRes = await fetch(`${TIKTOK_API_BASE}/post/publish/content/init/`, {
       method: "POST",
@@ -232,7 +309,7 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
       },
       body: JSON.stringify({
         post_info: {
-          title: (post.content || "Posted from Vibe Social").slice(0, 150),
+          title: (post.content || "").slice(0, 90),
           privacy_level: privacyLevel,
           disable_comment: creatorInfo.comment_disabled ?? false,
           auto_add_music: true,
@@ -240,7 +317,7 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
         source_info: {
           source: "PULL_FROM_URL",
           photo_cover_index: 0,
-          photo_images: imageUrls.slice(0, 35),
+          photo_images: resolvedUrls,
         },
         post_mode: "DIRECT_POST",
         media_type: "PHOTO",
@@ -252,9 +329,7 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     }
 
     const publishId: string = initData.data?.publish_id
-    if (!publishId) {
-      throw new Error("TikTok did not return a publish_id for photo post")
-    }
+    if (!publishId) throw new Error("TikTok did not return a publish_id for photo post")
 
     let finalStatus: TikTokPostStatus
     try {
@@ -319,16 +394,13 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
   async getAnalytics(params: AnalyticsParams): Promise<AnalyticsData> {
     try {
       const videos = await this.fetchVideos()
-
       const startMs = params.startDate.getTime()
       const endMs = params.endDate.getTime()
       const filtered = videos.filter((v) => {
         const ms = v.create_time * 1000
         return ms >= startMs && ms <= endMs
       })
-
       const source = filtered.length > 0 ? filtered : videos
-
       const totals = source.reduce(
         (acc, v) => ({
           likes:    acc.likes    + (v.like_count    || 0),
@@ -338,7 +410,6 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
         }),
         { likes: 0, comments: 0, shares: 0, views: 0 }
       )
-
       return {
         platform: "tiktok",
         period: { start: params.startDate, end: params.endDate },
@@ -361,15 +432,15 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     try {
       const videos = await this.fetchVideos()
       return videos.map((v) => ({
-        externalId:   v.id,
-        message:      v.title || "",
-        createdTime:  new Date(v.create_time * 1000).toISOString(),
-        fullPicture:  v.cover_image_url || undefined,
-        reactions:    v.like_count    || 0,
-        comments:     v.comment_count || 0,
-        shares:       v.share_count   || 0,
-        impressions:  v.view_count    || 0,
-        reach:        v.view_count    || 0,
+        externalId:  v.id,
+        message:     v.title || "",
+        createdTime: new Date(v.create_time * 1000).toISOString(),
+        fullPicture: v.cover_image_url || undefined,
+        reactions:   v.like_count    || 0,
+        comments:    v.comment_count || 0,
+        shares:      v.share_count   || 0,
+        impressions: v.view_count    || 0,
+        reach:       v.view_count    || 0,
       }))
     } catch {
       return []
@@ -403,9 +474,7 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
   async disconnect(): Promise<void> {
     const clientKey = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_KEY
     const clientSecret = process.env.TIKTOK_CLIENT_SECRET
-    if (!clientKey || !clientSecret) {
-      throw new Error("TikTok credentials not configured")
-    }
+    if (!clientKey || !clientSecret) throw new Error("TikTok credentials not configured")
     const res = await fetch(`${TIKTOK_API_BASE}/oauth/revoke/`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },

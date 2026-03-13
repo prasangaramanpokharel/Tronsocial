@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { verifyToken } from "@/lib/auth"
 
+export const runtime = "nodejs"
+
 const AUTH_PATHS = ["/login", "/register"]
 
 export async function middleware(request: NextRequest) {

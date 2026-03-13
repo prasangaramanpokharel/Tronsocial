@@ -1,12 +1,26 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useMemo } from "react"
 import { useRouter } from "next/navigation"
-import { useAuth } from "@/contexts/AuthContext"
+import { useAuth } from "@/contexts/authContext"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { PlatformIcon } from "@/components/icons/platform-icons"
+
+function getPasswordStrength(pw: string): { score: number; label: string; color: string } {
+  if (pw.length === 0) return { score: 0, label: "", color: "" }
+  let score = 0
+  if (pw.length >= 8) score++
+  if (pw.length >= 12) score++
+  if (/[A-Z]/.test(pw)) score++
+  if (/[0-9]/.test(pw)) score++
+  if (/[^A-Za-z0-9]/.test(pw)) score++
+  if (score <= 1) return { score, label: "Weak", color: "bg-red-500" }
+  if (score <= 2) return { score, label: "Fair", color: "bg-orange-500" }
+  if (score <= 3) return { score, label: "Good", color: "bg-yellow-500" }
+  return { score, label: "Strong", color: "bg-green-500" }
+}
 
 export function RegisterForm() {
   const router = useRouter()
@@ -14,8 +28,11 @@ export function RegisterForm() {
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
+
+  const strength = useMemo(() => getPasswordStrength(password), [password])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -24,10 +41,15 @@ export function RegisterForm() {
       setError("Password must be at least 8 characters")
       return
     }
+    if (password !== confirmPassword) {
+      setError("Passwords do not match")
+      return
+    }
     setLoading(true)
     try {
       await signUp(email, password, name)
       router.push("/dashboard")
+      router.refresh()
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to create account")
     } finally {
@@ -41,7 +63,7 @@ export function RegisterForm() {
       setError("Facebook login is not configured. Add NEXT_PUBLIC_FACEBOOK_APP_ID to .env")
       return
     }
-    const redirectUri = `${window.location.origin}/api/v1/auth/callback/facebook/login`
+    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/facebook/login`
     const scope = "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,pages_read_user_content,pages_manage_engagement,read_insights,pages_messaging,business_management"
     const state = crypto.randomUUID()
     sessionStorage.setItem("fb_oauth_state", state)
@@ -54,7 +76,7 @@ export function RegisterForm() {
       setError("TikTok login is not configured. Add NEXT_PUBLIC_TIKTOK_CLIENT_KEY to .env")
       return
     }
-    const redirectUri = `${window.location.origin}/api/v1/auth/callback/tiktok/login`
+    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/tiktok/login`
     const scope = "user.info.basic,user.info.stats,video.list,video.publish,video.upload"
     const state = crypto.randomUUID()
     sessionStorage.setItem("tiktok_oauth_state", state)
@@ -67,7 +89,7 @@ export function RegisterForm() {
       setError("Instagram login is not configured. Add NEXT_PUBLIC_FACEBOOK_APP_ID to .env")
       return
     }
-    const redirectUri = `${window.location.origin}/api/v1/auth/callback/instagram/login`
+    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/instagram/login`
     const scope = "pages_show_list,pages_read_engagement,pages_read_user_content,pages_manage_metadata,instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights,instagram_manage_messages,business_management"
     const state = crypto.randomUUID()
     sessionStorage.setItem("ig_oauth_state", state)
@@ -80,7 +102,7 @@ export function RegisterForm() {
       setError("YouTube login is not configured. Add NEXT_PUBLIC_YOUTUBE_CLIENT_ID to .env")
       return
     }
-    const redirectUri = `${window.location.origin}/api/v1/auth/callback/youtube/login`
+    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/youtube/login`
     const scope = [
       "openid",
       "email",
@@ -192,6 +214,33 @@ export function RegisterForm() {
             placeholder="Min. 8 characters"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            required
+            autoComplete="new-password"
+          />
+          {password.length > 0 && (
+            <div className="space-y-1">
+              <div className="flex gap-1 h-1">
+                {[1, 2, 3, 4].map((i) => (
+                  <div
+                    key={i}
+                    className={`flex-1 rounded-full transition-all ${
+                      strength.score >= i ? strength.color : "bg-muted"
+                    }`}
+                  />
+                ))}
+              </div>
+              <p className="text-[11px] text-muted-foreground">{strength.label}</p>
+            </div>
+          )}
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="confirm-password">Confirm password</Label>
+          <Input
+            id="confirm-password"
+            type="password"
+            placeholder="Repeat password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
             required
             autoComplete="new-password"
           />

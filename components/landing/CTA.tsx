@@ -29,7 +29,7 @@ export default function CTA({ creatorCount }: { creatorCount?: number }) {
               Join {label} creators who are saving hours every week with SMMAssistant. Free forever, no credit card required.
             </p>
             <Link
-              href="/dashboard"
+              href="/register"
               className="inline-flex items-center gap-2 bg-white text-blue-700 font-semibold px-7 py-3.5 rounded-full hover:bg-blue-50 transition-colors text-sm shadow-xl"
             >
               Create your free account

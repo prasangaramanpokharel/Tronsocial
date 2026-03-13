@@ -35,7 +35,6 @@ export function YouTubeOptions({
             value={tagInput}
             onChange={(e) => onTagInputChange(e.target.value)}
             onKeyDown={onTagKeyDown}
-            onBlur={onAddTag}
             placeholder="Add a tag and press Enter"
             className="flex-1 h-8 text-sm"
           />

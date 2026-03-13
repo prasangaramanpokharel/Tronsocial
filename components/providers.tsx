@@ -1,9 +1,9 @@
 "use client"
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { ThemeProvider } from "@/components/theme-provider"
-import { AuthProvider } from "@/contexts/AuthContext"
-import { AccountsProvider } from "@/contexts/AccountsContext"
+import { ThemeProvider } from "@/components/themeProvider"
+import { AuthProvider } from "@/contexts/authContext"
+import { AccountsProvider } from "@/contexts/accountsContext"
 import { Toaster } from "sonner"
 import { useState } from "react"
 

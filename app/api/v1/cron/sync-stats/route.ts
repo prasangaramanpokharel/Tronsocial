@@ -93,42 +93,58 @@ async function syncInstagramPostStats(post: PublishedPost): Promise<void> {
 }
 
 async function syncTikTokPostStats(post: PublishedPost): Promise<void> {
-  const TIKTOK_API_BASE = "https://open.tiktokapis.com/v1"
-
+  const fields = "id,like_count,comment_count,share_count,view_count"
   const videosRes = await fetch(
-    `${TIKTOK_API_BASE}/user/videos/?fields=id,like_count,comment_count,share_count,view_count&access_token=${post.access_token}`
+    `https://open.tiktokapis.com/v2/video/list/?fields=${fields}`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${post.access_token}`,
+        "Content-Type": "application/json; charset=UTF-8",
+      },
+      body: JSON.stringify({ max_count: 20 }),
+    }
   )
   const videosData = await videosRes.json()
-  if (videosData.error) throw new Error(videosData.error_description || "Failed to fetch TikTok videos")
-
-  const videos = videosData.data?.videos || []
-  const video = videos.find((v: { id: string }) => v.id === post.external_id)
-
-  if (video) {
-    const likes: number = (video as any).like_count ?? 0
-    const comments: number = (video as any).comment_count ?? 0
-    const shares: number = (video as any).share_count ?? 0
-    const reach: number = (video as any).view_count ?? 0
-    const impressions: number = reach
-
-    await query(
-      `INSERT INTO post_stats (post_id, account_id, platform, likes, comments, shares, reach, impressions, fetched_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
-       ON CONFLICT (post_id, account_id) DO UPDATE
-         SET likes       = EXCLUDED.likes,
-             comments    = EXCLUDED.comments,
-             shares      = EXCLUDED.shares,
-             reach       = EXCLUDED.reach,
-             impressions = EXCLUDED.impressions,
-             fetched_at  = NOW()`,
-      [post.id, post.account_id, post.platform, likes, comments, shares, reach, impressions]
-    )
+  if (videosData.error && videosData.error.code !== "ok") {
+    throw new Error(videosData.error.message || "Failed to fetch TikTok videos")
   }
+
+  const videos: Array<{ id: string; like_count?: number; comment_count?: number; share_count?: number; view_count?: number }> =
+    videosData.data?.videos || []
+  const video = videos.find((v) => v.id === post.external_id)
+  if (!video) return
+
+  const likes = video.like_count ?? 0
+  const comments = video.comment_count ?? 0
+  const shares = video.share_count ?? 0
+  const reach = video.view_count ?? 0
+
+  await query(
+    `INSERT INTO post_stats (post_id, account_id, platform, likes, comments, shares, reach, impressions, fetched_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+     ON CONFLICT (post_id, account_id) DO UPDATE
+       SET likes       = EXCLUDED.likes,
+           comments    = EXCLUDED.comments,
+           shares      = EXCLUDED.shares,
+           reach       = EXCLUDED.reach,
+           impressions = EXCLUDED.impressions,
+           fetched_at  = NOW()`,
+    [post.id, post.account_id, post.platform, likes, comments, shares, reach, reach]
+  )
 }
 
-export async function POST(req: NextRequest) {
-  const secret = req.headers.get("x-cron-secret")
-  if (!secret || secret !== process.env.CRON_SECRET) {
+function isAuthorized(req: NextRequest): boolean {
+  const secret = process.env.CRON_SECRET
+  if (!secret) return false
+  const auth = req.headers.get("authorization")
+  if (auth === `Bearer ${secret}`) return true
+  const h = req.headers.get("x-cron-secret")
+  return h === secret
+}
+
+async function handle(req: NextRequest): Promise<NextResponse> {
+  if (!isAuthorized(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
@@ -170,4 +186,12 @@ export async function POST(req: NextRequest) {
   )
 
   return NextResponse.json({ synced, failed, total: posts.length })
+}
+
+export async function GET(req: NextRequest) {
+  return handle(req)
+}
+
+export async function POST(req: NextRequest) {
+  return handle(req)
 }

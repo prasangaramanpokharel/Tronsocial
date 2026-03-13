@@ -1,4 +1,5 @@
 import type { SVGProps } from "react"
+import { useId } from "react"
 
 export function FacebookIcon(props: SVGProps<SVGSVGElement>) {
   return (
@@ -13,12 +14,13 @@ export function FacebookIcon(props: SVGProps<SVGSVGElement>) {
 }
 
 export function InstagramIcon(props: SVGProps<SVGSVGElement>) {
+  const gradientId = useId()
   return (
     <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
-      <rect width="24" height="24" rx="6" fill="url(#ig-gradient)" />
+      <rect width="24" height="24" rx="6" fill={`url(#${gradientId})`} />
       <defs>
         <radialGradient
-          id="ig-gradient"
+          id={gradientId}
           cx="30%"
           cy="107%"
           r="150%"

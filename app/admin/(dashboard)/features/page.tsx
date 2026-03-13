@@ -3,16 +3,7 @@
 import { useEffect, useState, useCallback } from "react"
 import { Plus, Pencil, Trash2, AlertCircle, X } from "lucide-react"
 import { Feature, CreateFeaturePayload, UpdateFeaturePayload } from "@/types/subscription"
-
-async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
-  const r = await fetch(url, options)
-  if (!r.ok) {
-    const body = await r.json().catch(() => ({}))
-    throw new Error(body.message ?? `HTTP ${r.status}`)
-  }
-  if (r.status === 204) return undefined as unknown as T
-  return r.json()
-}
+import { apiFetch } from "@/lib/admin-fetch"
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
@@ -145,6 +136,7 @@ export default function AdminFeaturesPage() {
   const [error, setError] = useState<string | null>(null)
   const [modal, setModal] = useState<"create" | Feature | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
+  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -162,13 +154,17 @@ export default function AdminFeaturesPage() {
   useEffect(() => { load() }, [load])
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this feature? It will be removed from all plans.")) return
+    if (deleteConfirm !== id) {
+      setDeleteConfirm(id)
+      return
+    }
+    setDeleteConfirm(null)
     setDeleting(id)
     try {
       await apiFetch(`/api/v1/admin/features/${id}`, { method: "DELETE" })
-      load()
+      await load()
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to delete")
+      setError(err instanceof Error ? err.message : "Failed to delete")
     } finally {
       setDeleting(null)
     }
@@ -231,8 +227,12 @@ export default function AdminFeaturesPage() {
                 <button
                   onClick={() => handleDelete(f.id)}
                   disabled={deleting === f.id}
-                  className="p-1.5 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors disabled:opacity-40"
-                  title="Delete"
+                  className={`p-1.5 rounded-lg transition-colors disabled:opacity-40 ${
+                    deleteConfirm === f.id
+                      ? "bg-destructive/10 text-destructive hover:bg-destructive/20"
+                      : "hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
+                  }`}
+                  title={deleteConfirm === f.id ? "Click again to confirm delete" : "Delete"}
                 >
                   <Trash2 className="size-3.5" />
                 </button>
