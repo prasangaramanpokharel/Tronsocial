@@ -85,10 +85,10 @@ export default function Hero({
       </div>
 
       <h1 className="relative z-10 text-center text-5xl sm:text-6xl md:text-7xl font-bold tracking-tight leading-[1.1] max-w-4xl px-4 text-gray-900">
-        Manage your Social Media like a Pro
+        Manage your Social Media 
         <br />
         <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-blue-500 to-sky-500">
-          posts in seconds.
+          Like a Pro
         </span>
       </h1>
 
