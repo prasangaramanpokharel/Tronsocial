@@ -53,6 +53,23 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
         const fetched: SocialAccount[] = (await res.json()).map(parseAccountDates)
         setAccounts(fetched)
         setIsLoading(false)
+
+        // Fire-and-forget: refresh stale avatar URLs + follower counts in the background.
+        // If any accounts were synced, re-fetch to pick up the fresh avatar URLs.
+        fetch("/api/v1/social/accounts/sync", { method: "POST", credentials: "include" })
+          .then((r) => r.json())
+          .then((data: { synced?: number }) => {
+            if (data.synced && data.synced > 0) {
+              fetch("/api/v1/social/accounts", { credentials: "include" })
+                .then((r) => r.ok ? r.json() : null)
+                .then((fresh: Parameters<typeof parseAccountDates>[0][] | null) => {
+                  if (fresh) setAccounts(fresh.map(parseAccountDates))
+                })
+                .catch(() => {})
+            }
+          })
+          .catch(() => {})
+
         return
       }
       clearStorage()

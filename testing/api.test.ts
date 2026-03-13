@@ -4,8 +4,10 @@ import { runAuthTests } from "./auth/auth.test"
 import { runAccountsTests } from "./social/social.test"
 import { runPostsTests } from "./posts/posts.test"
 import { runPlansTests } from "./plans/plans.test"
+import { runFeaturesTests } from "./features/features.test"
 import { runAnalyticsTests } from "./analytics/analytics.test"
 import { runInboxTests } from "./inbox/inbox.test"
+import { runFonepayDetailsTests } from "./paymentMethod/fonepayDetails"
 import { req, ok, fail } from "./helpers"
 
 async function runUnauthTests() {
@@ -48,8 +50,10 @@ async function main() {
   await runAccountsTests()
   await runPostsTests()
   await runPlansTests()
+  await runFeaturesTests()
   await runAnalyticsTests()
   await runInboxTests()
+  await runFonepayDetailsTests()
   await runUnauthTests()
   await runLogoutTest()
 

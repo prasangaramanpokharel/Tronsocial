@@ -62,6 +62,7 @@ export async function POST(request: NextRequest) {
      ON CONFLICT (account_id) DO UPDATE SET
        access_token = EXCLUDED.access_token,
        display_name = EXCLUDED.display_name,
+       avatar_url = EXCLUDED.avatar_url,
        followers_count = EXCLUDED.followers_count,
        connection_status = 'connected',
        last_synced_at = NOW()

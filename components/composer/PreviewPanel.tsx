@@ -1,5 +1,6 @@
 "use client"
 
+import { useState, useEffect } from "react"
 import { Badge } from "@/components/ui/badge"
 import Image from "next/image"
 import { MoreHorizontal, Heart, MessageCircle, Share2, ThumbsUp, Bookmark, Image as ImageIcon } from "lucide-react"
@@ -33,8 +34,16 @@ export function PreviewPanel({
   recurringFrequency,
   selectedAccountsCount,
 }: PreviewPanelProps) {
+  const [avatarError, setAvatarError] = useState(false)
+
+  useEffect(() => {
+    setAvatarError(false)
+  }, [selectedAccount?.accountId])
+
   const now = new Date()
   const timeLabel = `Today at ${now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+
+  const showAvatar = selectedAccount?.avatarUrl && !avatarError
 
   return (
     <div className="w-[380px] shrink-0 flex flex-col bg-muted/20">
@@ -87,14 +96,15 @@ export function PreviewPanel({
 
             <div className="rounded-xl border bg-background shadow-sm overflow-hidden">
               <div className="flex items-start gap-2.5 p-3.5">
-                {selectedAccount.avatarUrl ? (
+                {showAvatar ? (
                   <Image
-                    src={selectedAccount.avatarUrl}
+                    src={selectedAccount.avatarUrl!}
                     alt={selectedAccount.displayName ?? ""}
                     width={36}
                     height={36}
                     unoptimized
                     className="w-9 h-9 rounded-full shrink-0 object-cover"
+                    onError={() => setAvatarError(true)}
                   />
                 ) : (
                   <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary/40 to-primary/80 shrink-0 flex items-center justify-center text-xs font-bold text-primary-foreground">
