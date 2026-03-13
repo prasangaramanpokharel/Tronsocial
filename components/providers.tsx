@@ -1,11 +1,26 @@
 "use client"
 
+import { useCallback, useRef, useState } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { ThemeProvider } from "@/components/themeProvider"
 import { AuthProvider } from "@/contexts/authContext"
-import { AccountsProvider } from "@/contexts/accountsContext"
+import { AccountsProvider, useAccounts } from "@/contexts/accountsContext"
 import { Toaster } from "sonner"
-import { useState } from "react"
+
+function AuthProviderWithClear({ queryClient, children }: { queryClient: QueryClient; children: React.ReactNode }) {
+  const { clearAccounts } = useAccounts()
+
+  const handleLogout = useCallback(() => {
+    clearAccounts()
+    queryClient.clear()
+  }, [clearAccounts, queryClient])
+
+  return (
+    <AuthProvider onLogout={handleLogout}>
+      {children}
+    </AuthProvider>
+  )
+}
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -20,15 +35,17 @@ export function Providers({ children }: { children: React.ReactNode }) {
       })
   )
 
+  const queryClientRef = useRef(queryClient)
+
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-        <AuthProvider>
-          <AccountsProvider>
+        <AccountsProvider>
+          <AuthProviderWithClear queryClient={queryClientRef.current}>
             {children}
             <Toaster richColors position="top-right" />
-          </AccountsProvider>
-        </AuthProvider>
+          </AuthProviderWithClear>
+        </AccountsProvider>
       </ThemeProvider>
     </QueryClientProvider>
   )

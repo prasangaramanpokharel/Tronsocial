@@ -265,6 +265,47 @@ async function runPostsTests() {
   }
 }
 
+async function runPlansTests() {
+  console.log("\n\x1b[1m── Plans\x1b[0m")
+
+  const res = await req("GET", "/api/v1/plans", undefined, false)
+  if (res.status !== 200 || !Array.isArray(res.data as unknown)) {
+    fail("GET /plans → 200 array", `got ${res.status}: ${JSON.stringify(res.data)}`)
+    return
+  }
+  ok("GET /plans → 200 array")
+
+  const plans = res.data as unknown as Array<{
+    name: string
+    price: number
+    postLimit: number
+    accountLimit: number
+    features: string[]
+  }>
+
+  const free = plans.find((p) => p.name === "Free")
+  const pro  = plans.find((p) => p.name === "Pro")
+  const team = plans.find((p) => p.name === "Team")
+
+  free ? ok("Free plan exists") : fail("Free plan missing")
+  pro  ? ok("Pro plan exists")  : fail("Pro plan missing")
+  team ? ok("Team plan exists") : fail("Team plan missing")
+
+  if (pro) {
+    pro.price === 5000          ? ok("Pro price is 5000")      : fail("Pro price",        `got ${pro.price}`)
+    pro.accountLimit === 5      ? ok("Pro accountLimit is 5")  : fail("Pro accountLimit", `got ${pro.accountLimit}`)
+    pro.postLimit === 50        ? ok("Pro postLimit is 50")    : fail("Pro postLimit",    `got ${pro.postLimit}`)
+    Array.isArray(pro.features) ? ok("Pro has features array") : fail("Pro features not array")
+  }
+
+  if (team) {
+    team.price === 15000         ? ok("Team price is 15000")     : fail("Team price",        `got ${team.price}`)
+    team.accountLimit === 20     ? ok("Team accountLimit is 20") : fail("Team accountLimit", `got ${team.accountLimit}`)
+    team.postLimit === 500       ? ok("Team postLimit is 500")   : fail("Team postLimit",    `got ${team.postLimit}`)
+    Array.isArray(team.features) ? ok("Team has features array") : fail("Team features not array")
+  }
+}
+
 async function runAnalyticsTests() {
   console.log("\n\x1b[1m── Analytics\x1b[0m")
 
@@ -325,6 +366,7 @@ async function main() {
   await runAuthTests()
   await runAccountsTests()
   await runPostsTests()
+  await runPlansTests()
   await runAnalyticsTests()
   await runInboxTests()
   await runUnauthTests()

@@ -12,23 +12,18 @@ interface AccountsContextType {
   connectAccount: (credentials: ConnectionCredentials) => Promise<SocialAccount>
   isLoading: boolean
   refreshAccounts: () => Promise<void>
+  clearAccounts: () => void
 }
 
 const AccountsContext = createContext<AccountsContextType | undefined>(undefined)
 
-function dedupeByAccountId(list: SocialAccount[]): SocialAccount[] {
-  return list.reduce((acc: SocialAccount[], account) => {
-    const existingIndex = acc.findIndex((a) => a.accountId === account.accountId)
-    if (existingIndex >= 0) {
-      acc[existingIndex] = account
-    } else {
-      acc.push(account)
-    }
-    return acc
-  }, [])
-}
-
-function parseAccountDates(acc: Omit<SocialAccount, "connectedAt" | "lastSyncedAt" | "tokenExpiresAt"> & { connectedAt: string; lastSyncedAt?: string; tokenExpiresAt?: string }): SocialAccount {
+function parseAccountDates(
+  acc: Omit<SocialAccount, "connectedAt" | "lastSyncedAt" | "tokenExpiresAt"> & {
+    connectedAt: string
+    lastSyncedAt?: string
+    tokenExpiresAt?: string
+  }
+): SocialAccount {
   return {
     ...acc,
     connectedAt: new Date(acc.connectedAt),
@@ -37,32 +32,40 @@ function parseAccountDates(acc: Omit<SocialAccount, "connectedAt" | "lastSyncedA
   }
 }
 
+function clearStorage() {
+  try { localStorage.removeItem("connectedAccounts") } catch { }
+}
+
+function saveStorage(accounts: SocialAccount[]) {
+  try { localStorage.setItem("connectedAccounts", JSON.stringify(accounts)) } catch { }
+}
+
 export function AccountsProvider({ children }: { children: React.ReactNode }) {
   const [accounts, setAccounts] = useState<SocialAccount[]>([])
   const [isLoading, setIsLoading] = useState(true)
+
+  const clearAccounts = useCallback(() => {
+    clearStorage()
+    setAccounts([])
+  }, [])
 
   const refreshAccounts = useCallback(async () => {
     setIsLoading(true)
     try {
       const res = await fetch("/api/v1/social/accounts", { credentials: "include" })
       if (res.ok) {
-        const dbAccounts: SocialAccount[] = (await res.json()).map(parseAccountDates)
-        setAccounts(dbAccounts)
-        try {
-          localStorage.setItem("connectedAccounts", JSON.stringify(dbAccounts))
-        } catch { }
+        const fetched: SocialAccount[] = (await res.json()).map(parseAccountDates)
+        setAccounts(fetched)
+        saveStorage(fetched)
         setIsLoading(false)
         return
       }
-    } catch { }
-
-    try {
-      const stored = localStorage.getItem("connectedAccounts")
-      if (stored) {
-        const parsed = JSON.parse(stored).map(parseAccountDates)
-        setAccounts(dedupeByAccountId(parsed))
-      }
-    } catch { } finally {
+      clearStorage()
+      setAccounts([])
+    } catch {
+      clearStorage()
+      setAccounts([])
+    } finally {
       setIsLoading(false)
     }
   }, [])
@@ -72,42 +75,34 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
   }, [refreshAccounts])
 
   const addAccount = useCallback((account: SocialAccount) => {
-    setAccounts(prevAccounts => {
-      const accountExists = prevAccounts.some(acc => acc.accountId === account.accountId)
-      if (accountExists) return prevAccounts
-      const updatedAccounts = [...prevAccounts, account]
-      try {
-        localStorage.setItem("connectedAccounts", JSON.stringify(updatedAccounts))
-      } catch { }
-      return updatedAccounts
+    setAccounts((prev) => {
+      if (prev.some((a) => a.accountId === account.accountId)) return prev
+      const next = [...prev, account]
+      saveStorage(next)
+      return next
     })
   }, [])
 
   const removeAccount = useCallback((accountId: string) => {
-    setAccounts(prevAccounts => {
-      const updatedAccounts = prevAccounts.filter(acc => acc.accountId !== accountId)
-      try {
-        localStorage.setItem("connectedAccounts", JSON.stringify(updatedAccounts))
-      } catch { }
-      return updatedAccounts
+    setAccounts((prev) => {
+      const next = prev.filter((a) => a.accountId !== accountId)
+      saveStorage(next)
+      return next
     })
   }, [])
 
   const updateAccount = useCallback((accountId: string, patch: Partial<SocialAccount>) => {
-    setAccounts(prevAccounts => {
-      const updatedAccounts = prevAccounts.map(acc =>
-        acc.accountId === accountId ? { ...acc, ...patch } : acc
-      )
-      try {
-        localStorage.setItem("connectedAccounts", JSON.stringify(updatedAccounts))
-      } catch { }
-      return updatedAccounts
+    setAccounts((prev) => {
+      const next = prev.map((a) => (a.accountId === accountId ? { ...a, ...patch } : a))
+      saveStorage(next)
+      return next
     })
   }, [])
 
-  const getAccountsByPlatform = useCallback((platform: Platform): SocialAccount[] => {
-    return accounts.filter(acc => acc.platform === platform)
-  }, [accounts])
+  const getAccountsByPlatform = useCallback(
+    (platform: Platform) => accounts.filter((a) => a.platform === platform),
+    [accounts]
+  )
 
   const connectAccount = async (_credentials: ConnectionCredentials): Promise<SocialAccount> => {
     throw new Error("connectAccount is not implemented — use the OAuth flow instead")
@@ -124,6 +119,7 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
         connectAccount,
         isLoading,
         refreshAccounts,
+        clearAccounts,
       }}
     >
       {children}
@@ -133,8 +129,6 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
 
 export function useAccounts() {
   const context = useContext(AccountsContext)
-  if (context === undefined) {
-    throw new Error("useAccounts must be used within an AccountsProvider")
-  }
+  if (context === undefined) throw new Error("useAccounts must be used within an AccountsProvider")
   return context
 }

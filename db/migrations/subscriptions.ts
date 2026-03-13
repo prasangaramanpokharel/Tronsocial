@@ -60,10 +60,11 @@ export async function up(client: Client) {
   await client.query(`
     INSERT INTO subscriptions (name, description, price, sort_order, post_limit, scheduled_limit, account_limit)
     VALUES
-      ('Free', 'Basic plan — get started for free',       0,     1,  5,    0,    1),
-      ('Pro',  'For professionals and growing creators',  2599,  2,  500,  200,  10),
-      ('Team', 'For teams and agencies',                  6699,  3,  5000, 1000, 50)
+      ('Free', 'Basic plan — get started for free',       0,      1,  5,    0,   1),
+      ('Pro',  'For professionals and growing creators',  5000,   2,  50,   50,  5),
+      ('Team', 'For teams and agencies',                  15000,  3,  500,  200, 20)
     ON CONFLICT (name) DO UPDATE SET
+      price           = EXCLUDED.price,
       post_limit      = EXCLUDED.post_limit,
       scheduled_limit = EXCLUDED.scheduled_limit,
       account_limit   = EXCLUDED.account_limit

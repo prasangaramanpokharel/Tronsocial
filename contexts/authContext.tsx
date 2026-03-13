@@ -10,9 +10,14 @@ interface AuthContextType extends AuthState {
   refreshUser: () => Promise<void>
 }
 
+interface AuthProviderProps {
+  children: React.ReactNode
+  onLogout?: () => void
+}
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+export function AuthProvider({ children, onLogout }: AuthProviderProps) {
   const [authState, setAuthState] = useState<AuthState>({
     user: null,
     isAuthenticated: false,
@@ -63,7 +68,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     await fetch("/api/v1/auth/logout", { method: "POST" })
-    try { localStorage.removeItem("connectedAccounts") } catch { }
+    onLogout?.()
     setAuthState({ user: null, isAuthenticated: false, isLoading: false })
   }
 
