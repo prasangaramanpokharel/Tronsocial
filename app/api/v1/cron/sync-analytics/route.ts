@@ -13,7 +13,7 @@ interface AccountRow {
 async function resolveToken(account: AccountRow): Promise<string> {
   if (account.platform !== "youtube") return account.access_token
 
-  const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
+  const clientId = process.env.YOUTUBE_CLIENT_ID || process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
   const clientSecret = process.env.YOUTUBE_CLIENT_SECRET
   if (!clientId || !clientSecret) throw new Error("YouTube credentials not configured")
 

@@ -4,6 +4,7 @@ import { Platform, PostData } from "@/types/social"
 
 interface PostRow {
   id: string
+  user_id: string
   platform: Platform
   account_ids: string[]
   content: string
@@ -26,7 +27,7 @@ interface ExecuteResult {
 
 export async function executePost(postId: string): Promise<ExecuteResult> {
   const rows = await query<PostRow>(
-    `SELECT id, platform, account_ids, content, media_urls, scheduled_at
+    `SELECT id, user_id, platform, account_ids, content, media_urls, scheduled_at
      FROM posts WHERE id = $1`,
     [postId]
   )
@@ -45,11 +46,16 @@ export async function executePost(postId: string): Promise<ExecuteResult> {
     for (const accountId of accountIds) {
       const accounts = await query<AccountRow>(
         `SELECT account_id, access_token, page_id
-         FROM social_accounts WHERE account_id = $1`,
-        [accountId]
+         FROM social_accounts WHERE account_id = $1 AND user_id = $2`,
+        [accountId, row.user_id]
       )
       if (accounts.length === 0) {
-        errors.push(`Account not found: ${accountId}`)
+        const msg = `Account not found: ${accountId}`
+        errors.push(msg)
+        await query(
+          `UPDATE posts SET error_message = $1, updated_at = NOW() WHERE id = $2`,
+          [msg, postId]
+        )
         continue
       }
 
@@ -69,13 +75,22 @@ export async function executePost(postId: string): Promise<ExecuteResult> {
         content: row.content,
         mediaUrls: row.media_urls ?? [],
         scheduledAt: row.scheduled_at,
-        status: "scheduled",
+        status: "published",
         createdAt: new Date(),
         updatedAt: new Date(),
       }
 
-      const response = await adapter.schedulePost(postData)
-      lastExternalId = response.externalId
+      try {
+        const response = await adapter.schedulePost(postData)
+        lastExternalId = response.externalId
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        errors.push(msg)
+        await query(
+          `UPDATE posts SET error_message = $1, updated_at = NOW() WHERE id = $2`,
+          [msg, postId]
+        )
+      }
     }
 
     if (errors.length > 0 && accountIds.length === errors.length) {

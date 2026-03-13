@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest, signToken, comparePassword, hashPassword } from "@/lib/auth"
 import { queryOne, query } from "@/lib/db"
-import { persistUserToken } from "@/lib/storage-auth"
+import { persistUserToken } from "@/lib/storage/auth"
 
 export async function GET(request: NextRequest) {
   try {
@@ -17,7 +17,8 @@ export async function GET(request: NextRequest) {
       name: string
       avatar_url: string | null
       role: "owner" | "admin" | "member"
-    }>("SELECT id, email, name, avatar_url, role FROM users WHERE id = $1", [payload.sub])
+      created_at: string
+    }>("SELECT id, email, name, avatar_url, role, created_at FROM users WHERE id = $1", [payload.sub])
 
     if (!user) return NextResponse.json({ message: "User not found" }, { status: 404 })
 
@@ -27,6 +28,7 @@ export async function GET(request: NextRequest) {
       name: user.name,
       avatarUrl: user.avatar_url,
       role: user.role,
+      createdAt: user.created_at,
     })
   } catch {
     return NextResponse.json({ message: "Internal server error" }, { status: 500 })

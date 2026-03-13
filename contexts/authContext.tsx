@@ -13,11 +13,12 @@ interface AuthContextType extends AuthState {
 interface AuthProviderProps {
   children: React.ReactNode
   onLogout?: () => void
+  onAuthSuccess?: () => void
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
-export function AuthProvider({ children, onLogout }: AuthProviderProps) {
+export function AuthProvider({ children, onLogout, onAuthSuccess }: AuthProviderProps) {
   const [authState, setAuthState] = useState<AuthState>({
     user: null,
     isAuthenticated: false,
@@ -30,10 +31,11 @@ export function AuthProvider({ children, onLogout }: AuthProviderProps) {
 
   const checkAuth = async () => {
     try {
-      const res = await fetch("/api/v1/auth/me")
+      const res = await fetch("/api/v1/auth/me", { credentials: "include" })
       if (res.ok) {
         const user: User = await res.json()
         setAuthState({ user, isAuthenticated: true, isLoading: false })
+        onAuthSuccess?.()
       } else {
         setAuthState({ user: null, isAuthenticated: false, isLoading: false })
       }
@@ -52,6 +54,7 @@ export function AuthProvider({ children, onLogout }: AuthProviderProps) {
     try { data = await res.json() } catch { }
     if (!res.ok) throw new Error(data.message || "Login failed")
     setAuthState({ user: data.user ?? null, isAuthenticated: true, isLoading: false })
+    onAuthSuccess?.()
   }
 
   const signUp = async (email: string, password: string, name: string) => {
@@ -64,10 +67,11 @@ export function AuthProvider({ children, onLogout }: AuthProviderProps) {
     try { data = await res.json() } catch { }
     if (!res.ok) throw new Error(data.message || "Registration failed")
     setAuthState({ user: data.user ?? null, isAuthenticated: true, isLoading: false })
+    onAuthSuccess?.()
   }
 
   const logout = async () => {
-    await fetch("/api/v1/auth/logout", { method: "POST" })
+    await fetch("/api/v1/auth/logout", { method: "POST", credentials: "include" })
     onLogout?.()
     setAuthState({ user: null, isAuthenticated: false, isLoading: false })
   }

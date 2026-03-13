@@ -1,6 +1,6 @@
 "use client"
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react"
+import React, { createContext, useContext, useState, useCallback } from "react"
 import { SocialAccount, Platform, ConnectionCredentials } from "@/types/social"
 
 interface AccountsContextType {
@@ -36,10 +36,6 @@ function clearStorage() {
   try { localStorage.removeItem("connectedAccounts") } catch { }
 }
 
-function saveStorage(accounts: SocialAccount[]) {
-  try { localStorage.setItem("connectedAccounts", JSON.stringify(accounts)) } catch { }
-}
-
 export function AccountsProvider({ children }: { children: React.ReactNode }) {
   const [accounts, setAccounts] = useState<SocialAccount[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -56,7 +52,6 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
       if (res.ok) {
         const fetched: SocialAccount[] = (await res.json()).map(parseAccountDates)
         setAccounts(fetched)
-        saveStorage(fetched)
         setIsLoading(false)
         return
       }
@@ -70,33 +65,23 @@ export function AccountsProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  useEffect(() => {
-    refreshAccounts()
-  }, [refreshAccounts])
+  // NOTE: refreshAccounts is NOT called on mount here.
+  // It is called by the auth layer (AuthProviderWithClear in providers.tsx)
+  // after the user's auth state is confirmed, to avoid a 401 race condition.
 
   const addAccount = useCallback((account: SocialAccount) => {
     setAccounts((prev) => {
       if (prev.some((a) => a.accountId === account.accountId)) return prev
-      const next = [...prev, account]
-      saveStorage(next)
-      return next
+      return [...prev, account]
     })
   }, [])
 
   const removeAccount = useCallback((accountId: string) => {
-    setAccounts((prev) => {
-      const next = prev.filter((a) => a.accountId !== accountId)
-      saveStorage(next)
-      return next
-    })
+    setAccounts((prev) => prev.filter((a) => a.accountId !== accountId))
   }, [])
 
   const updateAccount = useCallback((accountId: string, patch: Partial<SocialAccount>) => {
-    setAccounts((prev) => {
-      const next = prev.map((a) => (a.accountId === accountId ? { ...a, ...patch } : a))
-      saveStorage(next)
-      return next
-    })
+    setAccounts((prev) => prev.map((a) => (a.accountId === accountId ? { ...a, ...patch } : a)))
   }, [])
 
   const getAccountsByPlatform = useCallback(

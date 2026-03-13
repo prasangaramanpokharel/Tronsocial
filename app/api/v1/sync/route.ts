@@ -214,13 +214,13 @@ export async function POST(req: NextRequest) {
 
   const platforms = Array.from(new Set(accounts.map((a) => a.platform)))
   const ranges = ["7d", "30d", "90d"]
+  const platformKeys = ["all", ...platforms]
   const keysToDelete: string[] = [
     `accounts:${userId}`,
-    ...ranges.map((r) => `analytics:${userId}:${r}:all`),
-    ...ranges.map((r) => `analytics:growth:${userId}:${r}`),
-    ...ranges.map((r) => `analytics:best-times:${userId}:${r}`),
-    ...ranges.map((r) => `analytics:content-types:${userId}:${r}`),
-    ...platforms.flatMap((p) => ranges.map((r) => `analytics:${userId}:${r}:${p}`)),
+    ...ranges.flatMap((r) => platformKeys.map((p) => `analytics:${userId}:${r}:${p}`)),
+    ...ranges.flatMap((r) => platformKeys.map((p) => `analytics:growth:${userId}:${r}:${p}`)),
+    ...ranges.flatMap((r) => platformKeys.map((p) => `analytics:best-times:${userId}:${r}:${p}`)),
+    ...ranges.flatMap((r) => platformKeys.map((p) => `analytics:content-types:${userId}:${r}:${p}`)),
   ]
   await Promise.all(keysToDelete.map((k) => redisCache.delete(k)))
 

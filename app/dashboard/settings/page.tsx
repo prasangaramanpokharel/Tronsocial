@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { useAuth } from "@/contexts/authContext"
 import { useAccounts } from "@/contexts/accountsContext"
-import { usePlan } from "@/hooks/usePlan"
+import { usePlan } from "@/hooks/plan/plan"
 import { Camera, PlugZap, Check, Crown, Users } from "lucide-react"
 import Link from "next/link"
 
@@ -513,7 +513,7 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between">
               <span className="text-sm">Member since</span>
               <span className="font-semibold text-sm">
-                {user ? new Date((user as { createdAt?: string }).createdAt ?? Date.now()).toLocaleDateString() : "—"}
+                {user ? new Date(user.createdAt ?? Date.now()).toLocaleDateString() : "—"}
               </span>
             </div>
           </CardContent>

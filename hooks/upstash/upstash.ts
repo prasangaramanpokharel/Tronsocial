@@ -82,28 +82,37 @@ export function useAnalytics(range: string, platform: string) {
   )
 
   const growth = useSWR<GrowthData>(
-    `/api/v1/analytics/growth?range=${range}`,
+    `/api/v1/analytics/growth?range=${range}&platform=${platform}`,
     fetcher,
     SWR_OPTIONS
   )
 
   const bestTimes = useSWR<BestTimesData>(
-    `/api/v1/analytics/best-times?range=${range}`,
+    `/api/v1/analytics/best-times?range=${range}&platform=${platform}`,
     fetcher,
     SWR_OPTIONS
   )
 
   const contentTypes = useSWR<ContentTypesData>(
-    `/api/v1/analytics/content-types?range=${range}`,
+    `/api/v1/analytics/content-types?range=${range}&platform=${platform}`,
     fetcher,
     SWR_OPTIONS
   )
+
+  async function mutate() {
+    await Promise.all([
+      main.mutate(),
+      growth.mutate(),
+      bestTimes.mutate(),
+      contentTypes.mutate(),
+    ])
+  }
 
   return {
     data: main.data,
     error: main.error,
     isLoading: main.isLoading,
-    mutate: main.mutate,
+    mutate,
     growthData: growth.data?.growth ?? [],
     growthLoading: growth.isLoading,
     bestTimes: bestTimes.data ?? null,

@@ -3,7 +3,7 @@ import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query, queryOne } from "@/lib/db"
 import { AdapterFactory } from "@/services/api/adapters"
 import type { PostData, PostResponse, Platform } from "@/types/social"
-import { checkPostLimit, hasFeature } from "@/lib/feature-gate"
+import { checkPostLimit, hasFeature } from "@/lib/featureGate"
 
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)
@@ -12,7 +12,8 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url)
   const status = searchParams.get("status")
-  const limit = Math.min(parseInt(searchParams.get("limit") ?? "50", 10), 300)
+  const rawLimit = parseInt(searchParams.get("limit") ?? "50", 10)
+  const limit = Math.min(Number.isNaN(rawLimit) ? 50 : rawLimit, 300)
 
   const params: (string | number)[] = [payload.sub]
   let where = "WHERE user_id = $1"
@@ -93,18 +94,20 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const firstAccount = await queryOne<{ platform: string }>(
-    "SELECT platform FROM social_accounts WHERE account_id = $1 AND user_id = $2",
-    [body.accountIds[0], payload.sub]
+  const ownedAccounts = await query<{ account_id: string; platform: string }>(
+    `SELECT account_id, platform FROM social_accounts WHERE account_id = ANY($1) AND user_id = $2`,
+    [body.accountIds, payload.sub]
   )
 
-  if (!firstAccount) return NextResponse.json({ message: "Account not found" }, { status: 404 })
+  if (ownedAccounts.length !== body.accountIds.length) {
+    return NextResponse.json({ message: "One or more accounts not found" }, { status: 404 })
+  }
 
-  const derivedPlatform = firstAccount.platform
+  const derivedPlatform = ownedAccounts[0].platform
   const status =
     body.status === "draft" ? "draft" : body.scheduledAt ? "scheduled" : "published"
 
-  const [post] = await query(
+  const [post] = await query<{ id: string; platform: string; accountIds: string[]; content: string; scheduledAt: string | null; status: string; createdAt: string }>(
     `INSERT INTO posts (user_id, platform, account_ids, content, media_urls, media_source, scheduled_at, status)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      RETURNING id, platform, account_ids AS "accountIds", content, scheduled_at AS "scheduledAt",
@@ -162,6 +165,17 @@ export async function POST(request: NextRequest) {
           error: err instanceof Error ? err.message : "Unknown error",
         })
       }
+    }
+
+    // If every publish attempt failed, mark the post as failed in the DB
+    const allFailed = results.length > 0 && results.every((r) => r.status === "failed")
+    if (allFailed) {
+      const firstError = results[0]?.error ?? "All publish attempts failed"
+      await query(
+        `UPDATE posts SET status = 'failed', error_message = $1, updated_at = NOW() WHERE id = $2`,
+        [firstError, post.id]
+      )
+      post.status = "failed"
     }
   }
 

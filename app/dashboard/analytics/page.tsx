@@ -205,7 +205,7 @@ export default function AnalyticsPage() {
   const chartLines = linesWithData.length > 0 ? linesWithData : activeLines
 
   const growthPlatforms = growthData.length > 0
-    ? Object.keys(growthData[0]).filter((k) => k !== "date")
+    ? Array.from(new Set(growthData.flatMap((row) => Object.keys(row).filter((k) => k !== "date"))))
     : connectedPlatforms
 
   return (

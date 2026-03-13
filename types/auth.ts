@@ -4,6 +4,7 @@ export interface User {
   name: string
   avatarUrl?: string
   role: "owner" | "admin" | "member"
+  createdAt?: string
 }
 
 export interface AuthState {

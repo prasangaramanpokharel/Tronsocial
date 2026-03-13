@@ -6,7 +6,7 @@ import type { Platform } from "@/types/social"
 import { redisCache } from "@/lib/upstash/upstash"
 
 async function refreshYouTubeToken(refreshToken: string): Promise<string | null> {
-  const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
+  const clientId = process.env.YOUTUBE_CLIENT_ID || process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
   const clientSecret = process.env.YOUTUBE_CLIENT_SECRET
   if (!clientId || !clientSecret) return null
   const res = await fetch("https://oauth2.googleapis.com/token", {
@@ -23,10 +23,14 @@ async function refreshYouTubeToken(refreshToken: string): Promise<string | null>
   return data.error ? null : (data.access_token as string)
 }
 
-function rangeToInterval(range: string): string {
-  if (range === "30d") return "30 days"
-  if (range === "90d") return "90 days"
-  return "7 days"
+const RANGE_DAYS_MAP: Record<string, number> = {
+  "7d":  7,
+  "30d": 30,
+  "90d": 90,
+}
+
+function rangeToDays(range: string): number {
+  return RANGE_DAYS_MAP[range] ?? RANGE_DAYS_MAP["7d"]
 }
 
 const VALID_PLATFORMS = ["all", "facebook", "instagram", "tiktok", "youtube"] as const
@@ -43,12 +47,25 @@ export async function GET(request: NextRequest) {
   const platformFilter: PlatformFilter = (VALID_PLATFORMS as readonly string[]).includes(rawPlatform)
     ? (rawPlatform as PlatformFilter)
     : "all"
-  const interval = rangeToInterval(range)
+  const days = rangeToDays(range)
   const cacheKey = `analytics:${payload.sub}:${range}:${platformFilter}`
 
   const result = await redisCache.cache(cacheKey, 120, async () => {
   const platformClause = platformFilter !== "all" ? `AND sa.platform = $2` : ""
   const platformParam = platformFilter !== "all" ? [payload.sub, platformFilter] : [payload.sub]
+  // Parameterised day counts — avoids INTERVAL string interpolation in queries
+  // Platform filter uses $2, so days starts at $3 when filtered, $2 otherwise
+  const daysParam = platformFilter !== "all" ? [payload.sub, platformFilter, days] : [payload.sub, days]
+  const daysPlaceholder = platformFilter !== "all" ? "$3" : "$2"
+  // Previous period needs two day values: days*2 (far boundary) and days (near boundary)
+  const prevDaysParam = platformFilter !== "all"
+    ? [payload.sub, platformFilter, days * 2, days]
+    : [payload.sub, days * 2, days]
+  const prevDaysPlaceholderFar  = platformFilter !== "all" ? "$3" : "$2"
+  const prevDaysPlaceholderNear = platformFilter !== "all" ? "$4" : "$3"
+  const trendsDaysParam = platformFilter !== "all" ? [payload.sub, platformFilter, days] : [payload.sub, days]
+  const trendsDaysPlaceholder = platformFilter !== "all" ? "$3" : "$2"
+
 
   const aggRows = await query<{
     total_likes: string
@@ -77,10 +94,10 @@ export async function GET(request: NextRequest) {
          WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
          ${platformClause}
        )
-       AND date >= CURRENT_DATE - INTERVAL '${interval}'
+       AND date >= CURRENT_DATE - (${daysPlaceholder}::int * INTERVAL '1 day')
        ORDER BY account_id, date DESC
      ) latest`,
-    platformParam
+    daysParam
   )
 
   const agg = aggRows[0]
@@ -124,11 +141,11 @@ export async function GET(request: NextRequest) {
          WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
          ${platformClause}
        )
-       AND date >= CURRENT_DATE - INTERVAL '${interval}' * 2
-       AND date < CURRENT_DATE - INTERVAL '${interval}'
+       AND date >= CURRENT_DATE - (${prevDaysPlaceholderFar}::int * INTERVAL '1 day')
+       AND date < CURRENT_DATE - (${prevDaysPlaceholderNear}::int * INTERVAL '1 day')
        ORDER BY account_id, date DESC
      ) latest`,
-    platformParam
+    prevDaysParam
   )
   const prevAgg = prevAggRows[0]
 
@@ -181,14 +198,14 @@ export async function GET(request: NextRequest) {
                total_shares, total_reach, total_views
         FROM account_analytics
         WHERE account_id = sa.account_id
-          AND date >= CURRENT_DATE - INTERVAL '${interval}'
+          AND date >= CURRENT_DATE - (${daysPlaceholder}::int * INTERVAL '1 day')
         ORDER BY date DESC
         LIMIT 1
       ) latest ON true
       WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
       ${platformFilter !== "all" ? `AND sa.platform = $2` : ""}
       GROUP BY sa.platform`,
-    platformParam
+    daysParam
   )
 
   const platformStats = platformStatsRows.map((row) => {
@@ -228,6 +245,7 @@ export async function GET(request: NextRequest) {
      LEFT JOIN post_stats ps ON ps.post_id = p.id
      WHERE p.user_id = $1
        AND p.status = 'published'
+       AND p.published_at >= CURRENT_DATE - (${daysPlaceholder}::int * INTERVAL '1 day')
        AND p.platform IN (
          SELECT DISTINCT sa.platform FROM social_accounts sa
          WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
@@ -235,7 +253,7 @@ export async function GET(request: NextRequest) {
        ${platformFilter !== "all" ? `AND p.platform = $2` : ""}
      GROUP BY p.id
      ORDER BY p.published_at DESC NULLS LAST, p.created_at DESC`,
-    platformParam
+    daysParam
   )
 
   interface PostItem {
@@ -399,8 +417,11 @@ export async function GET(request: NextRequest) {
       metrics.comments += post.comments
       metrics.shares += post.shares
       metrics.reach += post.reach
-      metrics.impressions += post.impressions
-      if (post.platform === "youtube") metrics.views += post.impressions
+      if (post.platform === "youtube") {
+        metrics.views += post.impressions
+      } else {
+        metrics.impressions += post.impressions
+      }
     }
   }
 
@@ -454,11 +475,11 @@ export async function GET(request: NextRequest) {
      JOIN social_accounts sa ON sa.account_id = aa.account_id
      WHERE sa.user_id = $1
        AND sa.connection_status = 'connected'
-       AND aa.date >= CURRENT_DATE - INTERVAL '${interval}'
+       AND aa.date >= CURRENT_DATE - (${trendsDaysPlaceholder}::int * INTERVAL '1 day')
        ${platformFilter !== "all" ? `AND sa.platform = $2` : ""}
      GROUP BY aa.date, sa.platform
      ORDER BY aa.date ASC`,
-    platformParam
+    trendsDaysParam
   )
 
   const trendsMap: Record<string, Record<string, number>> = {}
