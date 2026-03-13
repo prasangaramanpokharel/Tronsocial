@@ -28,10 +28,6 @@ async function handleReset(req: NextRequest) {
   }
 }
 
-export async function GET(req: NextRequest) {
-  return handleReset(req)
-}
-
 export async function POST(req: NextRequest) {
   return handleReset(req)
 }

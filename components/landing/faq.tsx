@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Plus, Minus } from "lucide-react"
+import ScrollReveal from "./ScrollReveal"
 
 const faqs = [
   {
@@ -34,43 +35,45 @@ export default function FAQ() {
   const [open, setOpen] = useState<number | null>(null)
 
   return (
-    <section id="faq" className="bg-[#dce8f5] py-24 px-4">
+    <section id="faq" className="bg-[#0d0d14] py-24 px-4">
       <div className="max-w-2xl mx-auto">
-        <div className="text-center mb-14">
-          <p className="text-xs uppercase tracking-widest text-blue-500 font-semibold mb-3">
+        <ScrollReveal className="text-center mb-14">
+          <p className="text-xs uppercase tracking-widest text-indigo-400 font-semibold mb-3">
             FAQ
           </p>
-          <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 leading-tight">
+          <h2 className="text-3xl sm:text-4xl font-bold text-white leading-tight">
             Frequently Asked
             <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-sky-500">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-blue-400 to-sky-400">
               Questions.
             </span>
           </h2>
-        </div>
+        </ScrollReveal>
 
-        <div className="flex flex-col divide-y divide-blue-200/50">
+        <div className="flex flex-col divide-y divide-white/8">
           {faqs.map((item, i) => (
-            <div key={i} className="py-5">
-              <button
-                className="w-full flex items-center justify-between gap-4 text-left group"
-                onClick={() => setOpen(open === i ? null : i)}
-              >
-                <span className="text-sm font-semibold text-gray-800 group-hover:text-gray-900 transition-colors">
-                  {item.q}
-                </span>
-                <span className="flex-shrink-0 w-6 h-6 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center">
-                  {open === i ? (
-                    <Minus size={12} className="text-blue-500" />
-                  ) : (
-                    <Plus size={12} className="text-blue-500" />
-                  )}
-                </span>
-              </button>
-              {open === i && (
-                <p className="mt-3 text-sm text-gray-500 leading-relaxed">{item.a}</p>
-              )}
-            </div>
+            <ScrollReveal key={i} delay={i * 60}>
+              <div className="py-5">
+                <button
+                  className="w-full flex items-center justify-between gap-4 text-left group"
+                  onClick={() => setOpen(open === i ? null : i)}
+                >
+                  <span className="text-sm font-semibold text-white/70 group-hover:text-white transition-colors">
+                    {item.q}
+                  </span>
+                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-white/5 border border-white/10 flex items-center justify-center">
+                    {open === i ? (
+                      <Minus size={12} className="text-indigo-400" />
+                    ) : (
+                      <Plus size={12} className="text-white/40" />
+                    )}
+                  </span>
+                </button>
+                {open === i && (
+                  <p className="mt-3 text-sm text-white/40 leading-relaxed">{item.a}</p>
+                )}
+              </div>
+            </ScrollReveal>
           ))}
         </div>
       </div>

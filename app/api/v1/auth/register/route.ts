@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
-import { queryOne, query } from "@/lib/db"
+import { queryOne } from "@/lib/db"
+import pool from "@/lib/db"
 import { hashPassword, signToken } from "@/lib/auth"
 import { sendWelcomeEmail } from "@/lib/email"
-import { persistUserToken, ensureStorageKey } from "@/lib/storage-auth"
+import { persistUserToken, ensureStorageKey } from "@/lib/storage/auth"
 
 export async function POST(request: NextRequest) {
   try {
@@ -23,29 +24,38 @@ export async function POST(request: NextRequest) {
 
     const passwordHash = await hashPassword(password)
 
-    const [user] = await query<{
-      id: string
-      email: string
-      name: string
-      avatar_url: string | null
-      role: "owner" | "admin" | "member"
-    }>(
-      "INSERT INTO users (email, name, password_hash, role) VALUES ($1, $2, $3, 'owner') RETURNING id, email, name, avatar_url, role",
-      [email.toLowerCase(), name, passwordHash]
-    )
+    const client = await pool.connect()
+    let user!: { id: string; email: string; name: string; avatar_url: string | null; role: "owner" | "admin" | "member" }
+    let token!: string
+    try {
+      await client.query("BEGIN")
 
-    const token = await signToken({
-      sub: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      avatarUrl: user.avatar_url ?? undefined,
-    })
+      const result = await client.query<typeof user>(
+        "INSERT INTO users (email, name, password_hash, role) VALUES ($1, $2, $3, 'owner') RETURNING id, email, name, avatar_url, role",
+        [email.toLowerCase(), name, passwordHash]
+      )
+      user = result.rows[0]
 
-    await Promise.all([
-      persistUserToken(user.id, token),
-      ensureStorageKey(user.id),
-    ])
+      token = await signToken({
+        sub: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        avatarUrl: user.avatar_url ?? undefined,
+      })
+
+      await Promise.all([
+        persistUserToken(user.id, token),
+        ensureStorageKey(user.id),
+      ])
+
+      await client.query("COMMIT")
+    } catch (err) {
+      await client.query("ROLLBACK")
+      throw err
+    } finally {
+      client.release()
+    }
 
     try {
       await sendWelcomeEmail(user.email, user.name)

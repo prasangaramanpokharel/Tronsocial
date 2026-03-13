@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from "react"
 import { Plus, Pencil, Trash2, AlertCircle, X } from "lucide-react"
 import { Feature, CreateFeaturePayload, UpdateFeaturePayload } from "@/types/subscription"
-import { apiFetch } from "@/lib/admin-fetch"
+import { apiFetch } from "@/lib/admin/fetch"
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (

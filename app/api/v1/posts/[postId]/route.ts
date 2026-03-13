@@ -41,8 +41,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     [postId, payload.sub]
   )
   if (!existing) return NextResponse.json({ message: "Post not found" }, { status: 404 })
-  if (existing.status === "published") {
-    return NextResponse.json({ message: "Published posts cannot be edited" }, { status: 400 })
+  if (existing.status === "published" || existing.status === "processing") {
+    return NextResponse.json({ message: "Published and processing posts cannot be edited" }, { status: 400 })
   }
 
   const body: { content?: string; scheduledAt?: string | null; mediaUrls?: string[]; status?: string } = await request.json()
@@ -51,6 +51,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const values: unknown[] = []
 
   if (body.content !== undefined) {
+    if (typeof body.content === "string" && body.content.trim().length === 0) {
+      return NextResponse.json({ message: "Post content cannot be empty" }, { status: 400 })
+    }
     fields.push(`content = $${values.length + 1}`)
     values.push(body.content)
   }
@@ -62,7 +65,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     fields.push(`media_urls = $${values.length + 1}`)
     values.push(body.mediaUrls)
   }
-  if (body.status === "scheduled" && existing.status === "failed") {
+  if (body.status === "scheduled" && (existing.status === "failed" || existing.status === "draft")) {
+    const effectiveScheduledAt = body.scheduledAt !== undefined ? body.scheduledAt : null
+    if (!effectiveScheduledAt) {
+      return NextResponse.json({ message: "scheduled_at is required when scheduling a post" }, { status: 400 })
+    }
     fields.push(`status = $${values.length + 1}`)
     values.push("scheduled")
     fields.push(`error_message = NULL`)
@@ -92,12 +99,15 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
   const { postId } = await params
 
-  const existing = await queryOne(
-    "SELECT id FROM posts WHERE id = $1 AND user_id = $2",
+  const existing = await queryOne<{ id: string; status: string }>(
+    "SELECT id, status FROM posts WHERE id = $1 AND user_id = $2",
     [postId, payload.sub]
   )
 
   if (!existing) return NextResponse.json({ message: "Post not found" }, { status: 404 })
+  if (existing.status === "published" || existing.status === "processing") {
+    return NextResponse.json({ message: "Published and processing posts cannot be deleted" }, { status: 400 })
+  }
 
   await query("DELETE FROM posts WHERE id = $1 AND user_id = $2", [postId, payload.sub])
 

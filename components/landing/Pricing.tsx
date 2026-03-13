@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { Check } from "lucide-react"
+import ScrollReveal from "./ScrollReveal"
 
 interface Plan {
   id: string
@@ -47,21 +48,21 @@ const PLAN_META: Record<string, {
     period: "/month",
     description: "Perfect for getting started",
     cta: "Get started free",
-    ctaStyle: "bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200",
+    ctaStyle: "bg-white/8 text-white/80 hover:bg-white/15 border border-white/10",
     highlight: false,
   },
   Pro: {
     period: "/month",
     description: "For serious creators focused on growth",
     cta: "Start free trial",
-    ctaStyle: "bg-gray-900 text-white hover:bg-gray-700",
+    ctaStyle: "bg-white text-gray-900 hover:bg-gray-100",
     highlight: true,
   },
   Team: {
     period: "/month",
     description: "For agencies and growing teams",
     cta: "Contact sales",
-    ctaStyle: "bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200",
+    ctaStyle: "bg-white/8 text-white/80 hover:bg-white/15 border border-white/10",
     ctaHref: "mailto:hello@smmassistant.io",
     highlight: false,
   },
@@ -123,20 +124,20 @@ async function fetchPlans(): Promise<Plan[]> {
       {
         id: "pro",
         name: "Pro",
-        price: 2599,
-        postLimit: 500,
-        scheduledLimit: 200,
-        accountLimit: 10,
+        price: 5000,
+        postLimit: 50,
+        scheduledLimit: 50,
+        accountLimit: 5,
         description: null,
         features: ["Publish Post", "Schedule Post", "View Analytics", "View Inbox", "Direct Messages", "Multiple Accounts", "Upload Media", "Advanced Analytics", "Priority Support"],
       },
       {
         id: "team",
         name: "Team",
-        price: 6699,
-        postLimit: 5000,
-        scheduledLimit: 1000,
-        accountLimit: 50,
+        price: 15000,
+        postLimit: 500,
+        scheduledLimit: 200,
+        accountLimit: 20,
         description: null,
         features: ["Publish Post", "Schedule Post", "View Analytics", "View Inbox", "Direct Messages", "Multiple Accounts", "Upload Media", "Advanced Analytics", "Priority Support", "Team Members"],
       },
@@ -148,77 +149,78 @@ export default async function Pricing() {
   const plans = await fetchPlans()
 
   return (
-    <section id="pricing" className="bg-[#dce8f5] py-24 px-4">
+    <section id="pricing" className="bg-[#0a0a0f] py-24 px-4">
       <div className="max-w-5xl mx-auto">
-        <div className="text-center mb-16">
-          <p className="text-xs uppercase tracking-widest text-blue-500 font-semibold mb-3">
+        <ScrollReveal className="text-center mb-16">
+          <p className="text-xs uppercase tracking-widest text-indigo-400 font-semibold mb-3">
             Pricing
           </p>
-          <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 leading-tight">
+          <h2 className="text-3xl sm:text-4xl font-bold text-white leading-tight">
             Simple, transparent pricing
             <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-sky-500">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-blue-400 to-sky-400">
               for every creator.
             </span>
           </h2>
-          <p className="mt-4 text-gray-500 text-base max-w-sm mx-auto">
+          <p className="mt-4 text-white/40 text-base max-w-sm mx-auto">
             Start free and upgrade as you grow. No hidden fees, cancel anytime.
           </p>
-        </div>
+        </ScrollReveal>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-4">
-          {plans.map((plan) => {
+          {plans.map((plan, i) => {
             const meta = PLAN_META[plan.name] ?? PLAN_META.Free
             const bullets = buildBullets(plan)
 
             return (
-              <div
-                key={plan.id}
-                className={`relative flex flex-col rounded-2xl p-6 border transition-shadow ${
-                  meta.highlight
-                    ? "border-blue-300 bg-white/80 backdrop-blur-sm shadow-xl shadow-blue-200/50 ring-2 ring-blue-400/30"
-                    : "border-blue-200/60 bg-white/50 backdrop-blur-sm hover:bg-white/70 hover:shadow-md hover:shadow-blue-100"
-                }`}
-              >
-                {meta.highlight && (
-                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap">
-                    <span className="bg-gray-900 text-white text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
-                      Most popular
-                    </span>
-                  </div>
-                )}
-
-                <div className="mb-6">
-                  <h3 className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-2">
-                    {plan.name}
-                  </h3>
-                  <div className="flex items-end gap-1 mb-2">
-                    <span className="text-4xl font-black text-gray-900">
-                      {formatPrice(plan.price)}
-                    </span>
-                    {plan.price > 0 && (
-                      <span className="text-gray-400 text-sm mb-1.5">{meta.period}</span>
-                    )}
-                  </div>
-                  <p className="text-xs text-gray-500">{plan.description ?? meta.description}</p>
-                </div>
-
-                <ul className="flex flex-col gap-2.5 mb-8 flex-1">
-                  {bullets.map((bullet, j) => (
-                    <li key={j} className="flex items-center gap-2.5">
-                      <Check size={13} className="text-blue-500 flex-shrink-0" />
-                      <span className="text-xs text-gray-600">{bullet}</span>
-                    </li>
-                  ))}
-                </ul>
-
-                <Link
-                  href={meta.ctaHref ?? "/register"}
-                  className={`text-sm font-semibold px-5 py-2.5 rounded-full text-center transition-all ${meta.ctaStyle}`}
+              <ScrollReveal key={plan.id} delay={i * 100}>
+                <div
+                  className={`relative flex flex-col rounded-2xl p-6 border transition-all h-full ${
+                    meta.highlight
+                      ? "border-indigo-500/40 bg-indigo-500/8 shadow-xl shadow-indigo-500/10 ring-1 ring-indigo-500/30"
+                      : "border-white/8 bg-white/3 hover:bg-white/5 hover:border-white/15"
+                  }`}
                 >
-                  {meta.cta}
-                </Link>
-              </div>
+                  {meta.highlight && (
+                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap">
+                      <span className="bg-indigo-500 text-white text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
+                        Most popular
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="mb-6">
+                    <h3 className="text-xs font-bold uppercase tracking-widest text-white/30 mb-2">
+                      {plan.name}
+                    </h3>
+                    <div className="flex items-end gap-1 mb-2">
+                      <span className="text-4xl font-black text-white">
+                        {formatPrice(plan.price)}
+                      </span>
+                      {plan.price > 0 && (
+                        <span className="text-white/30 text-sm mb-1.5">{meta.period}</span>
+                      )}
+                    </div>
+                    <p className="text-xs text-white/40">{plan.description ?? meta.description}</p>
+                  </div>
+
+                  <ul className="flex flex-col gap-2.5 mb-8 flex-1">
+                    {bullets.map((bullet, j) => (
+                      <li key={j} className="flex items-center gap-2.5">
+                        <Check size={13} className="text-indigo-400 flex-shrink-0" />
+                        <span className="text-xs text-white/60">{bullet}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <Link
+                    href={meta.ctaHref ?? "/register"}
+                    className={`text-sm font-semibold px-5 py-2.5 rounded-full text-center transition-all ${meta.ctaStyle}`}
+                  >
+                    {meta.cta}
+                  </Link>
+                </div>
+              </ScrollReveal>
             )
           })}
         </div>

@@ -10,13 +10,17 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url)
   const range = searchParams.get("range") ?? "30d"
+  const rawPlatform = searchParams.get("platform") ?? "all"
+  const platformFilter = ["facebook", "instagram", "tiktok", "youtube"].includes(rawPlatform)
+    ? rawPlatform
+    : "all"
   const days = range === "7d" ? 7 : range === "90d" ? 90 : 30
-  const cacheKey = `analytics:growth:${payload.sub}:${range}`
+  const cacheKey = `analytics:growth:${payload.sub}:${range}:${platformFilter}`
 
   const result = await redisCache.cache(cacheKey, 300, async () => {
     const accounts = await query<{ account_id: string; platform: string }>(
-      `SELECT account_id, platform FROM social_accounts WHERE user_id = $1`,
-      [payload.sub]
+      `SELECT account_id, platform FROM social_accounts WHERE user_id = $1 AND connection_status = 'connected'${platformFilter !== "all" ? " AND platform = $2" : ""}`,
+      platformFilter !== "all" ? [payload.sub, platformFilter] : [payload.sub]
     )
 
     if (accounts.length === 0) return { growth: [], platforms: [] }
@@ -27,7 +31,7 @@ export async function GET(request: NextRequest) {
       `SELECT
          aa.date::text AS date,
          sa.platform,
-         MAX(aa.followers_count) AS followers
+         SUM(aa.followers_count) AS followers
        FROM account_analytics aa
        JOIN social_accounts sa ON sa.account_id = aa.account_id
        WHERE aa.account_id = ANY($1::text[])

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { query, queryOne } from "@/lib/db"
-import { requireAdmin, isNextResponse } from "@/lib/admin-auth"
+import { requireAdmin, isNextResponse } from "@/lib/admin/auth"
 import { UpdateFeaturePayload, Feature } from "@/types/subscription"
 
 function rowToFeature(r: Record<string, unknown>): Feature {

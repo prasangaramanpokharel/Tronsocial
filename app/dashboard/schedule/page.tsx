@@ -27,7 +27,7 @@ import {
   Leaf,
 } from "lucide-react"
 import { Platform } from "@/types/social"
-import type { PostRecord } from "@/app/api/posts/route"
+import type { PostRecord } from "@/types/social"
 import { formatCompactNumber } from "@/utils/formatting"
 import { PlatformIcon } from "@/components/icons/platform-icons"
 import Link from "next/link"
@@ -509,9 +509,14 @@ export default function SchedulePage() {
                 disabled={deletingRecurring === r.id}
                 onClick={async () => {
                   setDeletingRecurring(r.id)
-                  await fetch(`/api/v1/posts/recurring?id=${r.id}`, { method: "DELETE", credentials: "include" })
-                  setRecurring((prev) => prev.filter((x) => x.id !== r.id))
-                  setDeletingRecurring(null)
+                  try {
+                    const res = await fetch(`/api/v1/posts/recurring?id=${r.id}`, { method: "DELETE", credentials: "include" })
+                    if (res.ok) {
+                      setRecurring((prev) => prev.filter((x) => x.id !== r.id))
+                    }
+                  } finally {
+                    setDeletingRecurring(null)
+                  }
                 }}>
                 {deletingRecurring === r.id ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
               </Button>
@@ -552,9 +557,14 @@ export default function SchedulePage() {
                 disabled={deletingEvergreen === e.id}
                 onClick={async () => {
                   setDeletingEvergreen(e.id)
-                  await fetch(`/api/v1/posts/evergreen?id=${e.id}`, { method: "DELETE", credentials: "include" })
-                  setEvergreen((prev) => prev.filter((x) => x.id !== e.id))
-                  setDeletingEvergreen(null)
+                  try {
+                    const res = await fetch(`/api/v1/posts/evergreen?id=${e.id}`, { method: "DELETE", credentials: "include" })
+                    if (res.ok) {
+                      setEvergreen((prev) => prev.filter((x) => x.id !== e.id))
+                    }
+                  } finally {
+                    setDeletingEvergreen(null)
+                  }
                 }}>
                 {deletingEvergreen === e.id ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
               </Button>

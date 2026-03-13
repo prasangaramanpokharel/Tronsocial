@@ -105,7 +105,7 @@ export default function Header() {
 
   return (
     <div className="fixed top-0 left-0 right-0 z-50 flex justify-center px-4 pt-4">
-      <header className="w-full max-w-5xl bg-white/90 backdrop-blur-md rounded-full shadow-lg shadow-black/10 border border-gray-200/60 px-3 pr-3 pl-4 h-14 flex items-center justify-between">
+        <header className="w-full max-w-5xl bg-white/5 backdrop-blur-md rounded-full shadow-lg shadow-black/30 border border-white/10 px-3 pr-3 pl-4 h-14 flex items-center justify-between">
 
         <Link href="/" className="flex items-center gap-2.5 flex-shrink-0">
           <Image
@@ -115,7 +115,7 @@ export default function Header() {
             height={28}
             className="rounded-lg"
           />
-          <span className="font-bold text-gray-900 text-sm tracking-tight">SMMAssistant</span>
+          <span className="font-bold text-white text-sm tracking-tight">SMMAssistant</span>
         </Link>
 
         <nav className="hidden md:flex items-center gap-6">
@@ -123,7 +123,7 @@ export default function Header() {
             <Link
               key={link.label}
               href={link.href}
-              className="text-sm text-gray-500 hover:text-gray-900 transition-colors font-medium"
+              className="text-sm text-white/50 hover:text-white transition-colors font-medium"
             >
               {link.label}
             </Link>
@@ -132,20 +132,20 @@ export default function Header() {
 
         <div className="hidden md:flex items-center gap-2">
           {isLoading ? (
-            <div className="w-8 h-8 rounded-full bg-gray-200 animate-pulse" />
+            <div className="w-8 h-8 rounded-full bg-white/10 animate-pulse" />
           ) : isAuthenticated && user ? (
             <UserMenu user={user} logout={logout} />
           ) : (
             <>
               <Link
                 href="/login"
-                className="text-sm text-gray-500 hover:text-gray-900 font-medium transition-colors px-3 py-1.5"
+                className="text-sm text-white/50 hover:text-white font-medium transition-colors px-3 py-1.5"
               >
                 Sign in
               </Link>
               <Link
                 href="/register"
-                className="text-sm font-semibold bg-gray-900 text-white px-4 py-2 rounded-full hover:bg-gray-700 transition-colors"
+                className="text-sm font-semibold bg-white text-gray-900 px-4 py-2 rounded-full hover:bg-gray-100 transition-colors"
               >
                 Get started
               </Link>
@@ -154,7 +154,7 @@ export default function Header() {
         </div>
 
         <button
-          className="md:hidden p-2 text-gray-500 hover:text-gray-900"
+          className="md:hidden p-2 text-white/50 hover:text-white"
           onClick={() => setMobileOpen(!mobileOpen)}
           aria-label="Toggle menu"
         >
@@ -163,30 +163,30 @@ export default function Header() {
       </header>
 
       {mobileOpen && (
-        <div className="absolute top-[4.5rem] left-4 right-4 bg-white rounded-2xl shadow-xl border border-gray-200 px-4 py-4 flex flex-col gap-1">
+        <div className="absolute top-[4.5rem] left-4 right-4 bg-[#111118]/95 backdrop-blur-md rounded-2xl shadow-xl border border-white/10 px-4 py-4 flex flex-col gap-1">
           {navLinks.map((link) => (
             <Link
               key={link.label}
               href={link.href}
-              className="text-sm text-gray-600 font-medium py-2 hover:text-gray-900 transition-colors"
+              className="text-sm text-white/60 font-medium py-2 hover:text-white transition-colors"
               onClick={() => setMobileOpen(false)}
             >
               {link.label}
             </Link>
           ))}
-          <div className="border-t border-gray-100 mt-2 pt-3">
+          <div className="border-t border-white/8 mt-2 pt-3">
             {isAuthenticated && user ? (
               <>
                 <div className="flex items-center gap-3 pb-3">
                   <Avatar name={user.name} avatarUrl={user.avatarUrl} />
                   <div>
-                    <p className="text-sm font-semibold text-gray-900">{user.name}</p>
-                    <p className="text-xs text-gray-400">{user.email}</p>
+                    <p className="text-sm font-semibold text-white">{user.name}</p>
+                    <p className="text-xs text-white/40">{user.email}</p>
                   </div>
                 </div>
                 <Link
                   href="/dashboard"
-                  className="flex items-center gap-2 text-sm text-gray-600 py-2 hover:text-gray-900 transition-colors"
+                  className="flex items-center gap-2 text-sm text-white/60 py-2 hover:text-white transition-colors"
                   onClick={() => setMobileOpen(false)}
                 >
                   <LayoutDashboard size={14} />
@@ -194,7 +194,7 @@ export default function Header() {
                 </Link>
                 <button
                   onClick={() => { logout(); setMobileOpen(false) }}
-                  className="flex items-center gap-2 text-sm text-red-500 py-2 w-full"
+                  className="flex items-center gap-2 text-sm text-red-400 py-2 w-full"
                 >
                   <LogOut size={14} />
                   Sign out
@@ -204,14 +204,14 @@ export default function Header() {
               <>
                 <Link
                   href="/login"
-                  className="block text-sm text-gray-600 py-2 hover:text-gray-900 transition-colors"
+                  className="block text-sm text-white/60 py-2 hover:text-white transition-colors"
                   onClick={() => setMobileOpen(false)}
                 >
                   Sign in
                 </Link>
                 <Link
                   href="/register"
-                  className="block mt-1 text-sm font-semibold bg-gray-900 text-white px-4 py-2.5 rounded-full text-center hover:bg-gray-700 transition-colors"
+                  className="block mt-1 text-sm font-semibold bg-white text-gray-900 px-4 py-2.5 rounded-full text-center hover:bg-gray-100 transition-colors"
                   onClick={() => setMobileOpen(false)}
                 >
                   Get started

@@ -81,6 +81,7 @@ export async function runRecurringPosts(): Promise<SchedulerResult> {
       AND  (end_at IS NULL OR end_at > NOW())
     ORDER  BY next_run_at ASC
     LIMIT  50
+    FOR UPDATE SKIP LOCKED
   `)
 
   let published = 0
@@ -126,15 +127,17 @@ export async function runRecurringPosts(): Promise<SchedulerResult> {
         throw new Error(errors.join("; "))
       }
 
-      const interval = row.frequency === "daily"
-        ? `${row.interval_value} days`
+      // Use parameterized interval to avoid interpolation of user-supplied values.
+      // PostgreSQL supports: NOW() + ($1 * INTERVAL '1 day') etc.
+      const intervalUnit = row.frequency === "daily"
+        ? "day"
         : row.frequency === "weekly"
-          ? `${row.interval_value} weeks`
-          : `${row.interval_value} months`
+          ? "week"
+          : "month"
 
       await query(
-        `UPDATE recurring_posts SET next_run_at = NOW() + INTERVAL '${interval}', updated_at = NOW() WHERE id = $1`,
-        [row.id]
+        `UPDATE recurring_posts SET next_run_at = NOW() + ($1 * ('1 ' || $2)::INTERVAL), updated_at = NOW() WHERE id = $3`,
+        [row.interval_value, intervalUnit, row.id]
       )
 
       published++
@@ -166,6 +169,7 @@ export async function runEvergreenQueue(): Promise<SchedulerResult> {
       AND  (eq.last_recycled_at IS NULL OR eq.last_recycled_at < NOW() - INTERVAL '7 days')
     ORDER  BY eq.last_recycled_at ASC NULLS FIRST
     LIMIT  20
+    FOR UPDATE OF eq SKIP LOCKED
   `)
 
   let published = 0

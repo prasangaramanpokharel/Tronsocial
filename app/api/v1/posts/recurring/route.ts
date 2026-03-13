@@ -85,6 +85,11 @@ export async function PATCH(request: NextRequest) {
   const values: unknown[] = []
   let idx = 1
 
+  const VALID_FREQUENCIES = ["daily", "weekly", "monthly"]
+  if ("frequency" in body && !VALID_FREQUENCIES.includes(body.frequency)) {
+    return NextResponse.json({ message: "frequency must be daily, weekly, or monthly" }, { status: 400 })
+  }
+
   const allowed = ["content", "frequency", "interval_value", "next_run_at", "end_at", "is_active", "tags", "media_urls"]
   for (const key of allowed) {
     if (key in body) {

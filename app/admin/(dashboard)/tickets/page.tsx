@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from "react"
 import { AlertCircle, X, MessageSquare } from "lucide-react"
 import { Ticket, TicketStatus, TicketType, UpdateTicketPayload } from "@/types/subscription"
-import { apiFetch } from "@/lib/admin-fetch"
+import { apiFetch } from "@/lib/admin/fetch"
 
 const STATUS_LABELS: Record<TicketStatus, string> = {
   open: "Open",

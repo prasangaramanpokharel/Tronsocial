@@ -1,4 +1,4 @@
-export type { ISocialPlatformAdapter } from "./iSocialPlatformAdapter"
+export type { ISocialPlatformAdapter } from "./socialPlatformAdapter"
 export { FacebookAdapter } from "./facebookAdapter"
 export { InstagramAdapter } from "./instagramAdapter"
 export { TikTokAdapter } from "./tikTokAdapter"

@@ -11,7 +11,7 @@
     "migrate:clean": "npx tsx --env-file=.env db/migrate.ts clean",
     "migrate:status": "npx tsx --env-file=.env db/migrate.ts status",
     "test:api": "TEST_BASE_URL=http://127.0.0.1:3000 npx tsx --env-file=.env testing/api.test.ts",
-    "test:email": "npx tsx --env-file=.env testing/email.test.ts",
+    "test:email": "npx tsx --env-file=.env testing/email/email.test.ts",
     "seed": "npx tsx --env-file=.env scripts/seed-demo-user.ts",
     "cron": "npx tsx --env-file=.env scripts/run-cron.ts"
   },

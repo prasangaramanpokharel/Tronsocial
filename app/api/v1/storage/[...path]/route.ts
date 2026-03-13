@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { verifyStorageAccess } from "@/lib/storage-auth"
+import { verifyStorageAccess } from "@/lib/storage/auth"
 import { downloadFromAzure, deleteFromAzure } from "@/services/storage/azure"
 import { Readable } from "stream"
 

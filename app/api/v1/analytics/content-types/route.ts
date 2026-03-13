@@ -33,10 +33,17 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url)
   const range = searchParams.get("range") ?? "30d"
+  const rawPlatform = searchParams.get("platform") ?? "all"
+  const platformFilter = ["facebook", "instagram", "tiktok", "youtube"].includes(rawPlatform)
+    ? rawPlatform
+    : "all"
   const days = range === "7d" ? 7 : range === "90d" ? 90 : 30
-  const cacheKey = `analytics:content-types:${payload.sub}:${range}`
+  const cacheKey = `analytics:content-types:${payload.sub}:${range}:${platformFilter}`
 
   const result = await redisCache.cache(cacheKey, 300, async () => {
+    const dbQueryParams: (string | number)[] = platformFilter !== "all"
+      ? [payload.sub, days.toString(), platformFilter]
+      : [payload.sub, days.toString()]
     const dbPosts = await query<{
       id: string; media_urls: string[]
       likes: number; comments: number; shares: number; reach: number; impressions: number
@@ -54,8 +61,9 @@ export async function GET(request: NextRequest) {
          AND p.status = 'published'
          AND p.published_at IS NOT NULL
          AND p.published_at >= NOW() - ($2 || ' days')::INTERVAL
+         ${platformFilter !== "all" ? "AND p.platform = $3" : ""}
        GROUP BY p.id, p.media_urls`,
-      [payload.sub, days.toString()]
+      dbQueryParams
     )
 
     const hasRealStats = dbPosts.some(
@@ -90,8 +98,8 @@ export async function GET(request: NextRequest) {
     }>(
       `SELECT account_id, platform, access_token, page_id
        FROM social_accounts
-       WHERE user_id = $1 AND connection_status = 'connected'`,
-      [payload.sub]
+       WHERE user_id = $1 AND connection_status = 'connected'${platformFilter !== "all" ? " AND platform = $2" : ""}`,
+      platformFilter !== "all" ? [payload.sub, platformFilter] : [payload.sub]
     )
 
     const cutoff = Date.now() - days * 24 * 60 * 60 * 1000

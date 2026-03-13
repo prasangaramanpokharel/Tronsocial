@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { useAuth } from "@/contexts/authContext"
 import { useAccounts } from "@/contexts/accountsContext"
-import { usePlan } from "@/hooks/usePlan"
+import { usePlan } from "@/hooks/plan/plan"
 import { Camera, PlugZap, Check, Crown, Users } from "lucide-react"
 import Link from "next/link"
 
@@ -48,7 +48,7 @@ const PLANS = [
 ]
 
 export default function SettingsPage() {
-  const { user, refreshUser } = useAuth()
+  const { user, refreshUser, avatarVersion } = useAuth()
   const { accounts } = useAccounts()
   const { plan, usage, isLoading: planLoading, refresh: refreshPlan } = usePlan()
 
@@ -199,7 +199,7 @@ export default function SettingsPage() {
               <div className="relative group">
                 <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden ring-2 ring-border">
                   {user?.avatarUrl ? (
-                    <Image src={user.avatarUrl} alt={user.name} width={64} height={64} className="h-16 w-16 object-cover" />
+                    <Image src={`${user.avatarUrl}?v=${avatarVersion}`} alt={user.name} width={64} height={64} className="h-16 w-16 object-cover" unoptimized />
                   ) : (
                     <span className="text-xl font-bold text-primary">{initials}</span>
                   )}
@@ -513,7 +513,7 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between">
               <span className="text-sm">Member since</span>
               <span className="font-semibold text-sm">
-                {user ? new Date((user as { createdAt?: string }).createdAt ?? Date.now()).toLocaleDateString() : "—"}
+                {user ? new Date(user.createdAt ?? Date.now()).toLocaleDateString() : "—"}
               </span>
             </div>
           </CardContent>

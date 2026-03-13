@@ -10,7 +10,7 @@ import {
 import {
   ensureStorageKey,
   persistUserToken,
-} from "@/lib/storage-auth"
+} from "@/lib/storage/auth"
 
 const ALLOWED_PLATFORMS = ["facebook", "instagram", "tiktok", "whatsapp", "general"]
 

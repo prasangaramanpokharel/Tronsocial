@@ -9,7 +9,7 @@ export async function POST(request: NextRequest) {
   const payload = token ? await verifyToken(token) : null
   if (!payload) return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
 
-  const body: { accountId: string; type: "comment" | "message"; targetId: string; content: string; attachmentId?: string } = await request.json()
+  const body: { accountId: string; type: "comment" | "message"; targetId: string; content?: string; attachmentId?: string } = await request.json()
 
   if (!body.accountId || !body.type || !body.targetId || (!body.content && !body.attachmentId)) {
     return NextResponse.json({ message: "accountId, type, targetId, and content or attachmentId are required" }, { status: 400 })
@@ -35,6 +35,9 @@ export async function POST(request: NextRequest) {
   )
 
   if (body.type === "comment") {
+    if (!body.content) {
+      return NextResponse.json({ message: "content is required for comment replies" }, { status: 400 })
+    }
     try {
       await adapter.replyToComment(body.targetId, body.content)
     } catch (err: unknown) {
@@ -42,8 +45,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: `Failed to send reply: ${msg}` }, { status: 500 })
     }
   } else {
+    if (!body.content && !body.attachmentId) {
+      return NextResponse.json({ message: "content or attachmentId is required for messages" }, { status: 400 })
+    }
     try {
-      await adapter.sendMessage(body.targetId, body.content, body.attachmentId)
+      await adapter.sendMessage(body.targetId, body.content ?? "", body.attachmentId)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err)
       return NextResponse.json({ message: `Failed to send reply: ${msg}` }, { status: 500 })

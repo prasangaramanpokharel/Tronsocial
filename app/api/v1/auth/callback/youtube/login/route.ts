@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { query, queryOne } from "@/lib/db"
 import { hashPassword, signToken } from "@/lib/auth"
-import { persistUserToken, ensureStorageKey } from "@/lib/storage-auth"
+import { persistUserToken, ensureStorageKey } from "@/lib/storage/auth"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams

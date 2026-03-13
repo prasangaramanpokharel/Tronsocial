@@ -1,8 +1,8 @@
 {
   "crons": [
     {
-      "path": "/api/cron",
-      "schedule": "0 0 * * *"
+      "path": "/api/v1/cron",
+      "schedule": "*/15 * * * *"
     },
     {
       "path": "/api/v1/cron/reset",

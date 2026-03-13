@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
-import { exchangeFacebookCode } from "@/lib/passport-facebook"
+import { exchangeFacebookCode } from "@/lib/oauth/facebook"
 import { createHmac } from "crypto"
 
 function appSecretProof(token: string, secret: string): string {

@@ -36,13 +36,13 @@ export async function middleware(request: NextRequest) {
     if (!token) {
       return NextResponse.redirect(new URL("/login", request.url))
     }
-    const payload = await verifyToken(token)
-    if (!payload) {
+    const adminPayload = await verifyToken(token)
+    if (!adminPayload) {
       const res = NextResponse.redirect(new URL("/login", request.url))
       res.cookies.set("auth_token", "", { maxAge: 0, path: "/" })
       return res
     }
-    if (payload.role !== "admin" && payload.role !== "owner") {
+    if (adminPayload.role !== "admin" && adminPayload.role !== "owner") {
       return NextResponse.redirect(new URL("/dashboard", request.url))
     }
   }

@@ -1,4 +1,4 @@
-import { AppSidebar } from "@/components/appSidebar"
+import { AppSidebar } from "@/components/layout/Sidebar"
 import { DashboardShell } from "@/components/layout/dashboard-shell"
 import {
   SidebarInset,

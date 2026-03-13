@@ -3,7 +3,7 @@ import { writeFile, mkdir } from "fs/promises"
 import path from "path"
 import { verifyToken, getTokenFromRequest, signToken } from "@/lib/auth"
 import { queryOne, query } from "@/lib/db"
-import { persistUserToken } from "@/lib/storage-auth"
+import { persistUserToken } from "@/lib/storage/auth"
 
 export async function POST(request: NextRequest) {
   const token = getTokenFromRequest(request)

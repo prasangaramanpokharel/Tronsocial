@@ -1,46 +1,59 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState } from "react"
+import useSWR from "swr"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import {
   TrendingUp, Users, MessageSquare, Calendar, Heart, Share2, Eye,
-  PlugZap, Crown, ArrowRight, CheckCircle2, Circle, Utensils, ShoppingBag,
+  PlugZap, Crown, ArrowRight, Utensils, ShoppingBag,
   Video, Building2, Coins, Smartphone, BarChart2, Mic, PenSquare,
 } from "lucide-react"
 import { formatCompactNumber } from "@/utils/formatting"
 import { useAccounts } from "@/contexts/accountsContext"
 import { useAuth } from "@/contexts/authContext"
-import { usePlan } from "@/hooks/usePlan"
+import { usePlan } from "@/hooks/plan/plan"
 import { PlatformIcon } from "@/components/icons/platform-icons"
-import type { PostRecord } from "@/app/api/posts/route"
+import type { PostRecord } from "@/types/social"
 import Link from "next/link"
 
-interface DashboardData {
-  posts: PostRecord[]
-  isLoading: boolean
-  error: string | null
+const fetcher = (url: string) =>
+  fetch(url, { credentials: "include" }).then((r) => {
+    if (!r.ok) throw new Error(`Request failed (${r.status})`)
+    return r.json()
+  })
+
+interface AnalyticsPost {
+  id: string
+  content: string
+  platform: string
+  publishedAt: string
+  mediaUrls: string[]
+  likes: number
+  comments: number
+  shares: number
+  reach: number
+  impressions: number
 }
 
-function usePostsData(): DashboardData {
-  const [posts, setPosts] = useState<PostRecord[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+function usePostsData() {
+  const { data, error, isLoading } = useSWR<{ posts: PostRecord[] }>(
+    "/api/v1/posts",
+    fetcher,
+    { revalidateOnFocus: false, dedupingInterval: 60_000, keepPreviousData: true }
+  )
+  return { posts: data?.posts ?? [], isLoading, error: error?.message ?? null }
+}
 
-  useEffect(() => {
-    fetch("/api/v1/posts", { credentials: "include" })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`Request failed (${res.status})`)
-        const json = await res.json()
-        setPosts(json.posts ?? [])
-      })
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Failed to load posts"))
-      .finally(() => setIsLoading(false))
-  }, [])
-
-  return { posts, isLoading, error }
+function useRecentPublishedPosts(enabled: boolean) {
+  const { data, isLoading } = useSWR<{ allPosts: AnalyticsPost[] }>(
+    enabled ? "/api/v1/analytics?range=30d&platform=all" : null,
+    fetcher,
+    { revalidateOnFocus: false, dedupingInterval: 120_000 }
+  )
+  return { livePosts: data?.allPosts?.slice(0, 5) ?? [], isLoading }
 }
 
 const PLAN_COLORS: Record<string, string> = {
@@ -142,37 +155,6 @@ const TEMPLATES: Template[] = [
   },
 ]
 
-interface OnboardingStep {
-  id: string
-  label: string
-  description: string
-  href: string
-  checkFn: (hasAccounts: boolean, hasPosts: boolean) => boolean
-}
-
-const ONBOARDING_STEPS: OnboardingStep[] = [
-  {
-    id: "connect",
-    label: "Connect a social account",
-    description: "Link Facebook, Instagram, YouTube, or TikTok",
-    href: "/dashboard/accounts",
-    checkFn: (hasAccounts) => hasAccounts,
-  },
-  {
-    id: "template",
-    label: "Pick a content template",
-    description: "Start with a ready-made posting schedule",
-    href: "#template",
-    checkFn: () => false,
-  },
-  {
-    id: "schedule",
-    label: "Schedule your first post",
-    description: "Head to the composer and set a date",
-    href: "/dashboard/composer",
-    checkFn: (_hasAccounts, hasPosts) => hasPosts,
-  },
-]
 
 const PLAYBOOKS = [
   {
@@ -207,15 +189,15 @@ const PLAYBOOKS = [
 interface TemplatePickerProps {
   open: boolean
   onClose: () => void
-  onApplied: () => void
+  accountsByPlatform: Record<string, string>
 }
 
-function TemplatePicker({ open, onClose, onApplied }: TemplatePickerProps) {
+function TemplatePicker({ open, onClose, accountsByPlatform }: TemplatePickerProps) {
   const [selected, setSelected] = useState<string | null>(null)
   const [applying, setApplying] = useState(false)
   const [applyError, setApplyError] = useState<string | null>(null)
 
-  const handleApply = useCallback(async () => {
+  const handleApply = async () => {
     if (!selected) return
     const tmpl = TEMPLATES.find((t) => t.id === selected)
     if (!tmpl) return
@@ -224,8 +206,15 @@ function TemplatePicker({ open, onClose, onApplied }: TemplatePickerProps) {
     setApplyError(null)
 
     try {
+      const accountId = accountsByPlatform[tmpl.platform]
+      if (!accountId) {
+        setApplyError(`No connected ${tmpl.platform} account found. Please connect one first.`)
+        setApplying(false)
+        return
+      }
       const rows = tmpl.posts.map((p) => ({
         platform: tmpl.platform,
+        account_ids: [accountId],
         content: p.content,
         scheduled_at: getNextWeekDate(p.offsetDays),
         status: "scheduled",
@@ -243,14 +232,13 @@ function TemplatePicker({ open, onClose, onApplied }: TemplatePickerProps) {
         throw new Error((json as { error?: string }).error ?? `Failed (${res.status})`)
       }
 
-      onApplied()
       onClose()
     } catch (err: unknown) {
       setApplyError(err instanceof Error ? err.message : "Something went wrong")
     } finally {
       setApplying(false)
     }
-  }, [selected, onApplied, onClose])
+  }
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
@@ -304,17 +292,18 @@ export default function DashboardPage() {
   const { plan, usage, isLoading: planLoading } = usePlan()
 
   const [templateOpen, setTemplateOpen] = useState(false)
-  const [templateApplied, setTemplateApplied] = useState(false)
 
   const isLoading = accountsLoading || postsLoading
-
-  const hasAccounts = accounts.length > 0
-  const hasPosts = posts.length > 0
-  const showOnboarding = !accountsLoading && !postsLoading && (!hasAccounts || !hasPosts || !templateApplied)
 
   const totalFollowers = accounts.reduce((sum, acc) => sum + (acc.followersCount ?? 0), 0)
   const scheduledPosts = posts.filter((p) => p.status === "scheduled")
   const publishedPosts = posts.filter((p) => p.status === "published")
+
+  // Fetch live published posts from analytics when local posts table is empty
+  const localPostsEmpty = !postsLoading && posts.length === 0
+  const { livePosts, isLoading: livePostsLoading } = useRecentPublishedPosts(localPostsEmpty)
+
+  const recentPostsLoading = isLoading || (localPostsEmpty && livePostsLoading)
 
   const planName = plan?.name ?? "Free"
   const planColorClass = PLAN_COLORS[planName] ?? PLAN_COLORS.Free
@@ -341,8 +330,12 @@ export default function DashboardPage() {
     },
     {
       name: "Total Posts",
-      value: posts.length,
-      change: `${publishedPosts.length} published`,
+      value: posts.length > 0 ? posts.length : livePosts.length > 0 ? livePosts.length : 0,
+      change: publishedPosts.length > 0
+        ? `${publishedPosts.length} published`
+        : livePosts.length > 0
+        ? `${livePosts.length} synced from platform`
+        : "0 published",
       icon: TrendingUp,
       color: "text-green-500",
       bg: "bg-green-500/10",
@@ -373,48 +366,6 @@ export default function DashboardPage() {
       {error && (
         <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
           {error}
-        </div>
-      )}
-
-      {showOnboarding && (
-        <div className="rounded-xl border border-primary/20 bg-primary/5 p-5">
-          <h2 className="font-semibold text-base mb-1">Get started in 3 steps</h2>
-          <p className="text-sm text-muted-foreground mb-4">Complete these steps to unlock the full power of SMMAssistant.</p>
-          <div className="space-y-3">
-            {ONBOARDING_STEPS.map((step) => {
-              const done =
-                step.id === "template"
-                  ? templateApplied
-                  : step.checkFn(hasAccounts, hasPosts)
-              const isTemplate = step.id === "template"
-              return (
-                <div key={step.id} className="flex items-start gap-3">
-                  {done ? (
-                    <CheckCircle2 className="size-5 text-green-500 mt-0.5 shrink-0" />
-                  ) : (
-                    <Circle className="size-5 text-muted-foreground mt-0.5 shrink-0" />
-                  )}
-                  <div className="flex-1">
-                    <p className={`text-sm font-medium ${done ? "line-through text-muted-foreground" : ""}`}>
-                      {step.label}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{step.description}</p>
-                  </div>
-                  {!done && (
-                    isTemplate ? (
-                      <Button size="sm" variant="outline" onClick={() => setTemplateOpen(true)}>
-                        Pick template
-                      </Button>
-                    ) : (
-                      <Button size="sm" variant="outline" asChild>
-                        <Link href={step.href}>Go</Link>
-                      </Button>
-                    )
-                  )}
-                </div>
-              )
-            })}
-          </div>
         </div>
       )}
 
@@ -524,23 +475,16 @@ export default function DashboardPage() {
             </Button>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
+            {recentPostsLoading ? (
               <div className="space-y-4">
                 {Array.from({ length: 3 }).map((_, i) => (
                   <div key={i} className="h-16 rounded-lg border bg-muted animate-pulse" />
                 ))}
               </div>
-            ) : recentPosts.length === 0 ? (
-              <div className="text-center py-10">
-                <p className="text-sm text-muted-foreground mb-3">No posts yet.</p>
-                <Button asChild size="sm" variant="outline">
-                  <Link href="/dashboard/composer">Create your first post</Link>
-                </Button>
-              </div>
-            ) : (
+            ) : recentPosts.length > 0 ? (
               <div className="space-y-3">
                 {recentPosts.map((post) => {
-                  const dateStr = post.scheduledAt ?? post.publishedAt ?? post.createdAt
+                  const dateStr = post.publishedAt ?? post.scheduledAt ?? post.createdAt
                   return (
                     <div key={post.id} className="flex items-start gap-3 rounded-lg border p-3">
                       <PlatformIcon platform={post.platform} size={36} />
@@ -554,7 +498,7 @@ export default function DashboardPage() {
                           </Badge>
                           <span className="text-xs text-muted-foreground capitalize">{post.platform}</span>
                         </div>
-                        <p className="text-sm line-clamp-2">{post.content}</p>
+                        <p className="text-sm line-clamp-2">{post.content || <span className="italic text-muted-foreground">No caption</span>}</p>
                         <p className="text-xs text-muted-foreground mt-1">
                           {post.status === "scheduled"
                             ? `Scheduled for ${new Date(dateStr).toLocaleString()}`
@@ -586,6 +530,55 @@ export default function DashboardPage() {
                     </div>
                   )
                 })}
+              </div>
+            ) : livePosts.length > 0 ? (
+              <div className="space-y-3">
+                {livePosts.map((post) => (
+                  <div key={post.id} className="flex items-start gap-3 rounded-lg border p-3">
+                    <PlatformIcon platform={post.platform as Parameters<typeof PlatformIcon>[0]["platform"]} size={36} />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-0.5">
+                        <Badge variant="default" className="text-[10px] px-1.5 py-0">published</Badge>
+                        <span className="text-xs text-muted-foreground capitalize">{post.platform}</span>
+                      </div>
+                      <p className="text-sm line-clamp-2">
+                        {post.content || <span className="italic text-muted-foreground">No caption</span>}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Published {new Date(post.publishedAt).toLocaleString()}
+                      </p>
+                      {(post.likes > 0 || post.comments > 0 || post.shares > 0) && (
+                        <div className="flex items-center gap-3 mt-1.5">
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Heart className="h-3 w-3 text-pink-500" />
+                            {formatCompactNumber(post.likes)}
+                          </span>
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <MessageSquare className="h-3 w-3 text-blue-500" />
+                            {formatCompactNumber(post.comments)}
+                          </span>
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Share2 className="h-3 w-3 text-green-500" />
+                            {formatCompactNumber(post.shares)}
+                          </span>
+                          {post.reach > 0 && (
+                            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                              <Eye className="h-3 w-3 text-orange-500" />
+                              {formatCompactNumber(post.reach)}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-10">
+                <p className="text-sm text-muted-foreground mb-3">No posts yet.</p>
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/dashboard/composer">Create your first post</Link>
+                </Button>
               </div>
             )}
           </CardContent>
@@ -647,7 +640,11 @@ export default function DashboardPage() {
       <TemplatePicker
         open={templateOpen}
         onClose={() => setTemplateOpen(false)}
-        onApplied={() => setTemplateApplied(true)}
+        accountsByPlatform={Object.fromEntries(
+          accounts
+            .filter((a) => a.connectionStatus === "connected")
+            .reduce<Map<string, string>>((m, a) => { if (!m.has(a.platform)) m.set(a.platform, a.accountId); return m }, new Map())
+        )}
       />
       </div>
     </div>
