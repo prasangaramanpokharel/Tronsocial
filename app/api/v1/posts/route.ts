@@ -26,8 +26,11 @@ export async function GET(request: NextRequest) {
   const posts = await query(
     `SELECT id, platform, account_ids AS "accountIds", content, media_urls AS "mediaUrls",
      media_source AS "mediaSource", scheduled_at AS "scheduledAt", status,
-     created_at AS "createdAt", updated_at AS "updatedAt"
-     FROM posts ${where} ORDER BY scheduled_at ASC NULLS LAST, created_at DESC LIMIT $${params.length}`,
+     external_id AS "externalId", error_message AS "errorMessage",
+     published_at AS "publishedAt", created_at AS "createdAt", updated_at AS "updatedAt"
+     FROM posts ${where}
+     ORDER BY COALESCE(published_at, scheduled_at) DESC NULLS LAST, created_at DESC
+     LIMIT $${params.length}`,
     params
   )
 

@@ -623,7 +623,11 @@ export default function AnalyticsPage() {
                         </span>
                         <span className="text-[10px] text-muted-foreground">{pubDate}</span>
                       </div>
-                      <p className="text-sm text-foreground line-clamp-1 leading-snug">{post.content}</p>
+                      <p className="text-sm leading-snug line-clamp-1">
+                        {post.content
+                          ? <span className="text-foreground">{post.content}</span>
+                          : <span className="text-muted-foreground italic">No caption</span>}
+                      </p>
                     </div>
                     <div className="flex items-center gap-3 shrink-0 text-xs text-muted-foreground">
                       <span className="flex items-center gap-1"><ThumbsUp className="h-3 w-3 text-pink-500" />{formatCompactNumber(post.likes)}</span>
@@ -732,7 +736,11 @@ export default function AnalyticsPage() {
                             <CalendarDays className="h-3 w-3" />{pubDate}
                           </span>
                         </div>
-                        <p className="text-sm text-foreground line-clamp-2 mb-2.5 leading-snug">{post.content}</p>
+                        <p className="text-sm line-clamp-2 mb-2.5 leading-snug">
+                          {post.content
+                            ? <span className="text-foreground">{post.content}</span>
+                            : <span className="text-muted-foreground italic">No caption</span>}
+                        </p>
                         <div className="flex flex-wrap gap-2">
                           <div className="flex items-center gap-1 rounded-md bg-pink-500/10 px-2 py-1">
                             <ThumbsUp className="h-3 w-3 text-pink-500" />

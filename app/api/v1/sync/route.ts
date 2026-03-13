@@ -9,6 +9,7 @@ interface SocialAccountRow {
   account_id: string
   platform: string
   access_token: string
+  refresh_token: string | null
   page_id: string | null
   user_id: string
 }
@@ -44,11 +45,42 @@ async function resolveYouTubeAccessToken(account: SocialAccountRow): Promise<str
   return data.access_token as string
 }
 
+async function resolveTikTokAccessToken(account: SocialAccountRow): Promise<string> {
+  if (!account.refresh_token) return account.access_token
+  const clientKey = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_KEY
+  const clientSecret = process.env.TIKTOK_CLIENT_SECRET
+  if (!clientKey || !clientSecret) return account.access_token
+  const res = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_key: clientKey,
+      client_secret: clientSecret,
+      grant_type: "refresh_token",
+      refresh_token: account.refresh_token,
+    }).toString(),
+  })
+  const data = await res.json()
+  if (data.error || !data.access_token) return account.access_token
+  const newToken: string = data.access_token
+  const newRefresh: string | null = data.refresh_token ?? account.refresh_token
+  const expiresAt: Date | null = data.expires_in
+    ? new Date(Date.now() + Number(data.expires_in) * 1000)
+    : null
+  await query(
+    `UPDATE social_accounts SET access_token = $1, refresh_token = $2, token_expires_at = $3, last_synced_at = NOW() WHERE account_id = $4`,
+    [newToken, newRefresh, expiresAt, account.account_id]
+  )
+  return newToken
+}
+
 async function syncAccountAnalytics(account: SocialAccountRow): Promise<void> {
   const effectiveToken =
     account.platform === "youtube"
       ? await resolveYouTubeAccessToken(account)
-      : account.access_token
+      : account.platform === "tiktok"
+        ? await resolveTikTokAccessToken(account)
+        : account.access_token
 
   const adapter = AdapterFactory.getAdapter(
     account.platform as Platform,
@@ -68,8 +100,17 @@ async function syncAccountAnalytics(account: SocialAccountRow): Promise<void> {
     endDate,
   })
 
-  const profile = await adapter.fetchProfile()
-  const followersCount = profile.followersCount || 0
+  let followersCount = 0
+  try {
+    const profile = await adapter.fetchProfile()
+    followersCount = profile.followersCount || 0
+  } catch {
+    const stored = await query<{ followers_count: number }>(
+      `SELECT followers_count FROM social_accounts WHERE account_id = $1`,
+      [account.account_id]
+    )
+    followersCount = stored[0]?.followers_count ?? 0
+  }
 
   await query(
     `INSERT INTO account_analytics (account_id, platform, date, followers_count, total_likes, total_comments, total_shares, total_reach, total_impressions, total_views, engagement_rate, fetched_at)
@@ -180,14 +221,14 @@ export async function POST(req: NextRequest) {
 
   const accounts = body.accountId
     ? await query<SocialAccountRow>(
-        `SELECT account_id, platform, access_token, page_id, user_id
+        `SELECT account_id, platform, access_token, refresh_token, page_id, user_id
          FROM social_accounts
          WHERE user_id = $1 AND account_id = $2
            AND connection_status = 'connected'`,
         [userId, body.accountId]
       )
     : await query<SocialAccountRow>(
-        `SELECT account_id, platform, access_token, page_id, user_id
+        `SELECT account_id, platform, access_token, refresh_token, page_id, user_id
          FROM social_accounts
          WHERE user_id = $1
            AND connection_status = 'connected'`,

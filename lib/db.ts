@@ -14,9 +14,9 @@ function connectionString(): string {
 const pool = new Pool({
   connectionString: connectionString(),
   ssl: { rejectUnauthorized: false },
-  max: 3,
-  idleTimeoutMillis: 10000,
-  connectionTimeoutMillis: 10000,
+  max: 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 5000,
 })
 
 export async function query<T>(text: string, params?: unknown[]): Promise<T[]> {
@@ -29,5 +29,4 @@ export async function queryOne<T>(text: string, params?: unknown[]): Promise<T |
   return rows[0] ?? null
 }
 
-// Export the getter, not the result of calling it, so no connection is opened at module load time.
 export default pool

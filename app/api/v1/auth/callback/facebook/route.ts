@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
-import { exchangeFacebookCode, getFacebookPages } from "@/lib/passport-facebook"
+import { exchangeFacebookCode, getFacebookPages } from "@/lib/oauth/facebook"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams

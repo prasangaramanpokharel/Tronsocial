@@ -43,6 +43,18 @@ export async function POST(request: NextRequest) {
 
   const accountId = `${platform}_${profile.id}`
 
+  // Check if this account_id is already owned by a different user
+  const existingOwner = await queryOne<{ user_id: string }>(
+    "SELECT user_id FROM social_accounts WHERE account_id = $1",
+    [accountId]
+  )
+  if (existingOwner && existingOwner.user_id !== payload.sub) {
+    return NextResponse.json(
+      { message: "This social account is already connected to a different user" },
+      { status: 409 }
+    )
+  }
+
   const [account] = await query(
     `INSERT INTO social_accounts (user_id, account_id, platform, username, display_name, avatar_url,
      followers_count, connection_status, access_token, page_id, connected_at, last_synced_at)
@@ -53,7 +65,6 @@ export async function POST(request: NextRequest) {
        followers_count = EXCLUDED.followers_count,
        connection_status = 'connected',
        last_synced_at = NOW()
-     WHERE social_accounts.user_id = EXCLUDED.user_id
      RETURNING id, account_id AS "accountId", platform, username, display_name AS "displayName",
      avatar_url AS "avatarUrl", followers_count AS "followersCount",
      connection_status AS "connectionStatus", connected_at AS "connectedAt", last_synced_at AS "lastSyncedAt"`,

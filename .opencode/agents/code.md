@@ -1,1 +1,0 @@
-Minimal and only becessary no comment in code and official docs 

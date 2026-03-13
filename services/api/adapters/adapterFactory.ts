@@ -1,7 +1,7 @@
 import { Platform } from "@/types/social"
-import { ISocialPlatformAdapter } from "./iSocialPlatformAdapter"
+import { ISocialPlatformAdapter } from "./socialPlatformAdapter"
 import { FacebookAdapter } from "./facebookAdapter"
-import { InstagramAdapter } from "./InstagramAdapter"
+import { InstagramAdapter } from "./instagramAdapter"
 import { TikTokAdapter } from "./tikTokAdapter"
 import { YouTubeAdapter } from "./youTubeAdapter"
 

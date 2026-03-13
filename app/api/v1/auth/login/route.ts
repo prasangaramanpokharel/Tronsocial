@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { queryOne } from "@/lib/db"
 import { comparePassword, signToken } from "@/lib/auth"
-import { persistUserToken, ensureStorageKey } from "@/lib/storage-auth"
+import { persistUserToken, ensureStorageKey } from "@/lib/storage/auth"
 
 export async function POST(request: NextRequest) {
   try {

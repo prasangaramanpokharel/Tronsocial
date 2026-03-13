@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from "react"
 import Image from "next/image"
 import { AlertCircle, Search, ChevronDown, KeyRound, X } from "lucide-react"
-import { useDebounce } from "@/hooks/useDebounce"
+import { useDebounce } from "@/hooks/ui/ui"
 
 interface AdminUser {
   id: string

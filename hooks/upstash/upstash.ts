@@ -71,6 +71,7 @@ export interface ConnectedAccount {
 const SWR_OPTIONS: SWRConfiguration = {
   revalidateOnFocus: false,
   refreshInterval: 120_000,
+  dedupingInterval: 60_000,
   keepPreviousData: true,
 }
 
@@ -111,7 +112,7 @@ export function useAnalytics(range: string, platform: string) {
   return {
     data: main.data,
     error: main.error,
-    isLoading: main.isLoading,
+    isLoading: main.isLoading || growth.isLoading || bestTimes.isLoading || contentTypes.isLoading,
     mutate,
     growthData: growth.data?.growth ?? [],
     growthLoading: growth.isLoading,

@@ -1,6 +1,6 @@
 export type Platform = "facebook" | "instagram" | "tiktok" | "youtube"
 
-export type PostStatus = "draft" | "scheduled" | "published" | "failed"
+export type PostStatus = "draft" | "scheduled" | "published" | "failed" | "processing"
 
 export type ConnectionStatus = "connected" | "disconnected" | "testing" | "error"
 
@@ -146,20 +146,28 @@ export interface Message {
   reactions?: MessageReaction[]
 }
 
-export interface MediaFile {
-  id: string
-  name: string
-  url: string
-  type: string
-  size: number
-  source: MediaSource
-  uploadedAt: Date
+export interface PostStats {
+  likes: number
+  comments: number
+  shares: number
+  reach: number
+  impressions: number
 }
 
-export interface DriveConfig {
-  provider: "google-drive" | "dropbox"
-  accessToken: string
-  refreshToken?: string
-  folderId?: string
-  folderPath?: string
+export interface PostRecord {
+  id: string
+  platform: Platform
+  accountIds: string[]
+  content: string
+  tags: string[]
+  mediaUrls: string[]
+  mediaSource: string
+  scheduledAt: string | null
+  status: PostStatus
+  externalId: string | null
+  errorMessage: string | null
+  publishedAt: string | null
+  createdAt: string
+  updatedAt: string
+  stats?: PostStats
 }

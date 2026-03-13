@@ -1,4 +1,4 @@
-import { ISocialPlatformAdapter } from "./iSocialPlatformAdapter"
+import { ISocialPlatformAdapter } from "./socialPlatformAdapter"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message } from "@/types/social"
 import type { FacebookPagePost } from "./facebookAdapter"
 
@@ -368,6 +368,7 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
   private async fetchVideos(): Promise<Array<{
     id: string
     title: string
+    video_description?: string
     create_time: number
     cover_image_url?: string
     like_count: number
@@ -375,7 +376,7 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     share_count: number
     view_count: number
   }>> {
-    const fields = "id,title,create_time,cover_image_url,like_count,comment_count,share_count,view_count"
+    const fields = "id,title,video_description,create_time,cover_image_url,like_count,comment_count,share_count,view_count"
     const res = await fetch(`${TIKTOK_API_BASE}/video/list/?fields=${fields}`, {
       method: "POST",
       headers: {
@@ -433,7 +434,7 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
       const videos = await this.fetchVideos()
       return videos.map((v) => ({
         externalId:  v.id,
-        message:     v.title || "",
+        message:     v.title || v.video_description || "",
         createdTime: new Date(v.create_time * 1000).toISOString(),
         fullPicture: v.cover_image_url || undefined,
         reactions:   v.like_count    || 0,

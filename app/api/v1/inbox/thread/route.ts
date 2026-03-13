@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { queryOne } from "@/lib/db"
 import { FacebookAdapter } from "@/services/api/adapters/facebookAdapter"
-import { InstagramAdapter } from "@/services/api/adapters/InstagramAdapter"
+import { InstagramAdapter } from "@/services/api/adapters/instagramAdapter"
 import type { Platform } from "@/types/social"
 
 export async function GET(request: NextRequest) {

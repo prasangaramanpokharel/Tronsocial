@@ -48,7 +48,7 @@ const PLANS = [
 ]
 
 export default function SettingsPage() {
-  const { user, refreshUser } = useAuth()
+  const { user, refreshUser, avatarVersion } = useAuth()
   const { accounts } = useAccounts()
   const { plan, usage, isLoading: planLoading, refresh: refreshPlan } = usePlan()
 
@@ -199,7 +199,7 @@ export default function SettingsPage() {
               <div className="relative group">
                 <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden ring-2 ring-border">
                   {user?.avatarUrl ? (
-                    <Image src={user.avatarUrl} alt={user.name} width={64} height={64} className="h-16 w-16 object-cover" />
+                    <Image src={`${user.avatarUrl}?v=${avatarVersion}`} alt={user.name} width={64} height={64} className="h-16 w-16 object-cover" unoptimized />
                   ) : (
                     <span className="text-xl font-bold text-primary">{initials}</span>
                   )}

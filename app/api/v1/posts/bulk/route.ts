@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
-import { checkPostLimit } from "@/lib/feature-gate"
+import { checkPostLimit } from "@/lib/featureGate"
 
 export async function POST(request: NextRequest) {
   const token = getTokenFromRequest(request)
@@ -31,7 +31,16 @@ export async function POST(request: NextRequest) {
 
   const limitCheck = await checkPostLimit(payload.sub)
   if (!limitCheck.allowed) {
-    return NextResponse.json({ message: "Post limit reached for your plan" }, { status: 403 })
+    return NextResponse.json(
+      {
+        message: `You've used ${limitCheck.used}/${limitCheck.limit} posts this month on the ${limitCheck.planName} plan.`,
+        upgradeRequired: true,
+        used: limitCheck.used,
+        limit: limitCheck.limit,
+        planName: limitCheck.planName,
+      },
+      { status: 429 }
+    )
   }
 
   const VALID_PLATFORMS = ["facebook", "instagram", "tiktok", "youtube"]

@@ -150,7 +150,7 @@ export async function GET(request: NextRequest) {
   const prevAgg = prevAggRows[0]
 
   function changePct(curr: number, prev: number): number {
-    if (prev === 0) return curr > 0 ? 100 : 0
+    if (prev === 0) return 0
     return Math.round(((curr - prev) / prev) * 100)
   }
 
@@ -286,9 +286,10 @@ export async function GET(request: NextRequest) {
     account_id: string
     platform: string
     access_token: string
+    refresh_token: string | null
     page_id: string | null
   }>(
-    `SELECT account_id, platform, access_token, page_id
+    `SELECT account_id, platform, access_token, refresh_token, page_id
      FROM social_accounts
      WHERE user_id = $1 AND connection_status = 'connected'
      ${platformFilter !== "all" ? `AND platform = $2` : ""}`,
@@ -307,6 +308,23 @@ export async function GET(request: NextRequest) {
       if (account.platform === "youtube") {
         const fresh = await refreshYouTubeToken(account.access_token)
         if (fresh) effectiveToken = fresh
+      } else if (account.platform === "tiktok" && account.refresh_token) {
+        const clientKey = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_KEY
+        const clientSecret = process.env.TIKTOK_CLIENT_SECRET
+        if (clientKey && clientSecret) {
+          const res = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({
+              client_key: clientKey,
+              client_secret: clientSecret,
+              grant_type: "refresh_token",
+              refresh_token: account.refresh_token,
+            }).toString(),
+          })
+          const data = await res.json()
+          if (!data.error && data.access_token) effectiveToken = data.access_token as string
+        }
       }
       const adapter = AdapterFactory.getAdapter(
         account.platform as Platform,

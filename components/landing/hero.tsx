@@ -20,7 +20,7 @@ function AvatarBubble({ avatar, index, bg }: { avatar: CreatorAvatar; index: num
   if (!avatar.avatarUrl || errored) {
     return (
       <span
-        className="w-7 h-7 rounded-full border-2 border-[#dce8f5] flex items-center justify-center text-[10px] font-bold text-white shrink-0"
+        className="w-7 h-7 rounded-full border-2 border-white/20 flex items-center justify-center text-[10px] font-bold text-white shrink-0"
         style={{ background: bg, zIndex: 10 - index }}
       >
         {initial}
@@ -30,7 +30,7 @@ function AvatarBubble({ avatar, index, bg }: { avatar: CreatorAvatar; index: num
 
   return (
     <span
-      className="w-7 h-7 rounded-full border-2 border-[#dce8f5] overflow-hidden shrink-0 block"
+      className="w-7 h-7 rounded-full border-2 border-white/20 overflow-hidden shrink-0 block"
       style={{ zIndex: 10 - index }}
     >
       <Image
@@ -66,96 +66,137 @@ export default function Hero({
         ]
 
   return (
-    <section className="relative min-h-screen flex flex-col items-center justify-center overflow-hidden bg-[#dce8f5] text-gray-900 pt-32 pb-16">
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+    <section className="relative min-h-screen flex flex-col items-center justify-center overflow-hidden bg-[#0a0a0f] text-white pt-32 pb-16">
+      {/* Full-bleed hero background image */}
+      <div className="absolute inset-0 z-0">
+        <Image
+          src="/images/hero/1.png"
+          alt=""
+          fill
+          className="object-cover object-center opacity-20"
+          priority
+        />
+        {/* layered gradient overlays for depth */}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0a0a0f]/60 via-[#0a0a0f]/30 to-[#0a0a0f]" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0a0a0f]/60 via-transparent to-[#0a0a0f]/60" />
+      </div>
+
+      {/* Animated ambient blobs */}
+      <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
         <div
-          className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[500px] rounded-full opacity-40"
+          className="absolute top-1/4 left-1/4 w-[600px] h-[600px] rounded-full opacity-10 animate-float"
           style={{
-            background:
-              "radial-gradient(ellipse at center, #93c5fd 0%, #bfdbfe 40%, transparent 75%)",
+            background: "radial-gradient(ellipse at center, #6366f1 0%, #3b82f6 50%, transparent 75%)",
+            filter: "blur(80px)",
+          }}
+        />
+        <div
+          className="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] rounded-full opacity-8 animate-float"
+          style={{
+            background: "radial-gradient(ellipse at center, #0ea5e9 0%, #6366f1 50%, transparent 75%)",
+            filter: "blur(60px)",
+            animationDelay: "2s",
           }}
         />
       </div>
 
-      <div className="relative z-10 mb-6">
-        <span className="inline-flex items-center gap-2 bg-white/80 backdrop-blur-sm border border-blue-200 text-blue-700 text-xs font-semibold px-4 py-1.5 rounded-full shadow-sm">
-          <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+      {/* Badge */}
+      <div className="relative z-10 mb-6 animate-fade-in" style={{ animationDelay: "100ms" }}>
+        <span className="inline-flex items-center gap-2 bg-white/5 backdrop-blur-sm border border-white/10 text-indigo-300 text-xs font-semibold px-4 py-1.5 rounded-full shadow-sm animate-badge-glow">
+          <span className="relative flex items-center justify-center w-2 h-2">
+            <span className="absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75 animate-ping" />
+            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-indigo-400" />
+          </span>
           New — AI-powered scheduling is here
         </span>
       </div>
 
-      <h1 className="relative z-10 text-center text-5xl sm:text-6xl md:text-7xl font-bold tracking-tight leading-[1.1] max-w-4xl px-4 text-gray-900">
+      {/* Heading */}
+      <h1
+        className="relative z-10 text-center text-5xl sm:text-6xl md:text-7xl font-bold tracking-tight leading-[1.1] max-w-4xl px-4 text-white animate-fade-up"
+        style={{ animationDelay: "200ms" }}
+      >
         Create stunning social
         <br />
-        <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-blue-500 to-sky-500">
+        <span
+          className="text-transparent bg-clip-text"
+          style={{
+            backgroundImage: "linear-gradient(90deg, #6366f1, #3b82f6, #0ea5e9, #6366f1)",
+            backgroundSize: "200% auto",
+            animation: "shimmer 4s linear infinite",
+          }}
+        >
           posts in seconds.
         </span>
       </h1>
 
-      <p className="relative z-10 mt-6 text-center text-lg text-gray-500 max-w-xl px-4 leading-relaxed">
+      {/* Subtext */}
+      <p
+        className="relative z-10 mt-6 text-center text-lg text-white/50 max-w-xl px-4 leading-relaxed animate-fade-up"
+        style={{ animationDelay: "300ms" }}
+      >
         Schedule, design, and publish across every platform — all from one powerful dashboard. Save hours every week.
       </p>
 
-      <div className="relative z-10 mt-10 flex flex-col sm:flex-row items-center gap-4">
+      {/* CTAs */}
+      <div
+        className="relative z-10 mt-10 flex flex-col sm:flex-row items-center gap-4 animate-fade-up"
+        style={{ animationDelay: "400ms" }}
+      >
         <Link
           href="/register"
-          className="inline-flex items-center gap-2 bg-gray-900 text-white font-semibold px-6 py-3 rounded-full hover:bg-gray-700 transition-all text-sm shadow-md"
+          className="inline-flex items-center gap-2 bg-white text-gray-900 font-semibold px-6 py-3 rounded-full hover:bg-gray-100 transition-all text-sm shadow-md shadow-white/10"
         >
           Start for free
           <ArrowRight size={16} />
         </Link>
         <Link
           href="/#features"
-          className="inline-flex items-center gap-2 text-gray-500 hover:text-gray-800 transition-colors text-sm font-medium"
+          className="inline-flex items-center gap-2 text-white/50 hover:text-white transition-colors text-sm font-medium"
         >
-          <span className="w-8 h-8 rounded-full border border-gray-300 bg-white/70 flex items-center justify-center shadow-sm">
-            <Play size={12} className="ml-0.5 text-gray-600" />
+          <span className="w-8 h-8 rounded-full border border-white/15 bg-white/5 flex items-center justify-center">
+            <Play size={12} className="ml-0.5 text-white/60" />
           </span>
           See features
         </Link>
       </div>
 
-      <div className="relative z-10 mt-10 flex flex-wrap justify-center items-center gap-4 text-gray-500 text-xs font-medium">
+      {/* Social proof */}
+      <div
+        className="relative z-10 mt-10 flex flex-wrap justify-center items-center gap-4 text-white/40 text-xs font-medium animate-fade-up"
+        style={{ animationDelay: "500ms" }}
+      >
         <span className="flex items-center gap-2">
           <span className="flex -space-x-2">
             {avatars.map((a, i) => (
               <AvatarBubble key={i} avatar={a} index={i} bg={FALLBACK_COLORS[i % FALLBACK_COLORS.length]} />
             ))}
           </span>
-          <span className="text-gray-600 font-semibold">{label} creators</span>
+          <span className="text-white/70 font-semibold">{label} creators</span>
         </span>
-        <span className="text-gray-300">·</span>
+        <span className="text-white/20">·</span>
         <span>4.9 / 5 rating</span>
-        <span className="text-gray-300">·</span>
+        <span className="text-white/20">·</span>
         <span>No credit card needed</span>
       </div>
 
-      <div className="relative z-10 mt-14 w-full max-w-5xl px-4">
-        <div className="rounded-2xl border border-blue-200/60 bg-white/60 backdrop-blur-sm overflow-hidden shadow-2xl shadow-blue-200/50">
-          <div className="flex items-center gap-2 px-4 py-3 bg-white/80 border-b border-blue-100">
-            <span className="w-3 h-3 rounded-full bg-red-400/70" />
-            <span className="w-3 h-3 rounded-full bg-yellow-400/70" />
-            <span className="w-3 h-3 rounded-full bg-green-400/70" />
-            <div className="ml-4 flex-1 bg-gray-100 rounded-full h-5 text-gray-400 text-[10px] flex items-center px-3">
-              app.smmassistant.io/dashboard
-            </div>
-          </div>
-          <div className="relative w-full aspect-video overflow-hidden">
-            <Image
-              src="/images/hero/1.png"
-              alt="SMMAssistant dashboard preview"
-              fill
-              className="object-cover object-top"
-              priority
-            />
-          </div>
-        </div>
+      {/* Platform logos */}
+      <div
+        className="relative z-10 mt-10 pb-8 flex items-center gap-8 text-white/20 text-xs font-semibold tracking-widest uppercase animate-fade-up"
+        style={{ animationDelay: "600ms" }}
+      >
+        {["Instagram", "TikTok", "YouTube", "Facebook"].map((p) => (
+          <span key={p} className="hover:text-white/50 transition-colors cursor-default">
+            {p}
+          </span>
+        ))}
       </div>
 
-      <div className="relative z-10 mt-10 pb-8 flex items-center gap-8 text-gray-400 text-xs font-semibold tracking-widest uppercase">
-        {["Instagram", "TikTok", "YouTube", "Facebook"].map((p) => (
-          <span key={p}>{p}</span>
-        ))}
+      {/* Scroll indicator */}
+      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-1.5 animate-fade-in" style={{ animationDelay: "900ms" }}>
+        <div className="w-5 h-8 rounded-full border border-white/20 flex items-start justify-center pt-1.5">
+          <div className="w-1 h-2 rounded-full bg-white/40 animate-bounce" />
+        </div>
       </div>
     </section>
   )

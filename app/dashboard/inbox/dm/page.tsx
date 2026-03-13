@@ -505,7 +505,7 @@ export default function DMPage() {
             )}
           </div>
 
-          <div className="grid gap-0 lg:grid-cols-3 rounded-xl border overflow-hidden" style={{ minHeight: 520 }}>
+          <div className="grid gap-0 lg:grid-cols-3 rounded-xl border overflow-hidden h-[600px]">
             <div className="border-r flex flex-col">
               <div className="flex items-center justify-between px-4 py-3 border-b bg-muted/30 shrink-0">
                 <div className="flex items-center gap-2">
@@ -646,7 +646,7 @@ export default function DMPage() {
               </div>
             </div>
 
-            <div className="lg:col-span-2 flex flex-col">
+            <div className="lg:col-span-2 flex flex-col overflow-hidden">
               {selectedMessage && !bulkMode ? (
                 <>
                   <div className="flex items-center gap-3 px-5 py-3 border-b bg-muted/30 shrink-0">

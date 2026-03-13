@@ -5,7 +5,7 @@ import NextImage from "next/image"
 import { usePathname } from "next/navigation"
 import { Bell, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { ThemeToggle } from "@/components/themeToggle"
+import { ThemeToggle } from "@/components/layout/ThemeToggle"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import {
@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/breadcrumb"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { useAuth } from "@/contexts/authContext"
+import { WhatsAppSupport } from "@/components/support/sticky"
 
 const routeLabels: Record<string, string> = {
   dashboard: "Home",
@@ -46,7 +47,7 @@ function useBreadcrumbs() {
 }
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth()
+  const { user, avatarVersion } = useAuth()
   const crumbs = useBreadcrumbs()
   const initials = user?.name
     ? user.name.split(" ").filter(Boolean).slice(0, 2).map((n) => n[0].toUpperCase()).join("")
@@ -111,11 +112,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                    <div className="h-7 w-7 rounded-full bg-primary flex items-center justify-center ml-1 ring-2 ring-primary/20 hover:ring-primary/40 transition-all overflow-hidden">
                      {user?.avatarUrl ? (
                        <NextImage
-                         src={user.avatarUrl}
+                         src={`${user.avatarUrl}?v=${avatarVersion}`}
                          alt={user.name ?? "avatar"}
                          width={28}
                          height={28}
                          className="h-7 w-7 rounded-full object-cover"
+                         unoptimized
                        />
                        ) : (
                          <span className="text-[10px] font-bold text-primary-foreground">{initials}</span>
@@ -134,6 +136,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           {children}
         </div>
       </main>
+      <WhatsAppSupport />
     </div>
   )
 }

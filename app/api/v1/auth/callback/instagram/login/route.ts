@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { createHmac } from "crypto"
 import { query, queryOne } from "@/lib/db"
 import { hashPassword, signToken } from "@/lib/auth"
-import { persistUserToken, ensureStorageKey } from "@/lib/storage-auth"
-import { exchangeFacebookCode } from "@/lib/passport-facebook"
+import { persistUserToken, ensureStorageKey } from "@/lib/storage/auth"
+import { exchangeFacebookCode } from "@/lib/oauth/facebook"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams

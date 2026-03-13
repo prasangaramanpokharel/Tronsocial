@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from "react"
 import { Plus, Pencil, Trash2, AlertCircle, Check, X, ChevronDown, ChevronUp } from "lucide-react"
 import { SubscriptionWithFeatures, Feature, CreateSubscriptionPayload, UpdateSubscriptionPayload } from "@/types/subscription"
-import { apiFetch } from "@/lib/admin-fetch"
+import { apiFetch } from "@/lib/admin/fetch"
 
 function Modal({
   title,

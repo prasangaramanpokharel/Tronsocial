@@ -35,7 +35,7 @@ const socialLinks = [
 
 export default function Footer() {
   return (
-    <footer className="bg-[#dce8f5] border-t border-blue-200/50 py-16 px-4">
+    <footer className="bg-[#0a0a0f] border-t border-white/8 py-16 px-4">
       <div className="max-w-6xl mx-auto">
         <div className="grid grid-cols-2 md:grid-cols-6 gap-10 mb-12">
           <div className="col-span-2">
@@ -47,21 +47,21 @@ export default function Footer() {
                 height={32}
                 className="rounded-lg"
               />
-              <span className="font-bold text-gray-900 text-base">SMMAssistant</span>
+              <span className="font-bold text-white text-base">SMMAssistant</span>
             </Link>
-            <p className="text-sm text-gray-400 leading-relaxed max-w-xs">
+            <p className="text-sm text-white/35 leading-relaxed max-w-xs">
               The all-in-one social media management platform for creators,
               marketers, and brands.
             </p>
             <div className="mt-5 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-              <span className="text-xs text-gray-400">All systems operational</span>
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="text-xs text-white/30">All systems operational</span>
             </div>
           </div>
 
           {Object.entries(footerLinks).map(([section, links]) => (
             <div key={section}>
-              <h4 className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-4">
+              <h4 className="text-xs font-bold uppercase tracking-widest text-white/20 mb-4">
                 {section}
               </h4>
               <ul className="flex flex-col gap-2.5">
@@ -69,7 +69,7 @@ export default function Footer() {
                   <li key={label}>
                     <Link
                       href={href}
-                      className="text-sm text-gray-500 hover:text-gray-900 transition-colors"
+                      className="text-sm text-white/35 hover:text-white transition-colors"
                     >
                       {label}
                     </Link>
@@ -80,8 +80,8 @@ export default function Footer() {
           ))}
         </div>
 
-        <div className="border-t border-blue-200/50 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="text-xs text-gray-400">
+        <div className="border-t border-white/8 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <p className="text-xs text-white/25">
             &copy; {new Date().getFullYear()} SMMAssistant. All rights reserved.
           </p>
           <div className="flex items-center gap-6">
@@ -89,7 +89,7 @@ export default function Footer() {
               <Link
                 key={label}
                 href={href}
-                className="text-xs text-gray-400 hover:text-gray-700 transition-colors"
+                className="text-xs text-white/25 hover:text-white/70 transition-colors"
               >
                 {label}
               </Link>

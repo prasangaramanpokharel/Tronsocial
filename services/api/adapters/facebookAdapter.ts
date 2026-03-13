@@ -1,4 +1,4 @@
-import { ISocialPlatformAdapter } from "./iSocialPlatformAdapter"
+import { ISocialPlatformAdapter } from "./socialPlatformAdapter"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message, ThreadMessage } from "@/types/social"
 import { createHmac } from "crypto"
 import { readFile } from "fs/promises"

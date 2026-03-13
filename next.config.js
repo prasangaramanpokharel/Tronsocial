@@ -5,6 +5,10 @@ const nextConfig = {
     },
   },
   images: {
+    localPatterns: [
+      { pathname: "/images/**" },
+      { pathname: "/uploads/**" },
+    ],
     remotePatterns: [
       {
         protocol: "https",

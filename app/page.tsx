@@ -8,6 +8,7 @@ import FAQ from "@/components/landing/faq"
 import CTA from "@/components/landing/CTA"
 import Footer from "@/components/landing/footer"
 import { CookieConsent } from "@/components/cookies/onboarding"
+import { WhatsAppSupport } from "@/components/support/sticky"
 import { query, queryOne } from "@/lib/db"
 
 export interface CreatorAvatar {
@@ -46,6 +47,7 @@ export default async function Home() {
       <CTA creatorCount={count} />
       <Footer />
       <CookieConsent />
+      <WhatsAppSupport />
     </main>
   )
 }

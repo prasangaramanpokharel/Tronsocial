@@ -1,6 +1,6 @@
 import { google } from "googleapis"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message } from "@/types/social"
-import { ISocialPlatformAdapter } from "./iSocialPlatformAdapter"
+import { ISocialPlatformAdapter } from "./socialPlatformAdapter"
 import type { FacebookPagePost } from "./facebookAdapter"
 
 const YOUTUBE_UPLOAD_BASE = "https://www.googleapis.com/upload/youtube/v3"

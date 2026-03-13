@@ -93,6 +93,7 @@ export function PreviewPanel({
                     alt={selectedAccount.displayName ?? ""}
                     width={36}
                     height={36}
+                    unoptimized
                     className="w-9 h-9 rounded-full shrink-0 object-cover"
                   />
                 ) : (
@@ -132,7 +133,7 @@ export function PreviewPanel({
                 </div>
               ) : previewImageUrl ? (
                 <div className="aspect-video w-full bg-muted overflow-hidden relative">
-                  <Image src={previewImageUrl} alt="Media preview" width={800} height={450} className="w-full h-full object-cover" />
+                  <Image src={previewImageUrl} alt="Media preview" width={800} height={450} unoptimized className="w-full h-full object-cover" />
                   {mediaFilesCount > 1 && (
                     <div className="absolute top-2 right-2 bg-black/70 text-white text-[10px] font-medium px-1.5 py-0.5 rounded-full">
                       +{mediaFilesCount - 1} more

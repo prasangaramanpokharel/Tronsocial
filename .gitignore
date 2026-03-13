@@ -39,8 +39,14 @@ next-env.d.ts
 # Windows reserved device name artifact
 nul
 
+*.bak
+
 # local reference docs
 /docs/
 
 # user uploads
 /public/uploads/
+
+AGENTS.md
+
+testing

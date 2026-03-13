@@ -20,10 +20,10 @@ export async function GET(request: NextRequest) {
   )
 
   const publishedPosts = await query<{ account_id: string; external_id: string }>(
-    `SELECT UNNEST(account_ids) AS account_id, external_id
+    `SELECT DISTINCT UNNEST(account_ids) AS account_id, external_id
      FROM posts
      WHERE user_id = $1 AND status = 'published' AND external_id IS NOT NULL
-     ORDER BY published_at DESC
+     ORDER BY external_id
      LIMIT 50`,
     [payload.sub]
   )
@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
         const dbPostIds = postIdsByAccount[account.account_id] || []
 
         if (account.platform === "instagram") {
-          const igAdapter = adapter as import("@/services/api/adapters/InstagramAdapter").InstagramAdapter
+          const igAdapter = adapter as import("@/services/api/adapters/instagramAdapter").InstagramAdapter
           const [comments, messages] = await Promise.all([
             igAdapter.fetchAllComments(dbPostIds).catch(() => [] as Comment[]),
             igAdapter.fetchMessages().catch(() => [] as Message[]),

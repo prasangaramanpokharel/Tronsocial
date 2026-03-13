@@ -8,6 +8,7 @@ interface AuthContextType extends AuthState {
   logout: () => Promise<void>
   signUp: (email: string, password: string, name: string) => Promise<void>
   refreshUser: () => Promise<void>
+  avatarVersion: number
 }
 
 interface AuthProviderProps {
@@ -24,6 +25,7 @@ export function AuthProvider({ children, onLogout, onAuthSuccess }: AuthProvider
     isAuthenticated: false,
     isLoading: true,
   })
+  const [avatarVersion, setAvatarVersion] = useState(0)
 
   useEffect(() => {
     checkAuth()
@@ -35,6 +37,7 @@ export function AuthProvider({ children, onLogout, onAuthSuccess }: AuthProvider
       if (res.ok) {
         const user: User = await res.json()
         setAuthState({ user, isAuthenticated: true, isLoading: false })
+        if (user.avatarUrl) setAvatarVersion(Date.now())
         onAuthSuccess?.()
       } else {
         setAuthState({ user: null, isAuthenticated: false, isLoading: false })
@@ -77,7 +80,7 @@ export function AuthProvider({ children, onLogout, onAuthSuccess }: AuthProvider
   }
 
   return (
-    <AuthContext.Provider value={{ ...authState, login, logout, signUp, refreshUser: checkAuth }}>
+    <AuthContext.Provider value={{ ...authState, login, logout, signUp, refreshUser: checkAuth, avatarVersion }}>
       {children}
     </AuthContext.Provider>
   )
