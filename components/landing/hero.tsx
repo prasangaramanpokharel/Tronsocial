@@ -107,7 +107,7 @@ export default function Hero({
             <span className="absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75 animate-ping" />
             <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-indigo-400" />
           </span>
-          New — AI-powered scheduling is here
+          AI-powered scheduling — coming soon
         </span>
       </div>
 

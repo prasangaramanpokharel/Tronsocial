@@ -1,5 +1,5 @@
 import cron from "node-cron"
-import { runScheduler, resetStuckPosts } from "../services/cron/scheduler"
+import { runScheduler, resetStuckPosts } from "../../services/cron/scheduler"
 
 function timestamp(): string {
   return new Date().toISOString()
