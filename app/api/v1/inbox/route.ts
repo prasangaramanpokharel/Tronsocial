@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
         const dbPostIds = postIdsByAccount[account.account_id] || []
 
         if (account.platform === "instagram") {
-          const igAdapter = adapter as import("@/services/api/adapters/instagramAdapter").InstagramAdapter
+          const igAdapter = adapter as import("@/services/api/adapters/InstagramAdapter").InstagramAdapter
           const [comments, messages] = await Promise.all([
             igAdapter.fetchAllComments(dbPostIds).catch(() => [] as Comment[]),
             igAdapter.fetchMessages().catch(() => [] as Message[]),
