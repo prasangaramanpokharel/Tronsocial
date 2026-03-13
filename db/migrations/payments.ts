@@ -15,11 +15,23 @@ export async function up(client: Client) {
     CREATE TABLE IF NOT EXISTS payment_manual (
       id                UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
       payment_method_id UUID        NOT NULL UNIQUE REFERENCES payment_methods(id) ON DELETE CASCADE,
-      qr_path           TEXT        NOT NULL,
+      qr_path           TEXT,
+      bank_name         TEXT,
+      account_name      TEXT,
+      account_number    TEXT,
+      instructions      TEXT,
       created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `)
+
+  // Idempotent column additions for databases migrated before these columns were added
+  await client.query(`ALTER TABLE payment_methods ADD COLUMN IF NOT EXISTS updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()`)
+  await client.query(`ALTER TABLE payment_manual  ADD COLUMN IF NOT EXISTS updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()`)
+  await client.query(`ALTER TABLE payment_manual  ADD COLUMN IF NOT EXISTS bank_name     TEXT`)
+  await client.query(`ALTER TABLE payment_manual  ADD COLUMN IF NOT EXISTS account_name  TEXT`)
+  await client.query(`ALTER TABLE payment_manual  ADD COLUMN IF NOT EXISTS account_number TEXT`)
+  await client.query(`ALTER TABLE payment_manual  ADD COLUMN IF NOT EXISTS instructions  TEXT`)
 
   await client.query(`
     CREATE TABLE IF NOT EXISTS payments (
