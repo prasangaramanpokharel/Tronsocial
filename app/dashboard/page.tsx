@@ -163,8 +163,8 @@ const PLAYBOOKS = [
     description: "Track mentions & keywords",
     href: "/dashboard/listening",
     icon: <Mic className="size-5" />,
-    color: "text-pink-500",
-    bg: "bg-pink-500/10",
+    color: "text-[#D0001B]",
+    bg: "bg-[#D0001B]/10",
   },
   {
     id: "analytics",
@@ -172,8 +172,8 @@ const PLAYBOOKS = [
     description: "Best times, growth & content performance",
     href: "/dashboard/analytics",
     icon: <BarChart2 className="size-5" />,
-    color: "text-blue-500",
-    bg: "bg-blue-500/10",
+    color: "text-[#1A2B6B]",
+    bg: "bg-[#1A2B6B]/10",
   },
   {
     id: "composer",
@@ -181,8 +181,8 @@ const PLAYBOOKS = [
     description: "Write, preview & publish instantly",
     href: "/dashboard/composer",
     icon: <PenSquare className="size-5" />,
-    color: "text-green-500",
-    bg: "bg-green-500/10",
+    color: "text-[#D0001B]",
+    bg: "bg-[#D0001B]/10",
   },
 ]
 
@@ -317,16 +317,16 @@ export default function DashboardPage() {
       value: totalFollowers,
       change: `${accounts.length} account${accounts.length !== 1 ? "s" : ""} connected`,
       icon: Users,
-      color: "text-blue-500",
-      bg: "bg-blue-500/10",
+      color: "text-[#1A2B6B]",
+      bg: "bg-[#1A2B6B]/10",
     },
     {
       name: "Scheduled Posts",
       value: scheduledPosts.length,
       change: `${publishedPosts.length} published total`,
       icon: Calendar,
-      color: "text-orange-500",
-      bg: "bg-orange-500/10",
+      color: "text-[#D0001B]",
+      bg: "bg-[#D0001B]/10",
     },
     {
       name: "Total Posts",
@@ -337,16 +337,16 @@ export default function DashboardPage() {
         ? `${livePosts.length} synced from platform`
         : "0 published",
       icon: TrendingUp,
-      color: "text-green-500",
-      bg: "bg-green-500/10",
+      color: "text-[#1A2B6B]",
+      bg: "bg-[#1A2B6B]/10",
     },
     {
       name: "Connected Accounts",
       value: accounts.length,
       change: accounts.length > 0 ? "All active" : "None connected",
       icon: MessageSquare,
-      color: "text-purple-500",
-      bg: "bg-purple-500/10",
+      color: "text-[#D0001B]",
+      bg: "bg-[#D0001B]/10",
     },
   ]
 
@@ -433,8 +433,8 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {stats.map((stat) => (
-          <Card key={stat.name} className="relative overflow-hidden">
+        {stats.map((stat, idx) => (
+          <Card key={stat.name} className={`relative overflow-hidden border-l-2 ${idx % 2 === 0 ? "border-l-[#1A2B6B]" : "border-l-[#D0001B]"}`}>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium">{stat.name}</CardTitle>
               <div className={`rounded-lg p-1.5 ${stat.bg}`}>

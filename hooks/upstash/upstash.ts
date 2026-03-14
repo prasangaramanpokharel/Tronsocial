@@ -70,8 +70,18 @@ export interface ConnectedAccount {
 
 const SWR_OPTIONS: SWRConfiguration = {
   revalidateOnFocus: false,
+  revalidateIfStale: false,
   refreshInterval: 120_000,
   dedupingInterval: 60_000,
+  keepPreviousData: true,
+}
+
+// Lighter config for secondary lazy sections — longer dedup, no background refresh
+const SWR_LAZY: SWRConfiguration = {
+  revalidateOnFocus: false,
+  revalidateIfStale: false,
+  refreshInterval: 0,
+  dedupingInterval: 120_000,
   keepPreviousData: true,
 }
 
@@ -82,22 +92,25 @@ export function useAnalytics(range: string, platform: string) {
     SWR_OPTIONS
   )
 
+  // Secondary sections are lazy — only fetch after main data is ready
+  const secondaryEnabled = !main.isLoading
+
   const growth = useSWR<GrowthData>(
-    `/api/v1/analytics/growth?range=${range}&platform=${platform}`,
+    secondaryEnabled ? `/api/v1/analytics/growth?range=${range}&platform=${platform}` : null,
     fetcher,
-    SWR_OPTIONS
+    SWR_LAZY
   )
 
   const bestTimes = useSWR<BestTimesData>(
-    `/api/v1/analytics/best-times?range=${range}&platform=${platform}`,
+    secondaryEnabled ? `/api/v1/analytics/best-times?range=${range}&platform=${platform}` : null,
     fetcher,
-    SWR_OPTIONS
+    SWR_LAZY
   )
 
   const contentTypes = useSWR<ContentTypesData>(
-    `/api/v1/analytics/content-types?range=${range}&platform=${platform}`,
+    secondaryEnabled ? `/api/v1/analytics/content-types?range=${range}&platform=${platform}` : null,
     fetcher,
-    SWR_OPTIONS
+    SWR_LAZY
   )
 
   async function mutate() {
@@ -112,7 +125,8 @@ export function useAnalytics(range: string, platform: string) {
   return {
     data: main.data,
     error: main.error,
-    isLoading: main.isLoading || growth.isLoading || bestTimes.isLoading || contentTypes.isLoading,
+    // isLoading only blocks on main — secondary sections load independently
+    isLoading: main.isLoading,
     mutate,
     growthData: growth.data?.growth ?? [],
     growthLoading: growth.isLoading,

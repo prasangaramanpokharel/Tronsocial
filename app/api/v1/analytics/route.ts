@@ -48,9 +48,11 @@ export async function GET(request: NextRequest) {
     ? (rawPlatform as PlatformFilter)
     : "all"
   const days = rangeToDays(range)
+  // Shorter TTL for tighter ranges so live data stays accurate
+  const cacheTtl = days <= 7 ? 60 : days <= 30 ? 120 : 300
   const cacheKey = `analytics:${payload.sub}:${range}:${platformFilter}`
 
-  const result = await redisCache.cache(cacheKey, 120, async () => {
+  const result = await redisCache.cache(cacheKey, cacheTtl, async () => {
   const platformClause = platformFilter !== "all" ? `AND sa.platform = $2` : ""
   const platformParam = platformFilter !== "all" ? [payload.sub, platformFilter] : [payload.sub]
   // Parameterised day counts — avoids INTERVAL string interpolation in queries
@@ -351,7 +353,11 @@ export async function GET(request: NextRequest) {
   }
 
   if (allPosts.length === 0) {
+    const cutoff = new Date()
+    cutoff.setDate(cutoff.getDate() - days)
     for (const [externalId, lp] of livePostsByExternalId) {
+      const postDate = lp.createdTime ? new Date(lp.createdTime) : null
+      if (postDate && postDate < cutoff) continue
       allPosts.push({
         id: externalId,
         content: lp.message,
@@ -409,6 +415,11 @@ export async function GET(request: NextRequest) {
         (p) => p.platform === lp.platform && normalize(p.content) === liveSnippet
       )
       if (matchedByContent) continue
+      // Enforce date range on live-only posts injected into existing DB results
+      const cutoff = new Date()
+      cutoff.setDate(cutoff.getDate() - days)
+      const postDate = lp.createdTime ? new Date(lp.createdTime) : null
+      if (postDate && postDate < cutoff) continue
       allPosts.push({
         id: externalId,
         content: lp.message,

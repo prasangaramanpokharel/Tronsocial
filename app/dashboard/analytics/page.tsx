@@ -110,8 +110,11 @@ export default function AnalyticsPage() {
     isLoading,
     mutate: mutateAnalytics,
     growthData,
+    growthLoading,
     bestTimes,
+    bestTimesLoading,
     contentTypes,
+    contentTypesLoading,
   } = useAnalytics(timeRange, platformFilter)
 
   const error = analyticsError
@@ -429,7 +432,7 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
-      {growthData.length > 0 && (
+      {(growthLoading || growthData.length > 0) && (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
@@ -439,6 +442,11 @@ export default function AnalyticsPage() {
             <CardDescription className="text-xs">Follower count over time · last {rangeLabel}</CardDescription>
           </CardHeader>
           <CardContent>
+            {growthLoading ? (
+              <div className="h-[220px] flex items-center justify-center">
+                <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+              </div>
+            ) : (
             <ChartContainer config={chartConfig} className="h-[220px] w-full">
               <LineChart data={growthData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border/50" />
@@ -456,14 +464,15 @@ export default function AnalyticsPage() {
                 ))}
               </LineChart>
             </ChartContainer>
+            )}
           </CardContent>
         </Card>
       )}
 
-      {bestTimes && (
+      {(bestTimesLoading || (bestTimes && (
         bestTimes.bestTimes.some((t) => t.avgEngagement > 0) ||
         bestTimes.bestDays.some((d) => d.avgEngagement > 0)
-      ) && (
+      ))) && (
         <div className="grid gap-6 lg:grid-cols-2">
           <Card>
             <CardHeader className="pb-2">
@@ -474,7 +483,15 @@ export default function AnalyticsPage() {
               <CardDescription className="text-xs">Based on engagement from published posts</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              {bestTimes.bestTimes.filter((t) => t.avgEngagement > 0).slice(0, 5).map((t, i) => (
+              {bestTimesLoading ? (
+                <div className="space-y-3 py-2">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <div key={i} className="h-8 rounded bg-muted animate-pulse" />
+                  ))}
+                </div>
+              ) : (
+              <>
+              {bestTimes!.bestTimes.filter((t) => t.avgEngagement > 0).slice(0, 5).map((t, i) => (
                 <div key={i} className="flex items-center gap-3">
                   <div className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                     i === 0 ? "bg-amber-500/20 text-amber-600" :
@@ -489,14 +506,16 @@ export default function AnalyticsPage() {
                     <div className="h-1.5 rounded-full bg-muted overflow-hidden">
                       <div
                         className="h-full rounded-full bg-blue-500"
-                        style={{ width: `${Math.min(100, (t.avgEngagement / (bestTimes.bestTimes[0]?.avgEngagement || 1)) * 100)}%` }}
+                        style={{ width: `${Math.min(100, (t.avgEngagement / (bestTimes!.bestTimes[0]?.avgEngagement || 1)) * 100)}%` }}
                       />
                     </div>
                   </div>
                 </div>
               ))}
-              {bestTimes.bestTimes.filter((t) => t.avgEngagement > 0).length === 0 && (
+              {bestTimes!.bestTimes.filter((t) => t.avgEngagement > 0).length === 0 && (
                 <p className="text-sm text-muted-foreground text-center py-4">Publish more posts to see best times</p>
+              )}
+              </>
               )}
             </CardContent>
           </Card>
@@ -510,9 +529,13 @@ export default function AnalyticsPage() {
               <CardDescription className="text-xs">Average engagement by day of week</CardDescription>
             </CardHeader>
             <CardContent>
-              {bestTimes.bestDays.length > 0 ? (
+              {bestTimesLoading ? (
+                <div className="h-[180px] flex items-center justify-center">
+                  <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+                </div>
+              ) : bestTimes!.bestDays.length > 0 ? (
                 <ChartContainer config={{ engagement: { label: "Avg Engagement", color: "#22c55e" } }} className="h-[180px] w-full">
-                  <BarChart data={[...bestTimes.bestDays].sort((a, b) => a.dow - b.dow)} margin={{ top: 5, right: 5, left: 0, bottom: 5 }}>
+                  <BarChart data={[...bestTimes!.bestDays].sort((a, b) => a.dow - b.dow)} margin={{ top: 5, right: 5, left: 0, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" className="stroke-border/50" />
                     <XAxis dataKey="day" tick={{ fontSize: 10 }} tickLine={false} axisLine={false}
                       tickFormatter={(v) => v} className="fill-muted-foreground" />
@@ -520,9 +543,9 @@ export default function AnalyticsPage() {
                       tickFormatter={(v) => formatCompactNumber(v)} className="fill-muted-foreground" />
                     <ChartTooltip content={<ChartTooltipContent />} />
                     <Bar dataKey="avgEngagement" name="Avg Engagement" radius={[4,4,0,0]}>
-                      {[...bestTimes.bestDays].sort((a, b) => a.dow - b.dow).map((entry, index) => (
+                      {[...bestTimes!.bestDays].sort((a, b) => a.dow - b.dow).map((entry, index) => (
                         <Cell key={`cell-${index}`}
-                          fill={entry.avgEngagement === Math.max(...bestTimes.bestDays.map((d) => d.avgEngagement)) ? "#22c55e" : "#86efac"} />
+                          fill={entry.avgEngagement === Math.max(...bestTimes!.bestDays.map((d) => d.avgEngagement)) ? "#22c55e" : "#86efac"} />
                       ))}
                     </Bar>
                   </BarChart>
@@ -535,7 +558,7 @@ export default function AnalyticsPage() {
         </div>
       )}
 
-      {contentTypes.some((ct) => ct.count > 0) && (
+      {(contentTypesLoading || contentTypes.some((ct) => ct.count > 0)) && (
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
@@ -545,6 +568,13 @@ export default function AnalyticsPage() {
             <CardDescription className="text-xs">Average engagement by content type — video, image, or text only</CardDescription>
           </CardHeader>
           <CardContent>
+            {contentTypesLoading ? (
+              <div className="grid gap-4 sm:grid-cols-3">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="h-40 rounded-xl bg-muted animate-pulse" />
+                ))}
+              </div>
+            ) : (
             <div className="grid gap-4 sm:grid-cols-3">
               {contentTypes.filter((ct) => ct.count > 0).map((ct) => {
                 const Icon = ct.type === "video" ? Film : ct.type === "image" ? ImageIcon : Type
@@ -583,6 +613,7 @@ export default function AnalyticsPage() {
                 )
               })}
             </div>
+            )}
           </CardContent>
         </Card>
       )}
