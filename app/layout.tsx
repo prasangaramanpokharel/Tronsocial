@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Providers } from "@/components/layout/Providers";
 import { CookieConsent } from "@/components/cookies/onboarding";
+import { Analytics } from "@vercel/analytics/react";
 
 export const metadata: Metadata = {
   title: "SMMAssistant - Social Media Management Dashboard",
@@ -19,6 +20,7 @@ export default function RootLayout({
         <Providers>
           {children}
           <CookieConsent />
+          <Analytics />
         </Providers>
       </body>
     </html>
