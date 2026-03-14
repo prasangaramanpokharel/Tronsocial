@@ -116,7 +116,7 @@ export default function Hero({
         className="relative z-10 text-center text-5xl sm:text-6xl md:text-7xl font-bold tracking-tight leading-[1.1] max-w-4xl px-4 text-white animate-fade-up"
         style={{ animationDelay: "200ms" }}
       >
-        Create stunning social
+       Manage your social media
         <br />
         <span
           className="text-transparent bg-clip-text"
@@ -126,7 +126,7 @@ export default function Hero({
             animation: "shimmer 4s linear infinite",
           }}
         >
-          posts in seconds.
+          posts like a pro!
         </span>
       </h1>
 
@@ -135,7 +135,7 @@ export default function Hero({
         className="relative z-10 mt-6 text-center text-lg text-white/50 max-w-xl px-4 leading-relaxed animate-fade-up"
         style={{ animationDelay: "300ms" }}
       >
-        Schedule, design, and publish across every platform — all from one powerful dashboard. Save hours every week.
+        Schedule and publish across every platform — all from one powerful dashboard. Save hours every week.
       </p>
 
       {/* CTAs */}
