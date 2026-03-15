@@ -19,7 +19,7 @@ const faqs = [
   },
   {
     q: "Can I manage multiple clients or brands?",
-    a: "Absolutely. Our Team plan supports unlimited connected accounts, making it perfect for agencies managing multiple clients from a single dashboard.",
+    a: "Absolutely. Our Team plan supports up to 20 connected accounts, making it perfect for agencies managing multiple clients from a single dashboard.",
   },
   {
     q: "Is my social media account data secure?",
