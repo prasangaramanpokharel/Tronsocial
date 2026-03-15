@@ -37,10 +37,10 @@ export async function GET(request: NextRequest) {
   const platformFilter = ["facebook", "instagram", "tiktok", "youtube"].includes(rawPlatform)
     ? rawPlatform
     : "all"
-  const days = range === "7d" ? 7 : range === "90d" ? 90 : 30
+  const days = range === "1d" ? 1 : range === "7d" ? 7 : range === "90d" ? 90 : 30
   const cacheKey = `analytics:content-types:${payload.sub}:${range}:${platformFilter}`
 
-  const result = await redisCache.cache(cacheKey, 300, async () => {
+  const result = await redisCache.cache(cacheKey, days <= 1 ? 30 : 300, async () => {
     const dbQueryParams: (string | number)[] = platformFilter !== "all"
       ? [payload.sub, days.toString(), platformFilter]
       : [payload.sub, days.toString()]

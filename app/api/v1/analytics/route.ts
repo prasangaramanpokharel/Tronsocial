@@ -4,6 +4,7 @@ import { query } from "@/lib/db"
 import { AdapterFactory } from "@/services/api/adapters"
 import type { Platform } from "@/types/social"
 import { redisCache } from "@/lib/upstash/upstash"
+import { createHmac } from "crypto"
 
 async function refreshYouTubeToken(refreshToken: string): Promise<string | null> {
   const clientId = process.env.YOUTUBE_CLIENT_ID || process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
@@ -24,6 +25,7 @@ async function refreshYouTubeToken(refreshToken: string): Promise<string | null>
 }
 
 const RANGE_DAYS_MAP: Record<string, number> = {
+  "1d":  1,
   "7d":  7,
   "30d": 30,
   "90d": 90,
@@ -48,8 +50,8 @@ export async function GET(request: NextRequest) {
     ? (rawPlatform as PlatformFilter)
     : "all"
   const days = rangeToDays(range)
-  // Shorter TTL for tighter ranges so live data stays accurate
-  const cacheTtl = days <= 7 ? 60 : days <= 30 ? 120 : 300
+  // Shorter TTL for tighter ranges so live data stays accurate; 1d gets 30s for near-real-time
+  const cacheTtl = days <= 1 ? 30 : days <= 7 ? 60 : days <= 30 ? 120 : 300
   const cacheKey = `analytics:${payload.sub}:${range}:${platformFilter}`
 
   const result = await redisCache.cache(cacheKey, cacheTtl, async () => {
@@ -217,7 +219,7 @@ export async function GET(request: NextRequest) {
       parseInt(row.total_likes, 10) + parseInt(row.total_comments, 10) + parseInt(row.total_shares, 10)
     const views = parseInt(row.total_views, 10)
     const reach = parseInt(row.total_reach, 10)
-    const base = views > 0 ? views : reach
+    const base = views > 0 ? views : reach > 0 ? reach : followers
     const engagement = base > 0 ? Math.round((totalInteractions / base) * 100 * 10) / 10 : 0
     return { platform: row.platform, followers, engagement, reach, views }
   })
@@ -304,6 +306,9 @@ export async function GET(request: NextRequest) {
     fullPicture?: string; platform: string
   }>()
 
+  // Page-level analytics (reach/impressions) collected per platform for fallback patching
+  const livePageAnalyticsByPlatform: Record<string, { reach: number; impressions: number }> = {}
+
   for (const account of connectedAccounts) {
     try {
       let effectiveToken = account.access_token
@@ -334,6 +339,47 @@ export async function GET(request: NextRequest) {
         account.account_id,
         account.page_id ?? undefined
       )
+
+      // For Facebook: fetch page-level insights directly to get reach/impressions
+      // without triggering a full _fetchPagePostsRaw() (which fetchPagePosts also calls below).
+      // This avoids double-fetching all posts from the Graph API.
+      if (account.platform === "facebook" && account.page_id) {
+        try {
+          const rangeEnd = new Date()
+          const rangeStart = new Date()
+          rangeStart.setDate(rangeStart.getDate() - days)
+          const since = Math.floor(rangeStart.getTime() / 1000)
+          const until = Math.floor(rangeEnd.getTime() / 1000)
+          const fbAppSecret = process.env.FACEBOOK_APP_SECRET || ""
+          const proof = fbAppSecret
+            ? createHmac("sha256", fbAppSecret).update(effectiveToken).digest("hex")
+            : ""
+          const authStr = `access_token=${effectiveToken}${proof ? `&appsecret_proof=${proof}` : ""}`
+          const insightsUrl =
+            `https://graph.facebook.com/v18.0/${account.page_id}/insights` +
+            `?metric=page_impressions_unique,page_impressions&period=day&since=${since}&until=${until}` +
+            `&${authStr}`
+          const insightsRes = await fetch(insightsUrl)
+          const insightsData = await insightsRes.json()
+          if (!insightsData.error) {
+            let pageReach = 0
+            let pageImpressions = 0
+            for (const insight of (insightsData.data || []) as { name: string; values?: { value: number }[] }[]) {
+              const total = (insight.values ?? []).reduce((s: number, v) => s + (Number(v.value) || 0), 0)
+              if (insight.name === "page_impressions_unique") pageReach = total
+              if (insight.name === "page_impressions") pageImpressions = total
+            }
+            if (pageReach > 0 || pageImpressions > 0) {
+              if (!livePageAnalyticsByPlatform[account.platform]) {
+                livePageAnalyticsByPlatform[account.platform] = { reach: 0, impressions: 0 }
+              }
+              livePageAnalyticsByPlatform[account.platform].reach += pageReach
+              livePageAnalyticsByPlatform[account.platform].impressions += pageImpressions
+            }
+          }
+        } catch {}
+      }
+
       if (typeof adapter.fetchPagePosts !== "function") continue
       const livePosts = await adapter.fetchPagePosts()
       for (const lp of livePosts) {
@@ -348,6 +394,22 @@ export async function GET(request: NextRequest) {
           fullPicture: lp.fullPicture,
           platform: account.platform,
         })
+      }
+
+      // For Facebook: if per-post reach is all zero (no pages_read_engagement permission),
+      // the page-level getAnalytics() call already ran above and its totals are in
+      // livePageAnalyticsByPlatform. No need to re-sum here.
+      // For other platforms: sum post-level reach as the page-level fallback.
+      if (account.platform !== "facebook" && livePosts.length > 0) {
+        const sumReach = livePosts.reduce((s, p) => s + p.reach, 0)
+        const sumImpressions = livePosts.reduce((s, p) => s + p.impressions, 0)
+        if (sumReach > 0 || sumImpressions > 0) {
+          if (!livePageAnalyticsByPlatform[account.platform]) {
+            livePageAnalyticsByPlatform[account.platform] = { reach: 0, impressions: 0 }
+          }
+          livePageAnalyticsByPlatform[account.platform].reach += sumReach
+          livePageAnalyticsByPlatform[account.platform].impressions += sumImpressions
+        }
       }
     } catch {}
   }
@@ -454,6 +516,14 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  // If reach/impressions are still 0 after post-level aggregation, use page-level analytics fallback
+  if (metrics.reach === 0) {
+    for (const [, pageLive] of Object.entries(livePageAnalyticsByPlatform)) {
+      metrics.reach += pageLive.reach
+      metrics.impressions += pageLive.impressions
+    }
+  }
+
   if (allPosts.length > 0) {
     const liveStatsByPlatform: Record<string, { likes: number; comments: number; shares: number; reach: number; views: number }> = {}
     for (const post of allPosts) {
@@ -470,13 +540,18 @@ export async function GET(request: NextRequest) {
 
     for (const stat of platformStats) {
       const live = liveStatsByPlatform[stat.platform]
-      if (!live) continue
-      if (stat.reach === 0) stat.reach = live.reach
-      if (stat.views === 0) stat.views = live.views
-      if (stat.engagement === 0) {
-        const interactions = live.likes + live.comments + live.shares
-        const base = live.views > 0 ? live.views : live.reach
-        stat.engagement = base > 0 ? Math.round((interactions / base) * 100 * 10) / 10 : 0
+      const pageLive = livePageAnalyticsByPlatform[stat.platform]
+      if (live) {
+        if (stat.reach === 0) stat.reach = live.reach > 0 ? live.reach : (pageLive?.reach ?? 0)
+        if (stat.views === 0) stat.views = live.views
+        if (stat.engagement === 0) {
+          const interactions = live.likes + live.comments + live.shares
+          const effectiveReach = live.reach > 0 ? live.reach : (pageLive?.reach ?? 0)
+          const base = live.views > 0 ? live.views : effectiveReach > 0 ? effectiveReach : stat.followers
+          stat.engagement = base > 0 ? Math.round((interactions / base) * 100 * 10) / 10 : 0
+        }
+      } else if (pageLive) {
+        if (stat.reach === 0) stat.reach = pageLive.reach
       }
     }
   }

@@ -14,10 +14,10 @@ export async function GET(request: NextRequest) {
   const platformFilter = ["facebook", "instagram", "tiktok", "youtube"].includes(rawPlatform)
     ? rawPlatform
     : "all"
-  const days = range === "7d" ? 7 : range === "90d" ? 90 : 30
+  const days = range === "1d" ? 1 : range === "7d" ? 7 : range === "90d" ? 90 : 30
   const cacheKey = `analytics:growth:${payload.sub}:${range}:${platformFilter}`
 
-  const result = await redisCache.cache(cacheKey, 300, async () => {
+  const result = await redisCache.cache(cacheKey, days <= 1 ? 30 : 300, async () => {
     const accounts = await query<{ account_id: string; platform: string }>(
       `SELECT account_id, platform FROM social_accounts WHERE user_id = $1 AND connection_status = 'connected'${platformFilter !== "all" ? " AND platform = $2" : ""}`,
       platformFilter !== "all" ? [payload.sub, platformFilter] : [payload.sub]

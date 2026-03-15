@@ -70,18 +70,18 @@ export interface ConnectedAccount {
 
 const SWR_OPTIONS: SWRConfiguration = {
   revalidateOnFocus: false,
-  revalidateIfStale: false,
+  revalidateIfStale: true,
   refreshInterval: 120_000,
-  dedupingInterval: 60_000,
+  dedupingInterval: 2_000,
   keepPreviousData: true,
 }
 
-// Lighter config for secondary lazy sections — longer dedup, no background refresh
+// Lighter config for secondary lazy sections
 const SWR_LAZY: SWRConfiguration = {
   revalidateOnFocus: false,
-  revalidateIfStale: false,
+  revalidateIfStale: true,
   refreshInterval: 0,
-  dedupingInterval: 120_000,
+  dedupingInterval: 2_000,
   keepPreviousData: true,
 }
 
@@ -125,15 +125,16 @@ export function useAnalytics(range: string, platform: string) {
   return {
     data: main.data,
     error: main.error,
-    // isLoading only blocks on main — secondary sections load independently
+    // isLoading: true only on first load; isValidating: true on any background revalidation
     isLoading: main.isLoading,
+    isValidating: main.isValidating,
     mutate,
     growthData: growth.data?.growth ?? [],
-    growthLoading: growth.isLoading,
+    growthLoading: growth.isLoading || growth.isValidating,
     bestTimes: bestTimes.data ?? null,
-    bestTimesLoading: bestTimes.isLoading,
+    bestTimesLoading: bestTimes.isLoading || bestTimes.isValidating,
     contentTypes: contentTypes.data?.contentTypes ?? [],
-    contentTypesLoading: contentTypes.isLoading,
+    contentTypesLoading: contentTypes.isLoading || contentTypes.isValidating,
   }
 }
 

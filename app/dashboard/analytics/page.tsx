@@ -94,7 +94,7 @@ function exportPostsCSV(posts: TopPost[]) {
 }
 
 export default function AnalyticsPage() {
-  const [timeRange, setTimeRange] = useState<"7d" | "30d" | "90d">("7d")
+  const [timeRange, setTimeRange] = useState<"1d" | "7d" | "30d" | "90d">("7d")
   const [platformFilter, setPlatformFilter] = useState<string>("all")
   const [chartMetric, setChartMetric] = useState<ChartMetric>("engagement")
   const [isSyncing, setIsSyncing] = useState(false)
@@ -108,6 +108,7 @@ export default function AnalyticsPage() {
     data,
     error: analyticsError,
     isLoading,
+    isValidating,
     mutate: mutateAnalytics,
     growthData,
     growthLoading,
@@ -116,6 +117,9 @@ export default function AnalyticsPage() {
     contentTypes,
     contentTypesLoading,
   } = useAnalytics(timeRange, platformFilter)
+
+  // Show skeletons both on first load and when re-fetching due to range/platform change
+  const metricsLoading = isLoading || isValidating
 
   const error = analyticsError
     ? analyticsError instanceof Error && /^HTTP \d+$/.test(analyticsError.message)
@@ -159,7 +163,7 @@ export default function AnalyticsPage() {
     { name: "Views",       value: data.metrics.views,       change: 0,                            icon: Film,         color: "text-red-500",    bg: "bg-red-500/10" },
   ] : []
 
-  const rangeLabel = timeRange === "7d" ? "7 days" : timeRange === "30d" ? "30 days" : "90 days"
+  const rangeLabel = timeRange === "1d" ? "today" : timeRange === "7d" ? "7 days" : timeRange === "30d" ? "30 days" : "90 days"
 
   const chartTrends = useMemo((): TrendPoint[] => {
     if (chartMetric === "engagement" && (data?.trends?.length ?? 0) > 0) return data?.trends ?? []
@@ -234,8 +238,8 @@ export default function AnalyticsPage() {
             </>
           )}
 
-          <Button variant="outline" size="sm" onClick={handleRefresh} disabled={isLoading || isSyncing}>
-            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isSyncing || isLoading ? "animate-spin" : ""}`} />
+          <Button variant="outline" size="sm" onClick={handleRefresh} disabled={metricsLoading || isSyncing}>
+            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isSyncing || metricsLoading ? "animate-spin" : ""}`} />
             {isSyncing ? "Syncing…" : "Sync & Refresh"}
           </Button>
 
@@ -266,14 +270,14 @@ export default function AnalyticsPage() {
           </div>
 
           <div className="flex items-center gap-1 rounded-lg border bg-card p-1">
-            {(["7d","30d","90d"] as const).map((r) => (
+            {(["1d","7d","30d","90d"] as const).map((r) => (
               <button
                 key={r}
                 onClick={() => setTimeRange(r)}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                   timeRange === r ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                 }`}
-              >{r === "7d" ? "7D" : r === "30d" ? "30D" : "90D"}</button>
+              >{r === "1d" ? "Today" : r === "7d" ? "7D" : r === "30d" ? "30D" : "90D"}</button>
             ))}
           </div>
         </div>
@@ -291,7 +295,7 @@ export default function AnalyticsPage() {
       )}
 
       <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7">
-        {isLoading
+        {metricsLoading
           ? Array.from({ length: 7 }).map((_, i) => (
               <Card key={i} className="overflow-hidden">
                 <CardContent className="p-4">
@@ -361,7 +365,7 @@ export default function AnalyticsPage() {
             </div>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
+            {metricsLoading ? (
               <div className="h-[280px] flex items-center justify-center">
                 <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
               </div>
@@ -397,7 +401,7 @@ export default function AnalyticsPage() {
 
         <div className="space-y-3">
           <h2 className="text-sm font-semibold text-muted-foreground px-0.5">By Platform</h2>
-          {isLoading ? (
+          {metricsLoading ? (
             Array.from({ length: 3 }).map((_, i) => (
               <Card key={i}><CardContent className="p-4"><div className="h-16 w-full rounded bg-muted animate-pulse" /></CardContent></Card>
             ))
@@ -618,7 +622,7 @@ export default function AnalyticsPage() {
         </Card>
       )}
 
-      {!isLoading && (data?.topPosts ?? []).length > 0 && (
+      {!metricsLoading && (data?.topPosts ?? []).length > 0 && (
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
@@ -681,7 +685,7 @@ export default function AnalyticsPage() {
               <CardTitle className="text-base flex items-center gap-2">
                 <Newspaper className="h-4 w-4 text-muted-foreground" />
                 All Posts
-                {!isLoading && (
+                {!metricsLoading && (
                   <Badge variant="secondary" className="text-xs font-normal">{(data?.allPosts ?? []).length}</Badge>
                 )}
               </CardTitle>
@@ -707,7 +711,7 @@ export default function AnalyticsPage() {
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          {isLoading ? (
+          {metricsLoading ? (
             <div className="space-y-0 divide-y px-6 pb-6 pt-2">
               {Array.from({ length: 4 }).map((_, i) => (
                 <div key={i} className="py-4 flex items-start gap-4">

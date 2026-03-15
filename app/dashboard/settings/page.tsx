@@ -34,16 +34,16 @@ const PLANS = [
   },
   {
     name: "Pro",
-    price: "NPR 2,599",
+    price: "NPR 5,000",
     desc: "For serious creators",
-    features: ["500 posts/month", "10 accounts", "Schedule posts", "Advanced analytics", "Media uploads"],
+    features: ["50 posts/month", "5 accounts", "Schedule posts", "Advanced analytics", "Media uploads"],
     highlight: true,
   },
   {
     name: "Team",
-    price: "NPR 6,699",
+    price: "NPR 15,000",
     desc: "For growing teams",
-    features: ["5,000 posts/month", "50 accounts", "All Pro features", "Team collaboration", "Priority support"],
+    features: ["500 posts/month", "20 accounts", "All Pro features", "Team collaboration", "Priority support"],
   },
 ]
 
@@ -371,8 +371,8 @@ export default function SettingsPage() {
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     {planName === "Free"
-                      ? "Schedule posts, upload media, and connect up to 10 accounts."
-                      : "Collaborate with your team and scale to 5,000 posts/month."}
+                      ? "Schedule posts, upload media, and connect up to 5 accounts."
+                      : "Collaborate with your team and scale to 500 posts/month."}
                   </p>
                 </div>
                 <Button size="sm" asChild>
@@ -382,7 +382,7 @@ export default function SettingsPage() {
                       : (planIds["Team"] ? `/dashboard/checkout/${planIds["Team"]}` : "#")
                   }>
                     <Crown className="size-3.5" />
-                    {planName === "Free" ? "Try Pro — NPR 2,599/mo" : "Try Team — NPR 6,699/mo"}
+                    {planName === "Free" ? "Try Pro — NPR 5,000/mo" : "Try Team — NPR 15,000/mo"}
                   </Link>
                 </Button>
               </div>
