@@ -150,8 +150,21 @@ export function uploadMediaWithProgress(
         try { resolve(JSON.parse(xhr.responseText)) }
         catch { reject(new Error("Invalid response from upload API")) }
       } else {
-        try { reject(new Error(JSON.parse(xhr.responseText).message || "Failed to upload media")) }
-        catch { reject(new Error("Failed to upload media")) }
+        try { 
+          const errorData = JSON.parse(xhr.responseText)
+          if (xhr.status === 413 && errorData.fileSizeMB && errorData.maxSizeMB) {
+            reject(new Error(`File too large: ${errorData.fileSizeMB}MB (max: ${errorData.maxSizeMB}MB)`))
+          } else {
+            reject(new Error(errorData.message || "Failed to upload media"))
+          }
+        }
+        catch { 
+          if (xhr.status === 413) {
+            reject(new Error("File too large for upload"))
+          } else {
+            reject(new Error("Failed to upload media"))
+          }
+        }
       }
     })
     xhr.addEventListener("error", () => reject(new Error("Network error during upload")))

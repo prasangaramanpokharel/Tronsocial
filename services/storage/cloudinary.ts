@@ -15,7 +15,7 @@ export const ALLOWED_MIME_TYPES = [
   "video/x-matroska", "video/mpeg", "video/3gpp",
 ]
 
-export const MAX_FILE_SIZE_BYTES = 500 * 1024 * 1024 // 500MB
+export const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024 // 25MB (reasonable for Vercel)
 
 /**
  * Generate a unique security key for a user

@@ -17,7 +17,8 @@ import { BottomBar } from "@/components/composer/BottomBar"
 import { PreviewPanel } from "@/components/composer/PreviewPanel"
 import {
   ACCEPTED_TYPES, PLATFORM_CHAR_LIMITS,
-  isVideo, isImage,
+  isVideo, isImage, formatBytes,
+  MAX_FILE_SIZE_BYTES, MAX_IMAGE_SIZE_BYTES
 } from "@/components/composer/types"
 import type { Platform, MediaSource } from "@/types/social"
 
@@ -130,11 +131,27 @@ export default function ComposerPage() {
 
   const addFiles = (incoming: File[]) => {
     const valid = incoming.filter((f) => {
-      const ok = ACCEPTED_TYPES.includes(f.type) || isVideo(f) || isImage(f)
-      if (!ok) showNotification("error", `"${f.name}" is not a supported file type`)
-      return ok
+      // Check file type
+      const typeOk = ACCEPTED_TYPES.includes(f.type) || isVideo(f) || isImage(f)
+      if (!typeOk) {
+        showNotification("error", `"${f.name}" is not a supported file type`)
+        return false
+      }
+
+      // Check file size
+      const maxSize = isImage(f) ? MAX_IMAGE_SIZE_BYTES : MAX_FILE_SIZE_BYTES
+      const maxSizeMB = isImage(f) ? MAX_IMAGE_SIZE_BYTES / (1024 * 1024) : MAX_FILE_SIZE_BYTES / (1024 * 1024)
+      
+      if (f.size > maxSize) {
+        showNotification("error", `"${f.name}" is too large. Maximum size: ${maxSizeMB}MB (${formatBytes(f.size)} uploaded)`)
+        return false
+      }
+
+      return true
     })
+    
     if (valid.length === 0) return
+    
     setMediaFiles((prev) => {
       const existing = new Set(prev.map((f) => `${f.name}_${f.size}`))
       return [...prev, ...valid.filter((f) => !existing.has(`${f.name}_${f.size}`))]

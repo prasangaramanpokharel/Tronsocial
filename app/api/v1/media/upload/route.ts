@@ -42,13 +42,17 @@ export async function POST(request: NextRequest) {
 
     // Validate file size
     if (file.size > MAX_FILE_SIZE_BYTES) {
+      const maxSizeMB = Math.round(MAX_FILE_SIZE_BYTES / (1024 * 1024))
+      const fileSizeMB = Math.round(file.size / (1024 * 1024) * 10) / 10
       return NextResponse.json(
         { 
-          message: `File size exceeds ${MAX_FILE_SIZE_BYTES / (1024 * 1024)}MB limit`,
+          message: `File "${file.name}" is too large (${fileSizeMB}MB). Maximum allowed: ${maxSizeMB}MB`,
           maxSize: MAX_FILE_SIZE_BYTES,
-          receivedSize: file.size
+          receivedSize: file.size,
+          maxSizeMB,
+          fileSizeMB
         },
-        { status: 400 }
+        { status: 413 } // 413 Payload Too Large
       )
     }
 
@@ -97,13 +101,4 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     )
   }
-}
-
-// Increase payload size limit for large files
-export const config = {
-  api: {
-    bodyParser: {
-      sizeLimit: "500mb",
-    },
-  },
 }

@@ -10,7 +10,7 @@ import {
   SmilePlus, Hash, Image as ImageIcon, Cloud, HardDrive,
   Upload, Film, FileVideo, Plus, X, Lock,
 } from "lucide-react"
-import { EMOJIS, ACCEPTED_ATTR, platformInfo, isImage, isVideo, formatBytes } from "./types"
+import { EMOJIS, ACCEPTED_ATTR, platformInfo, isImage, isVideo, formatBytes, MAX_FILE_SIZE_BYTES, MAX_IMAGE_SIZE_BYTES } from "./types"
 import type { Platform, MediaSource } from "@/types/social"
 
 interface PostEditorProps {
@@ -134,8 +134,13 @@ export function PostEditor({
                       <FileVideo className="h-6 w-6 text-muted-foreground" />
                     </div>
                   )}
-                  <div className="absolute bottom-0 left-0 right-0 bg-black/60 rounded-b-md px-1 py-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <p className="text-[9px] text-white truncate">{formatBytes(file.size)}</p>
+                  <div className="absolute bottom-0 left-0 right-0 bg-black/70 rounded-b-md px-1 py-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <p className={`text-[9px] truncate ${
+                      file.size > (isImage(file) ? MAX_IMAGE_SIZE_BYTES : MAX_FILE_SIZE_BYTES) * 0.9 ? 'text-red-300' : 
+                      file.size > (isImage(file) ? MAX_IMAGE_SIZE_BYTES : MAX_FILE_SIZE_BYTES) * 0.7 ? 'text-yellow-300' : 'text-white'
+                    }`}>
+                      {formatBytes(file.size)}
+                    </p>
                   </div>
                   <button
                     onClick={() => onRemoveMedia(index)}
@@ -182,6 +187,7 @@ export function PostEditor({
                 <Upload className="h-5 w-5 text-muted-foreground/60" />
                 <p className="text-xs text-muted-foreground">Drag & drop or click to add photos/videos</p>
                 <p className="text-[10px] text-muted-foreground/60">JPG, PNG, GIF, WebP, MP4, MOV, AVI, WebM, MKV</p>
+                <p className="text-[9px] text-muted-foreground/50">Max: {Math.round(MAX_IMAGE_SIZE_BYTES / (1024 * 1024))}MB images, {Math.round(MAX_FILE_SIZE_BYTES / (1024 * 1024))}MB videos</p>
               </div>
             )}
           </div>

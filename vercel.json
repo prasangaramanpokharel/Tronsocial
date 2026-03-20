@@ -4,6 +4,10 @@
   "functions": {
     "app/api/**/*.ts": {
       "maxDuration": 30
+    },
+    "app/api/v1/media/upload/route.ts": {
+      "maxDuration": 60,
+      "memory": 512
     }
   },
   "crons": [
