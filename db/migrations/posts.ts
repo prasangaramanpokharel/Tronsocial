@@ -15,6 +15,7 @@ export async function up(client: Client) {
       status       VARCHAR(20)  NOT NULL DEFAULT 'draft'
                      CHECK (status IN ('draft', 'scheduled', 'processing', 'published', 'failed')),
       external_id  VARCHAR(255),
+      qstash_message_id VARCHAR(255),
       error_message TEXT,
       published_at TIMESTAMPTZ,
       created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -31,6 +32,7 @@ export async function up(client: Client) {
   await client.query(`CREATE INDEX IF NOT EXISTS idx_posts_user_id     ON posts(user_id)`)
   await client.query(`CREATE INDEX IF NOT EXISTS idx_posts_status       ON posts(status)`)
   await client.query(`CREATE INDEX IF NOT EXISTS idx_posts_scheduled_at ON posts(scheduled_at)`)
+  await client.query(`CREATE INDEX IF NOT EXISTS idx_posts_qstash_message_id ON posts(qstash_message_id)`)
 
   await client.query(`
     CREATE TABLE IF NOT EXISTS post_stats (

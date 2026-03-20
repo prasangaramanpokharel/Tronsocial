@@ -3,13 +3,23 @@ import { executePost } from "./execute"
 import { AdapterFactory } from "@/services/api/adapters/adapterFactory"
 import type { Platform, PostData } from "@/types/social"
 
+// Import QStash integration
+import { scheduleUpcomingPostsWithQStash, qstashHealthCheck } from "./Qstash/Qstash"
+
 export interface SchedulerResult {
   processed: number
   published: number
   failed: number
+  qstashFallback?: {
+    scheduled: number
+    failed: number
+  }
 }
 
 export async function runScheduler(): Promise<SchedulerResult> {
+  console.log("🕐 Starting scheduler run...")
+  
+  // Main Vercel cron execution (every minute)
   const rows = await query<{ id: string }>(`
     UPDATE posts
     SET    status     = 'processing',
@@ -37,7 +47,39 @@ export async function runScheduler(): Promise<SchedulerResult> {
     }
   }
 
-  return { processed: rows.length, published, failed }
+  console.log(`📊 Vercel cron: ${rows.length} processed, ${published} published, ${failed} failed`)
+
+  // QStash fallback for precise scheduling (only if QStash is configured)
+  let qstashFallback: { scheduled: number; failed: number } | undefined
+  
+  try {
+    const healthCheck = await qstashHealthCheck()
+    if (healthCheck.configured && healthCheck.connected) {
+      console.log("🚀 Running QStash fallback for precise scheduling...")
+      const qstashResult = await scheduleUpcomingPostsWithQStash()
+      qstashFallback = {
+        scheduled: qstashResult.scheduled,
+        failed: qstashResult.failed
+      }
+      console.log(`📊 QStash fallback: ${qstashResult.scheduled} scheduled, ${qstashResult.failed} failed`)
+    } else if (healthCheck.configured) {
+      console.warn("⚠️ QStash configured but not connected:", healthCheck.error)
+    }
+  } catch (error) {
+    console.error("❌ QStash fallback error:", error)
+    qstashFallback = { scheduled: 0, failed: 1 }
+  }
+
+  const result: SchedulerResult = { 
+    processed: rows.length, 
+    published, 
+    failed,
+    ...(qstashFallback && { qstashFallback })
+  }
+
+  console.log("✅ Scheduler run completed:", result)
+  
+  return result
 }
 
 export async function resetStuckPosts(): Promise<number> {
