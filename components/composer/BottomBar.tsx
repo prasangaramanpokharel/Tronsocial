@@ -46,7 +46,17 @@ export function BottomBar({
   onUpgradeSchedule, onUpgradePlan,
   isRecurring, recurringFrequency, recurringEndDate,
 }: BottomBarProps) {
-  const canScheduleForm = canPublish && scheduledDate !== "" && scheduledTime !== ""
+  const isValidScheduleTime = (date: string, time: string): boolean => {
+    if (!date || !time) return false
+    const [year, month, day] = date.split('-').map(Number)
+    const [hours, minutes] = time.split(':').map(Number)
+    const scheduledDateTime = new Date(year, month - 1, day, hours, minutes, 0, 0)
+    const now = new Date()
+    const minFutureTime = new Date(now.getTime() + (10 * 60 * 1000)) // 10 minutes minimum for Facebook
+    return scheduledDateTime > minFutureTime
+  }
+
+  const canScheduleForm = canPublish && scheduledDate !== "" && scheduledTime !== "" && isValidScheduleTime(scheduledDate, scheduledTime)
   const isActive = isPublishing || isScheduling
 
   const todayStr = new Date().toISOString().slice(0, 10)
@@ -164,8 +174,14 @@ export function BottomBar({
                       Repeats {recurringFrequency}
                       {recurringEndDate && ` until ${recurringEndDate}`}
                     </div>
-                  )}
-                  <Button
+                   )}
+                   {scheduledDate && scheduledTime && !isValidScheduleTime(scheduledDate, scheduledTime) && (
+                     <div className="rounded-md bg-red-500/10 border border-red-500/20 px-3 py-2 flex items-center gap-2 text-xs text-red-700">
+                       <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                       Scheduled time must be at least 10 minutes in the future
+                     </div>
+                   )}
+                   <Button
                     onClick={onSchedule}
                     disabled={isScheduling || isPublishing || !canScheduleForm}
                     className="w-full gap-2"

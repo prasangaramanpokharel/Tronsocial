@@ -77,6 +77,16 @@ export default function ComposerPage() {
   const limitPct = Math.min(100, Math.round((postsUsed / postLimit) * 100))
 
   const selectedAccounts = accounts.filter((a) => selectedAccountIds.includes(a.accountId))
+
+  const isValidScheduleTime = (date: string, time: string): boolean => {
+    if (!date || !time) return false
+    const [year, month, day] = date.split('-').map(Number)
+    const [hours, minutes] = time.split(':').map(Number)
+    const scheduledDateTime = new Date(year, month - 1, day, hours, minutes, 0, 0)
+    const now = new Date()
+    const minFutureTime = new Date(now.getTime() + (10 * 60 * 1000)) // 10 minutes minimum
+    return scheduledDateTime > minFutureTime
+  }
   const previewAccount = selectedAccounts[0]
   const selectedPlatforms = Array.from(new Set(selectedAccounts.map((a) => a.platform as Platform)))
   const hasYouTube = selectedPlatforms.includes("youtube")
@@ -257,6 +267,19 @@ export default function ComposerPage() {
 
   const handleSchedule = async () => {
     if (!content || selectedAccountIds.length === 0 || !scheduledDate || !scheduledTime) return
+    
+    // Validate scheduled time
+    const [year, month, day] = scheduledDate.split('-').map(Number)
+    const [hours, minutes] = scheduledTime.split(':').map(Number)
+    const scheduledDateTime = new Date(year, month - 1, day, hours, minutes, 0, 0)
+    const now = new Date()
+    const minFutureTime = new Date(now.getTime() + (10 * 60 * 1000)) // 10 minutes minimum for Facebook
+    
+    if (scheduledDateTime <= minFutureTime) {
+      showNotification("error", "Scheduled time must be at least 10 minutes in the future")
+      return
+    }
+    
     setIsScheduling(true); setScheduleOpen(false)
     setPublishProgress(0)
     setPublishStep("uploading")
@@ -276,7 +299,12 @@ export default function ComposerPage() {
             tags: tags.length > 0 ? tags : undefined,
             mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
             mediaSource,
-            scheduledAt: new Date(`${scheduledDate}T${scheduledTime}`),
+            scheduledAt: (() => {
+              // Create date in local timezone instead of UTC
+              const [year, month, day] = scheduledDate.split('-').map(Number)
+              const [hours, minutes] = scheduledTime.split(':').map(Number)
+              return new Date(year, month - 1, day, hours, minutes, 0, 0)
+            })(),
             status: "scheduled",
             createdAt: new Date(), updatedAt: new Date(),
           })
