@@ -383,13 +383,29 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     const response = await fetch(endpoint)
     const data = await response.json()
 
-    return (data.data || []).map((comment: { id: string; from: { id: string; name: string }; message: string; created_time: string }) => ({
+    const comments = (data.data || []) as { id: string; from: { id: string; name: string }; message: string; created_time: string }[]
+    
+    // Collect all unique user IDs to resolve avatars
+    const userIds = new Set<string>()
+    for (const comment of comments) {
+      if (comment.from?.id) userIds.add(comment.from.id)
+    }
+    
+    // Resolve all avatars in parallel
+    const avatarCache = new Map<string, string | undefined>()
+    await Promise.all(
+      Array.from(userIds).map(async (userId) => {
+        avatarCache.set(userId, await this.resolveAvatarUrl(userId))
+      })
+    )
+
+    return comments.map((comment) => ({
       id: comment.id,
       accountId: this.accountId,
       platform: "facebook" as const,
       postId: postId,
       author: comment.from.name,
-      authorAvatar: `https://graph.facebook.com/${comment.from.id}/picture?type=square`,
+      authorAvatar: avatarCache.get(comment.from.id),
       content: comment.message,
       timestamp: new Date(comment.created_time),
       isRead: false,
