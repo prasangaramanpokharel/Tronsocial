@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 import { AdapterFactory } from "@/services/api/adapters"
-import type { Comment, Message, Platform } from "@/types/social"
+import type { Comment, Platform } from "@/types/social"
 
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)
@@ -19,8 +19,13 @@ export async function GET(request: NextRequest) {
     [payload.sub]
   )
 
-  const publishedPosts = await query<{ account_id: string; external_id: string }>(
-    `SELECT DISTINCT UNNEST(account_ids) AS account_id, external_id
+  const publishedPosts = await query<{ 
+    account_id: string; 
+    external_id: string; 
+    content: string;
+    id: string;
+  }>(
+    `SELECT DISTINCT UNNEST(account_ids) AS account_id, external_id, content, id
      FROM posts
      WHERE user_id = $1 AND status = 'published' AND external_id IS NOT NULL
      ORDER BY external_id
@@ -29,13 +34,15 @@ export async function GET(request: NextRequest) {
   )
 
   const postIdsByAccount: Record<string, string[]> = {}
+  const postContentMap: Record<string, { content: string; id: string }> = {}
+  
   for (const post of publishedPosts) {
     if (!postIdsByAccount[post.account_id]) postIdsByAccount[post.account_id] = []
     postIdsByAccount[post.account_id].push(post.external_id)
+    postContentMap[post.external_id] = { content: post.content, id: post.id }
   }
 
   const allComments: Comment[] = []
-  const allMessages: Message[] = []
 
   await Promise.all(
     accounts.map(async (account) => {
@@ -51,26 +58,31 @@ export async function GET(request: NextRequest) {
 
         if (account.platform === "instagram") {
           const igAdapter = adapter as import("@/services/api/adapters/instagramAdapter").InstagramAdapter
-          const [comments, messages] = await Promise.all([
-            igAdapter.fetchAllComments(dbPostIds).catch(() => [] as Comment[]),
-            igAdapter.fetchMessages().catch(() => [] as Message[]),
-          ])
-          allComments.push(...comments)
-          allMessages.push(...messages)
+          const comments = await igAdapter.fetchAllComments(dbPostIds).catch(() => [] as Comment[])
+          // Add post content to comments
+          const enrichedComments = comments.map(comment => {
+            const postInfo = postContentMap[comment.postId]
+            return {
+              ...comment,
+              postContent: postInfo?.content || '',
+              postDbId: postInfo?.id || null
+            }
+          })
+          allComments.push(...enrichedComments)
         } else {
           const commentResults = await Promise.all(
             dbPostIds.map((postId) =>
               adapter.fetchComments(postId)
-                .then((cs) => cs.map((c) => ({ ...c, accountId: account.account_id })))
+                .then((cs) => cs.map((c) => ({ 
+                  ...c, 
+                  accountId: account.account_id,
+                  postContent: postContentMap[c.postId]?.content || '',
+                  postDbId: postContentMap[c.postId]?.id || null
+                })))
                 .catch(() => [] as Comment[])
             )
           )
           for (const batch of commentResults) allComments.push(...batch)
-
-          const messages = await adapter.fetchMessages()
-            .then((ms) => ms.map((m) => ({ ...m, accountId: account.account_id })))
-            .catch(() => [] as Message[])
-          allMessages.push(...messages)
         }
       } catch {
       }
@@ -78,7 +90,6 @@ export async function GET(request: NextRequest) {
   )
 
   allComments.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-  allMessages.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
 
-  return NextResponse.json({ comments: allComments, messages: allMessages })
+  return NextResponse.json({ comments: allComments })
 }

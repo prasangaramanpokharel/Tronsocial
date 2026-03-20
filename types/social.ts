@@ -108,6 +108,8 @@ export interface Comment {
   content: string
   timestamp: Date
   isRead: boolean
+  postContent?: string
+  postDbId?: string | null
 }
 
 export interface MessageReaction {
