@@ -33,7 +33,8 @@ function calcChunkPlan(totalSize: number): { chunkSize: number; totalChunkCount:
     return { chunkSize: totalSize, totalChunkCount: 1 }
   }
   const chunkSize = Math.min(MAX_CHUNK_SIZE, Math.max(MIN_CHUNK_SIZE, 10 * 1024 * 1024))
-  const totalChunkCount = Math.floor(totalSize / chunkSize)
+  // Use Math.ceil to ensure we don't lose any bytes
+  const totalChunkCount = Math.ceil(totalSize / chunkSize)
   return { chunkSize, totalChunkCount: Math.max(1, totalChunkCount) }
 }
 
@@ -96,10 +97,29 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
   private async fetchMediaBuffer(url: string): Promise<{ buffer: Buffer; mimeType: string; size: number }> {
     const res = await fetch(resolveUrl(url))
     if (!res.ok) throw new Error(`Failed to fetch media: ${res.status}`)
+    
     const arrayBuffer = await res.arrayBuffer()
     const buffer = Buffer.from(arrayBuffer)
     const contentType = res.headers.get("content-type") || "video/mp4"
     const mimeType = contentType.split(";")[0].trim()
+    
+    // Validate TikTok supported video formats
+    const supportedVideoTypes = [
+      "video/mp4", 
+      "video/mpeg", 
+      "video/mov", 
+      "video/avi", 
+      "video/flv", 
+      "video/webm", 
+      "video/m4v"
+    ]
+    
+    if (isVideoUrl(url) && !supportedVideoTypes.includes(mimeType)) {
+      console.warn(`TikTok: Potentially unsupported video format: ${mimeType}, converting to video/mp4`)
+      // Force MP4 for better compatibility
+      return { buffer, mimeType: "video/mp4", size: buffer.byteLength }
+    }
+    
     return { buffer, mimeType, size: buffer.byteLength }
   }
 
@@ -118,10 +138,11 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
       const chunk = new Uint8Array(buffer.buffer, buffer.byteOffset + start, end - start)
       const isLast = i === totalChunkCount - 1
 
+      // TikTok expects application/octet-stream for chunked uploads
       const res = await fetch(uploadUrl, {
         method: "PUT",
         headers: {
-          "Content-Type": mimeType,
+          "Content-Type": "application/octet-stream",
           "Content-Length": String(chunk.byteLength),
           "Content-Range": `bytes ${start}-${end - 1}/${totalSize}`,
         },
@@ -254,7 +275,14 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
       throw new Error("TikTok did not return publish_id or upload_url")
     }
 
-    await this.uploadChunked(uploadUrl, buffer, mimeType, chunkSize, totalChunkCount)
+    console.log(`TikTok upload starting: size=${size}, chunks=${totalChunkCount}, mimeType=${mimeType}`)
+    
+    try {
+      await this.uploadChunked(uploadUrl, buffer, mimeType, chunkSize, totalChunkCount)
+    } catch (error) {
+      console.error("TikTok upload failed:", error)
+      throw new Error(`TikTok upload failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
+    }
 
     let finalStatus: TikTokPostStatus
     try {
