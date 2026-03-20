@@ -7,6 +7,8 @@
 
 # testing
 /coverage
+testing/
+scripts/
 
 # next.js
 /.next/
@@ -26,7 +28,6 @@ yarn-error.log*
 
 # local env files
 .env*.local
-.env
 
 # vercel
 .vercel
@@ -48,5 +49,3 @@ nul
 /public/uploads/
 
 AGENTS.md
-
-testing

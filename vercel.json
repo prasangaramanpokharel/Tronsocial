@@ -1,4 +1,12 @@
 {
+  "buildCommand": "npm install && npm run build",
+  "installCommand": "npm install", 
+  "startCommand": "npm start",
+  "functions": {
+    "app/api/**/*.ts": {
+      "maxDuration": 30
+    }
+  },
   "crons": [
     {
       "path": "/api/v1/cron",
