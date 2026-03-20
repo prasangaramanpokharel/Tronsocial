@@ -97,9 +97,13 @@ export async function uploadToCloudinary(
   userId: string,
   platform: string = 'general'
 ): Promise<SecureUploadResult> {
-  // Validate file type
-  if (!ALLOWED_MIME_TYPES.includes(mimeType)) {
-    throw new Error(`Invalid file type: ${mimeType}`)
+  // Validate file type - check both MIME type and extension
+  const allowedExts = /\.(jpg|jpeg|png|gif|webp|avif|mp4|mov|avi|webm|mkv|mpeg|3gp)$/i
+  const isValidMimeType = ALLOWED_MIME_TYPES.includes(mimeType)
+  const isValidExtension = allowedExts.test(filename)
+  
+  if (!isValidMimeType && !isValidExtension) {
+    throw new Error(`Invalid file type: ${mimeType} (filename: ${filename})`)
   }
 
   // Validate file size
@@ -111,8 +115,10 @@ export async function uploadToCloudinary(
   const securePath = buildSecureCloudinaryPath(userId, platform, filename)
   
   try {
-    // Determine resource type
-    const resourceType = mimeType.startsWith('video/') ? 'video' : 'image'
+    // Determine resource type based on both MIME type and extension
+    const videoExtensions = /\.(mp4|mov|avi|webm|mkv|mpeg|3gp)$/i
+    const isVideo = mimeType.startsWith('video/') || videoExtensions.test(filename)
+    const resourceType = isVideo ? 'video' : 'image'
     
     // Upload to Cloudinary
     const result = await new Promise<CloudinaryUploadResult>((resolve, reject) => {
