@@ -6,11 +6,16 @@ const nextConfig = {
       bodySizeLimit: "50mb",
     },
   },
-  webpack: (config) => {
+  webpack: (config, { isServer }) => {
+    // Explicit path alias configuration for Vercel compatibility
     config.resolve.alias = {
       ...config.resolve.alias,
       '@': path.resolve(__dirname),
     }
+    
+    // Ensure module resolution works in production
+    config.resolve.modules = [path.resolve(__dirname), 'node_modules']
+    
     return config
   },
   images: {
