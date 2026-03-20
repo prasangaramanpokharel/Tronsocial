@@ -1,7 +1,6 @@
 {
   "buildCommand": "npm install && npm run build",
-  "installCommand": "npm install", 
-  "startCommand": "npm start",
+  "installCommand": "npm install",
   "functions": {
     "app/api/**/*.ts": {
       "maxDuration": 30
