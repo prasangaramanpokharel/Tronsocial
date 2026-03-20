@@ -35,11 +35,22 @@ export async function GET(
     const quality = searchParams.get('quality') || 'auto:good'
     const format = searchParams.get('format') || 'auto'
     const download = searchParams.get('download') === 'true'
+    const json = searchParams.get('json') === 'true'
 
-    if (download) {
-      // Generate signed download URL
+    if (download && !json) {
+      // Generate signed download URL and redirect
       const signedUrl = generateSignedUrl(decodedId, payload.sub, 60) // 1 hour expiry
       return NextResponse.redirect(signedUrl)
+    } else if (download && json) {
+      // Generate signed download URL and return as JSON
+      const signedUrl = generateSignedUrl(decodedId, payload.sub, 60) // 1 hour expiry
+      return NextResponse.json({
+        success: true,
+        cloudinaryId: decodedId,
+        url: signedUrl,
+        type: 'signed',
+        expiresIn: 3600
+      })
     } else {
       // Generate optimized URL for display
       const optimizedUrl = getOptimizedUrl(decodedId, {

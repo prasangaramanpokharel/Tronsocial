@@ -12,6 +12,7 @@ import { useAccounts } from "@/contexts/accountsContext"
 import { usePlan } from "@/hooks/plan/plan"
 import { Camera, PlugZap, Check, Crown, Users } from "lucide-react"
 import Link from "next/link"
+import { SecureImage } from "@/components/ui/secure-image"
 
 const PLAN_COLORS: Record<string, string> = {
   Free: "bg-muted text-muted-foreground",
@@ -199,7 +200,16 @@ export default function SettingsPage() {
               <div className="relative group">
                 <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden ring-2 ring-border">
                   {user?.avatarUrl ? (
-                    <Image src={`${user.avatarUrl}?v=${avatarVersion}`} alt={user.name} width={64} height={64} className="h-16 w-16 object-cover" unoptimized />
+                    <SecureImage 
+                      src={`${user.avatarUrl}?v=${avatarVersion}`}
+                      alt={user.name} 
+                      width={64} 
+                      height={64} 
+                      className="h-16 w-16 object-cover rounded-full" 
+                      fallback={
+                        <span className="text-xl font-bold text-primary">{initials}</span>
+                      }
+                    />
                   ) : (
                     <span className="text-xl font-bold text-primary">{initials}</span>
                   )}

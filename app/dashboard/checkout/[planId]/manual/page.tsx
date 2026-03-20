@@ -5,6 +5,7 @@ import { useParams, useSearchParams, useRouter } from "next/navigation"
 import Image from "next/image"
 import { ArrowLeft, Upload, X, AlertCircle, CheckCircle2, Copy, Check } from "lucide-react"
 import Link from "next/link"
+import { SecureImage } from "@/components/ui/secure-image"
 
 interface Plan {
   id: string
@@ -280,7 +281,7 @@ function ManualPaymentContent() {
             <div className="space-y-2">
               <p className="text-xs font-medium text-muted-foreground">Scan QR Code</p>
               <div className="flex justify-center rounded-xl bg-white p-4 border border-border">
-                <Image
+                <SecureImage
                   src={method.qrPath}
                   alt="Payment QR Code"
                   width={200}

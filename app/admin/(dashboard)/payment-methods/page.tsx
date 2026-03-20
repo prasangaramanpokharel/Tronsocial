@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react"
 import Image from "next/image"
 import { AlertCircle, Plus, Pencil, Trash2, X, Upload, ToggleLeft, ToggleRight } from "lucide-react"
+import { SecureImage } from "@/components/ui/secure-image"
 
 function methodIcon(name: string): string {
   const n = name.toLowerCase()
@@ -184,13 +185,23 @@ function MethodModal({
             {form.qrPreview ? (
               <div className="relative w-fit">
                 <div className="rounded-xl bg-white border border-border p-3">
-                  <Image
-                    src={form.qrPreview}
-                    alt="QR preview"
-                    width={120}
-                    height={120}
-                    className="object-contain"
-                  />
+                  {form.qrFile ? (
+                    <Image
+                      src={form.qrPreview}
+                      alt="QR preview"
+                      width={120}
+                      height={120}
+                      className="object-contain"
+                    />
+                  ) : (
+                    <SecureImage
+                      src={form.qrPreview}
+                      alt="QR preview"
+                      width={120}
+                      height={120}
+                      className="object-contain"
+                    />
+                  )}
                 </div>
                 <button
                   onClick={() => { set("qrFile", null); set("qrPreview", null) }}
