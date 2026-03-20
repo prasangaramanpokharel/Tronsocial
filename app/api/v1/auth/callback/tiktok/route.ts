@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { query } from "@/lib/db"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
+import { redisCache } from "@/lib/upstash/upstash"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
@@ -99,6 +100,9 @@ export async function GET(request: NextRequest) {
          last_synced_at = NOW()`,
       [userId, accountId, tiktokUsername, tiktokUsername, tiktokAvatar, followersCount, accessToken, refreshToken, tokenExpiresAt]
     )
+
+    // Invalidate the accounts cache so the UI updates immediately
+    await redisCache.delete(`accounts:${userId}`)
 
     return NextResponse.redirect(
       new URL("/dashboard/accounts?success=true&message=TikTok account connected successfully", appUrl)

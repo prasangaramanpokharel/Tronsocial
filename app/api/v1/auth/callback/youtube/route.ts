@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
+import { redisCache } from "@/lib/upstash/upstash"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
@@ -91,6 +92,9 @@ export async function GET(request: NextRequest) {
          last_synced_at = NOW()`,
       [payload.sub, `youtube_${channelId}`, username, displayName, avatarUrl, subscriberCount, storedToken, channelId]
     )
+
+    // Invalidate the accounts cache so the UI updates immediately
+    await redisCache.delete(`accounts:${payload.sub}`)
 
     return NextResponse.redirect(new URL("/dashboard/accounts?success=true", appUrl))
   } catch (err: unknown) {

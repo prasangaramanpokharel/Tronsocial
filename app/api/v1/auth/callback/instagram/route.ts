@@ -3,6 +3,7 @@ import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 import { exchangeFacebookCode } from "@/lib/oauth/facebook"
 import { createHmac } from "crypto"
+import { redisCache } from "@/lib/upstash/upstash"
 
 function appSecretProof(token: string, secret: string): string {
   return createHmac("sha256", secret).update(token).digest("hex")
@@ -119,6 +120,9 @@ export async function GET(request: NextRequest) {
         ]
       )
     }
+
+    // Invalidate the accounts cache so the UI updates immediately
+    await redisCache.delete(`accounts:${payload.sub}`)
 
     return NextResponse.redirect(new URL("/dashboard/accounts?success=true", appUrl))
   } catch (err: unknown) {
