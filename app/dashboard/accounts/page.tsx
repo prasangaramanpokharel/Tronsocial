@@ -43,6 +43,9 @@ function AccountsContent() {
     const success = searchParams.get("success")
     const error = searchParams.get("error")
     const message = searchParams.get("message")
+    const planName = searchParams.get("planName")
+    const limit = searchParams.get("limit")
+    const used = searchParams.get("used")
 
     if (!success && !error) return
     if (oauthProcessedRef.current) return
@@ -55,8 +58,17 @@ function AccountsContent() {
         setTimeout(() => setNotification(null), 5000)
       }).catch(() => {})
     } else if (error) {
-      setNotification({ type: "error", message: message || `Failed to connect: ${error}` })
-      setTimeout(() => setNotification(null), 5000)
+      if (error === "account_limit" && planName) {
+        // Special handling for account limit errors
+        setNotification({ 
+          type: "error", 
+          message: `${message} You're on the ${planName} plan (${used}/${limit} accounts used). Upgrade to connect more accounts.`
+        })
+        setTimeout(() => setNotification(null), 8000) // Longer timeout for upgrade message
+      } else {
+        setNotification({ type: "error", message: message || `Failed to connect: ${error}` })
+        setTimeout(() => setNotification(null), 5000)
+      }
     }
 
     window.history.replaceState({}, "", "/dashboard/accounts")
@@ -170,7 +182,7 @@ function AccountsContent() {
                 <div className="flex items-start justify-between mb-3">
                   <PlatformIcon platform={platform} size={36} />
                   {count > 0 ? (
-                    <Badge variant="secondary" className="text-xs h-5">
+                    <Badge variant="secondary" size="md" className="min-w-5 flex items-center justify-center">
                       {count}
                     </Badge>
                   ) : (
@@ -245,7 +257,7 @@ function AccountsContent() {
                           </Badge>
                         )}
                         {status === "error" && (
-                          <Badge variant="destructive" className="h-4 text-[10px] px-1.5">
+                          <Badge variant="destructive" size="sm">
                             Error
                           </Badge>
                         )}

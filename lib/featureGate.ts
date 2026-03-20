@@ -130,11 +130,38 @@ export async function checkScheduledLimit(userId: string): Promise<{
   }
 }
 
+export async function checkAccountLimit(userId: string): Promise<{
+  allowed: boolean
+  used: number
+  limit: number
+  planName: string
+}> {
+  const { plan } = await resolveUserPlan(userId)
+
+  const row = await queryOne<{ count: string }>(
+    `SELECT COUNT(*)::TEXT AS count
+     FROM social_accounts
+     WHERE user_id = $1 AND connection_status = 'connected'`,
+    [userId]
+  )
+
+  const used = parseInt(row?.count ?? "0", 10)
+  const unlimited = plan.accountLimit < 0 || plan.accountLimit === 999999
+
+  return {
+    allowed: unlimited ? true : used < plan.accountLimit,
+    used,
+    limit: plan.accountLimit,
+    planName: plan.name,
+  }
+}
+
 export async function getUserUsage(userId: string): Promise<{
   postsThisMonth: number
   scheduledPosts: number
+  connectedAccounts: number
 }> {
-  const [monthRow, scheduledRow] = await Promise.all([
+  const [monthRow, scheduledRow, accountsRow] = await Promise.all([
     queryOne<{ count: string }>(
       `SELECT COUNT(*)::TEXT AS count
        FROM posts
@@ -150,10 +177,17 @@ export async function getUserUsage(userId: string): Promise<{
        WHERE user_id = $1 AND status = 'scheduled'`,
       [userId]
     ),
+    queryOne<{ count: string }>(
+      `SELECT COUNT(*)::TEXT AS count
+       FROM social_accounts
+       WHERE user_id = $1 AND connection_status = 'connected'`,
+      [userId]
+    ),
   ])
 
   return {
     postsThisMonth: parseInt(monthRow?.count ?? "0", 10),
     scheduledPosts: parseInt(scheduledRow?.count ?? "0", 10),
+    connectedAccounts: parseInt(accountsRow?.count ?? "0", 10),
   }
 }

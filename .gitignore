@@ -9,6 +9,11 @@
 /coverage
 testing/
 scripts/
+/__tests__/
+*.test.ts
+*.test.tsx
+*.spec.ts
+*.spec.tsx
 
 # next.js
 /.next/
@@ -44,8 +49,24 @@ nul
 
 # local reference docs
 /docs/
+/documentation/
+README.dev.md
 
 # user uploads
 /public/uploads/
 
+# development files
 AGENTS.md
+TODO.md
+CHANGELOG.dev.md
+
+# IDE/Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs
+logs
+*.log

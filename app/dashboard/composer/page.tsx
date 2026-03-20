@@ -71,6 +71,7 @@ export default function ComposerPage() {
 
   const canSchedule = !planLoading && hasFeature("post:schedule")
   const canUpload = !planLoading && hasFeature("storage:upload")
+  const canPublish = !planLoading && hasFeature("post:publish")
   const postLimit = plan?.postLimit ?? 5
   const postsUsed = usage.postsThisMonth
   const limitReached = !planLoading && postsUsed >= postLimit
@@ -171,10 +172,12 @@ export default function ComposerPage() {
       const file = mediaFiles[i]
       const fileStartPct = (i / total) * 100
       const fileEndPct = ((i + 1) / total) * 100
-      const { url } = await uploadMediaWithProgress(file, (filePct) => {
+      const response = await uploadMediaWithProgress(file, (filePct) => {
         onOverallProgress(Math.round(fileStartPct + (filePct / 100) * (fileEndPct - fileStartPct)))
       })
-      urls.push(url)
+      // Use direct Cloudinary URL for social media platforms to avoid localtonet warning page
+      const mediaUrl = response.file?.secureUrl || response.publicUrl || response.url
+      urls.push(mediaUrl)
     }
     return urls
   }
@@ -217,6 +220,12 @@ export default function ComposerPage() {
   }
 
   const handlePublishNow = async () => {
+    if (!canPublish) {
+      setUpgradeTrigger("post:publish")
+      setUpgradeOpen(true)
+      return
+    }
+    
     if (!content || selectedAccountIds.length === 0) return
     setIsPublishing(true)
     setPublishProgress(0)
@@ -358,7 +367,7 @@ export default function ComposerPage() {
   const firstVideo = mediaFiles.find(isVideo)
   const previewImageUrl = firstImage ? getObjectUrl(firstImage) : null
   const previewVideoUrl = firstVideo ? getObjectUrl(firstVideo) : null
-  const canPublish = content.trim().length > 0 && selectedAccountIds.length > 0
+  const canSubmit = content.trim().length > 0 && selectedAccountIds.length > 0
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)]">
@@ -485,7 +494,7 @@ export default function ComposerPage() {
           </div>
 
           <BottomBar
-            canPublish={canPublish}
+            canPublish={canSubmit && canPublish}
             canSchedule={canSchedule}
             planLoading={planLoading}
             isPublishing={isPublishing}

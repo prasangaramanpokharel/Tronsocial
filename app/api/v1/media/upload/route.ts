@@ -69,7 +69,8 @@ export async function POST(request: NextRequest) {
       success: true,
       file: {
         id: result.cloudinaryId,
-        url: result.accessUrl, // Our secure API endpoint
+        url: result.accessUrl, // Secure API endpoint for app usage
+        publicUrl: result.publicAccessUrl, // Public API endpoint for social platforms
         secureUrl: result.secureUrl, // Direct Cloudinary URL (for internal use)
         filename: file.name,
         size: result.size,
@@ -80,6 +81,7 @@ export async function POST(request: NextRequest) {
       },
       // Legacy compatibility
       url: result.accessUrl,
+      publicUrl: result.publicAccessUrl,
       mediaId: `cloudinary_${result.cloudinaryId.replace(/[^a-zA-Z0-9]/g, '_')}`,
       filename: file.name,
       size: result.size,

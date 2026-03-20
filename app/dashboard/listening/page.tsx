@@ -5,9 +5,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { usePlan } from "@/hooks/plan/plan"
+import { UpgradeModal } from "@/components/billing/UpgradeModal"
 import {
   Radio, Plus, X, Trash2, RefreshCw, Search,
-  Users, BarChart2, TrendingUp,
+  Users, BarChart2, TrendingUp, Lock,
 } from "lucide-react"
 import { PlatformIcon } from "@/components/icons/platform-icons"
 import { useAccounts } from "@/contexts/accountsContext"
@@ -47,6 +49,10 @@ const sentimentConfig = {
 
 export default function ListeningPage() {
   const { accounts } = useAccounts()
+  const { hasFeature, isLoading: planLoading, plan } = usePlan()
+  const [upgradeOpen, setUpgradeOpen] = useState(false)
+  const [upgradeTrigger, setUpgradeTrigger] = useState<string>("")
+  
   const connectedPlatforms = [...new Set(accounts.map((a) => a.platform))] as PlatformFilter[]
   const [data, setData] = useState<ListeningResponse | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -58,7 +64,16 @@ export default function ListeningPage() {
   const [competitorInput, setCompetitorInput] = useState("")
   const [competitors, setCompetitors] = useState<{ handle: string; followers: string; postsPerWeek: number; avgEngagement: string }[]>([])
 
+  const canUseSocialListening = !planLoading && hasFeature("listening:basic")
+  const canViewCompetitors = !planLoading && hasFeature("listening:competitors")
+  
+  const handleUpgradeClick = (trigger: string) => {
+    setUpgradeTrigger(trigger)
+    setUpgradeOpen(true)
+  }
+
   const fetchData = useCallback(async () => {
+    setIsLoading(true); setError(null)
     setIsLoading(true); setError(null)
     try {
       const res = await fetch("/api/v1/listening", { credentials: "include" })
@@ -133,17 +148,36 @@ export default function ListeningPage() {
             Monitor brand mentions, track keywords, and understand audience sentiment
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={fetchData} disabled={isLoading}>
-          <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
-          Refresh
-        </Button>
+        {canUseSocialListening && (
+          <Button variant="outline" size="sm" onClick={fetchData} disabled={isLoading}>
+            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+        )}
       </div>
 
-      {error && (
-        <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
-          {error}
-        </div>
+      {!canUseSocialListening && !planLoading && (
+        <Card className="border-dashed border-2">
+          <CardContent className="flex flex-col items-center justify-center py-12">
+            <Lock className="h-12 w-12 text-muted-foreground mb-4" />
+            <h3 className="text-xl font-semibold mb-2">Social Listening</h3>
+            <p className="text-sm text-muted-foreground text-center mb-6 max-w-lg">
+              Track mentions of your brand across social platforms, monitor keywords, and analyze sentiment with Social Listening.
+            </p>
+            <Button onClick={() => handleUpgradeClick("listening:basic")} size="lg">
+              Upgrade to Pro
+            </Button>
+          </CardContent>
+        </Card>
       )}
+
+      {canUseSocialListening && (
+        <>
+          {error && (
+            <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
+              {error}
+            </div>
+          )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-1">
@@ -409,6 +443,14 @@ export default function ListeningPage() {
           </div>
         </CardContent>
       </Card>
+        </>
+      )}
+      
+      <UpgradeModal 
+        open={upgradeOpen} 
+        onClose={() => setUpgradeOpen(false)} 
+        trigger={upgradeTrigger} 
+      />
       </div>
     </div>
   )

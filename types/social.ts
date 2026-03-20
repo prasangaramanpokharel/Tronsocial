@@ -52,7 +52,7 @@ export interface PostData {
   tags?: string[]
   mediaUrls?: string[]
   mediaSource?: MediaSource
-  scheduledAt?: Date
+  scheduledAt?: Date | string
   status: PostStatus
   createdAt: Date
   updatedAt: Date

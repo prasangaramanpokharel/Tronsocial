@@ -16,9 +16,7 @@ export interface SchedulerResult {
   }
 }
 
-export async function runScheduler(): Promise<SchedulerResult> {
-  console.log("🕐 Starting scheduler run...")
-  
+export async function runScheduler(): Promise<SchedulerResult> {  
   // Main Vercel cron execution (every minute)
   const rows = await query<{ id: string }>(`
     UPDATE posts
@@ -47,21 +45,17 @@ export async function runScheduler(): Promise<SchedulerResult> {
     }
   }
 
-  console.log(`📊 Vercel cron: ${rows.length} processed, ${published} published, ${failed} failed`)
-
   // QStash fallback for precise scheduling (only if QStash is configured)
   let qstashFallback: { scheduled: number; failed: number } | undefined
   
   try {
     const healthCheck = await qstashHealthCheck()
     if (healthCheck.configured && healthCheck.connected) {
-      console.log("🚀 Running QStash fallback for precise scheduling...")
       const qstashResult = await scheduleUpcomingPostsWithQStash()
       qstashFallback = {
         scheduled: qstashResult.scheduled,
         failed: qstashResult.failed
       }
-      console.log(`📊 QStash fallback: ${qstashResult.scheduled} scheduled, ${qstashResult.failed} failed`)
     } else if (healthCheck.configured) {
       console.warn("⚠️ QStash configured but not connected:", healthCheck.error)
     }

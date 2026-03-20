@@ -6,10 +6,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
-import { MessageSquare, Send, Check, CheckCheck, RefreshCw, AlertCircle } from "lucide-react"
+import { MessageSquare, Send, Check, CheckCheck, RefreshCw, AlertCircle, Lock } from "lucide-react"
 import { formatRelativeTime } from "@/utils/formatting"
 import { Comment } from "@/types/social"
 import { PlatformIcon } from "@/components/icons/platform-icons"
+import { usePlan } from "@/hooks/plan/plan"
+import { UpgradeModal } from "@/components/billing/UpgradeModal"
 
 const platformColors: Record<string, string> = {
   facebook: "bg-blue-500",
@@ -23,6 +25,7 @@ interface InboxData {
 }
 
 export default function InboxPage() {
+  const { plan, hasFeature, isLoading: planLoading } = usePlan()
   const [selectedItem, setSelectedItem] = useState<Comment | null>(null)
   const [replyText, setReplyText] = useState("")
   const [comments, setComments] = useState<Comment[]>([])
@@ -31,6 +34,9 @@ export default function InboxPage() {
   const [error, setError] = useState<string | null>(null)
   const [replyError, setReplyError] = useState<string | null>(null)
   const [replySuccess, setReplySuccess] = useState(false)
+  const [showUpgrade, setShowUpgrade] = useState(false)
+
+  const canUseInbox = !planLoading && hasFeature("inbox:view")
 
   const fetchInbox = useCallback(async () => {
     setIsLoading(true)
@@ -119,6 +125,41 @@ export default function InboxPage() {
   const canAttachImage = false // Not applicable for comments
   const selectedIsMessage = false // Always false since we only have comments
   const hasThread = false // Not applicable for comments
+
+  if (!canUseInbox) {
+    return (
+      <>
+        <div className="p-6">
+          <div className="max-w-6xl mx-auto space-y-6">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight">Comments Inbox</h1>
+              <p className="text-muted-foreground mt-1">
+                Manage comments from all your social accounts
+              </p>
+            </div>
+
+            <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
+              <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
+                <Lock className="h-8 w-8 text-muted-foreground" />
+              </div>
+              <h3 className="text-lg font-semibold mb-2">Social Inbox - Pro Feature</h3>
+              <p className="text-muted-foreground mb-6 max-w-md">
+                Manage and respond to comments from all your social accounts in one unified inbox. Available on Pro and Team plans.
+              </p>
+              <Button onClick={() => setShowUpgrade(true)}>
+                Upgrade to Pro
+              </Button>
+            </div>
+          </div>
+        </div>
+        <UpgradeModal 
+          open={showUpgrade} 
+          onClose={() => setShowUpgrade(false)} 
+          trigger="inbox:view"
+        />
+      </>
+    )
+  }
 
   return (
     <div className="p-6">

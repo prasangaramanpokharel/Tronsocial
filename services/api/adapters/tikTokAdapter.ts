@@ -1,6 +1,7 @@
 import { ISocialPlatformAdapter } from "./socialPlatformAdapter"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message } from "@/types/social"
 import type { FacebookPagePost } from "./facebookAdapter"
+import { getPublicMediaUrl } from "@/utils/media"
 
 const TIKTOK_API_BASE = "https://open.tiktokapis.com/v2"
 const MIN_CHUNK_SIZE = 5 * 1024 * 1024
@@ -25,7 +26,7 @@ interface TikTokPostStatus {
 }
 
 function resolveUrl(url: string): string {
-  return url.startsWith("/") ? `${process.env.NEXT_PUBLIC_APP_URL}${url}` : url
+  return getPublicMediaUrl(url)
 }
 
 function calcChunkPlan(totalSize: number): { chunkSize: number; totalChunkCount: number } {
@@ -140,8 +141,6 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
       mimeType = "video/mp4"
     }
     
-    console.log(`TikTok: Successfully fetched video - size: ${buffer.length}, contentType: ${contentType}, mimeType: ${mimeType}`)
-    
     return { buffer, mimeType, size: buffer.byteLength }
   }
 
@@ -213,6 +212,11 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
   }
 
   async schedulePost(post: PostData): Promise<PostResponse> {
+    // Validate required content
+    if (!post.content || post.content.trim() === "") {
+      throw new Error("Post content is required for TikTok posts.")
+    }
+
     const mediaUrls = post.mediaUrls ?? []
     const images = mediaUrls.filter((u) => isImageUrl(u))
     const video = mediaUrls.find((u) => isVideoUrl(u))
@@ -227,8 +231,6 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
   }
 
   private async scheduleVideoPost(post: PostData, videoUrl: string): Promise<PostResponse> {
-    console.log(`TikTok: Starting video post - URL: ${videoUrl}`)
-    
     // First, try the PULL_FROM_URL method (recommended)
     try {
       return await this.scheduleVideoPostPullFromUrl(post, videoUrl)
@@ -252,7 +254,7 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
       },
       body: JSON.stringify({
         post_info: {
-          title: (post.content || "").slice(0, 150),
+          title: post.content.trim().slice(0, 150),
           privacy_level: privacyLevel,
           disable_duet: creatorInfo.duet_disabled ?? false,
           disable_comment: creatorInfo.comment_disabled ?? false,
@@ -275,8 +277,6 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     if (!publishId) {
       throw new Error("TikTok did not return publish_id for PULL_FROM_URL")
     }
-
-    console.log(`TikTok: PULL_FROM_URL method succeeded with publish_id: ${publishId}`)
 
     return {
       id: publishId,
@@ -307,7 +307,7 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
         },
         body: JSON.stringify({
           post_info: {
-            title: (post.content || "").slice(0, 150),
+            title: post.content.trim().slice(0, 150),
             privacy_level: privacyLevel,
             disable_duet: creatorInfo.duet_disabled ?? false,
             disable_comment: creatorInfo.comment_disabled ?? false,
@@ -358,8 +358,6 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
       throw new Error("TikTok did not return publish_id or upload_url")
     }
 
-    console.log(`TikTok upload starting: size=${size}, chunks=${totalChunkCount}, mimeType=${mimeType}`)
-    
     try {
       await this.uploadChunked(uploadUrl, buffer, mimeType, chunkSize, totalChunkCount)
     } catch (error) {
@@ -410,7 +408,7 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     }
 
     const privacyLevel = creatorInfo.privacy_level_options?.[0] ?? "SELF_ONLY"
-    const resolvedUrls = imageUrls.slice(0, 35).map(resolveUrl)
+    const resolvedUrls = imageUrls.slice(0, 35).map(url => getPublicMediaUrl(url))
 
     const initRes = await fetch(`${TIKTOK_API_BASE}/post/publish/content/init/`, {
       method: "POST",
@@ -420,7 +418,7 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
       },
       body: JSON.stringify({
         post_info: {
-          title: (post.content || "").slice(0, 90),
+          title: post.content.trim().slice(0, 90),
           privacy_level: privacyLevel,
           disable_comment: creatorInfo.comment_disabled ?? false,
           auto_add_music: true,

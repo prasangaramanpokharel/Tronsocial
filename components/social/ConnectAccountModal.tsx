@@ -118,7 +118,7 @@ export function ConnectAccountModal({
       }
       const redirectUri = `${appUrl}/api/v1/auth/callback/instagram`
       const scope =
-        "pages_show_list,pages_read_engagement,pages_read_user_content,pages_manage_metadata,instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights,instagram_manage_messages,business_management"
+        "pages_show_list,pages_read_engagement,pages_read_user_content,pages_manage_metadata,pages_manage_posts,pages_messaging,instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights,instagram_manage_messages,business_management"
       const state = crypto.randomUUID()
       sessionStorage.setItem("ig_oauth_state", state)
       oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code&state=${state}`
@@ -249,55 +249,6 @@ export function ConnectAccountModal({
             <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
               <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
               <span>{configError}</span>
-            </div>
-          )}
-
-          {(selectedPlatform === "facebook" || selectedPlatform === "instagram") && (
-            <div className="flex items-start gap-2 text-xs bg-amber-500/10 border border-amber-500/25 rounded-lg p-3">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-600" />
-              <div className="space-y-1 text-amber-800 dark:text-amber-300">
-                <p className="font-semibold">Developer setup required</p>
-                <p>
-                  In your{" "}
-                  <a
-                    href="https://developers.facebook.com/apps"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline underline-offset-2 hover:no-underline"
-                  >
-                    Facebook App Dashboard
-                  </a>
-                  , go to <strong>Facebook Login &gt; Settings</strong> and add the following to{" "}
-                  <strong>Valid OAuth Redirect URIs</strong>:
-                </p>
-                <code className="block bg-amber-500/10 rounded px-2 py-1 font-mono text-[11px] break-all select-all">
-                  {process.env.NEXT_PUBLIC_APP_URL ?? ""}/api/v1/auth/callback/{selectedPlatform}
-                </code>
-              </div>
-            </div>
-          )}
-
-          {selectedPlatform === "tiktok" && (
-            <div className="flex items-start gap-2 text-xs bg-amber-500/10 border border-amber-500/25 rounded-lg p-3">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-600" />
-              <div className="space-y-1 text-amber-800 dark:text-amber-300">
-                <p className="font-semibold">Developer setup required</p>
-                <p>
-                  In your{" "}
-                  <a
-                    href="https://developers.tiktok.com/apps"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline underline-offset-2 hover:no-underline"
-                  >
-                    TikTok Developer Portal
-                  </a>
-                  , under <strong>Login Kit &gt; Redirect URI (Web)</strong>, add:
-                </p>
-                <code className="block bg-amber-500/10 rounded px-2 py-1 font-mono text-[11px] break-all select-all">
-                  {process.env.NEXT_PUBLIC_APP_URL ?? ""}/api/v1/auth/callback/tiktok
-                </code>
-              </div>
             </div>
           )}
 

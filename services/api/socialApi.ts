@@ -85,7 +85,20 @@ export async function publishPost(postData: PostData): Promise<PostResponse[]> {
 
 export async function uploadMedia(file: File, accountId?: string): Promise<{
   url: string
+  publicUrl: string
   mediaId: string
+  file?: {
+    id: string
+    url: string
+    publicUrl: string
+    secureUrl: string
+    filename: string
+    size: number
+    type: string
+    format: string
+    platform: string
+    userId: string
+  }
 }> {
   const formData = new FormData()
   formData.append("file", file)
@@ -106,7 +119,23 @@ export function uploadMediaWithProgress(
   file: File,
   onProgress: (pct: number) => void,
   accountId?: string,
-): Promise<{ url: string; mediaId: string }> {
+): Promise<{ 
+  url: string; 
+  publicUrl: string; 
+  mediaId: string;
+  file?: {
+    id: string
+    url: string
+    publicUrl: string
+    secureUrl: string
+    filename: string
+    size: number
+    type: string
+    format: string
+    platform: string
+    userId: string
+  }
+}> {
   return new Promise((resolve, reject) => {
     const formData = new FormData()
     formData.append("file", file)

@@ -5,10 +5,11 @@ import Link from "next/link"
 import { useState } from "react"
 import { ArrowRight, Play } from "lucide-react"
 import type { CreatorAvatar } from "@/app/page"
+import { getAvatarUrl } from "@/utils/avatar"
 
 function formatCreatorCount(n: number): string {
   if (n >= 1000) return `${(Math.floor(n / 1000) * 1000).toLocaleString()}+`
-  return "1,000+"
+  return "1282+"
 }
 
 const FALLBACK_COLORS = ["#818cf8", "#60a5fa", "#34d399", "#f472b6"]
@@ -16,6 +17,24 @@ const FALLBACK_COLORS = ["#818cf8", "#60a5fa", "#34d399", "#f472b6"]
 function AvatarBubble({ avatar, index, bg }: { avatar: CreatorAvatar; index: number; bg: string }) {
   const [errored, setErrored] = useState(false)
   const initial = (avatar.name ?? "U").charAt(0).toUpperCase()
+  const avatarSrc = getAvatarUrl(avatar.avatarUrl)
+
+  if ((!avatar.avatarUrl || errored) && avatarSrc === "/images/default-avatar.svg") {
+    return (
+      <span
+        className="w-7 h-7 rounded-full border-2 border-white/20 overflow-hidden shrink-0 block"
+        style={{ zIndex: 10 - index }}
+      >
+        <Image
+          src={avatarSrc}
+          alt={avatar.name ?? "creator"}
+          width={28}
+          height={28}
+          className="w-full h-full object-cover"
+        />
+      </span>
+    )
+  }
 
   if (!avatar.avatarUrl || errored) {
     return (

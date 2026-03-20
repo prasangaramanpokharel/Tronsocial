@@ -1,5 +1,6 @@
 import { v2 as cloudinary } from 'cloudinary'
 import crypto from 'crypto'
+import { getBaseUrl } from '@/utils/url'
 
 // Configure Cloudinary
 cloudinary.config({
@@ -85,6 +86,7 @@ export interface SecureUploadResult {
   format: string
   path: string
   accessUrl: string // Our secure API endpoint
+  publicAccessUrl: string // Our public API endpoint for social platforms
 }
 
 /**
@@ -157,7 +159,8 @@ export async function uploadToCloudinary(
       size: result.bytes,
       format: result.format,
       path: securePath,
-      accessUrl: `/api/v1/media/secure/${encodeURIComponent(result.public_id)}`
+      accessUrl: `${getBaseUrl()}/api/v1/media/secure/${encodeURIComponent(result.public_id)}`,
+      publicAccessUrl: `${getBaseUrl()}/api/v1/media/public/${encodeURIComponent(result.public_id)}`
     }
   } catch (error) {
     throw new Error(`Cloudinary upload failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
@@ -249,7 +252,7 @@ export async function listUserMedia(
       size: resource.bytes,
       format: resource.format,
       createdAt: resource.created_at,
-      accessUrl: `/api/v1/media/secure/${encodeURIComponent(resource.public_id)}`
+      accessUrl: `${getBaseUrl()}/api/v1/media/secure/${encodeURIComponent(resource.public_id)}`
     }))
 
     return {
@@ -282,4 +285,19 @@ export function getOptimizedUrl(
     format: options.format || 'auto',
     fetch_format: 'auto',
   })
+}
+
+/**
+ * Validate Cloudinary ID format
+ */
+export function validateCloudinaryId(cloudinaryId: string): boolean {
+  if (!cloudinaryId || typeof cloudinaryId !== 'string') return false
+  
+  // Check basic format - should contain smmassistant prefix and valid characters
+  const isValidFormat = /^smmassistant\/[a-zA-Z0-9_\-\/]+$/.test(cloudinaryId)
+  if (!isValidFormat) return false
+  
+  // Check path structure: smmassistant/{userId}/{securityKey}/{platform}/{date}/{filename}
+  const parts = cloudinaryId.split('/')
+  return parts.length >= 4 && parts[0] === 'smmassistant'
 }

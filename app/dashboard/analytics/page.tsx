@@ -2,14 +2,16 @@
 
 import { useState, useCallback, useMemo } from "react"
 import { useAnalytics } from "@/hooks/upstash/upstash"
+import { usePlan } from "@/hooks/plan/plan"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { UpgradeModal } from "@/components/billing/UpgradeModal"
 import {
   TrendingUp, TrendingDown, Users, Heart, MessageSquare, Share2,
   Eye, BarChart2, RefreshCw, ThumbsUp, Newspaper, ArrowUpDown,
   CalendarDays, ImageIcon, Trophy, Download, Printer,
-  Clock, Film, Type,
+  Clock, Film, Type, Lock,
 } from "lucide-react"
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Cell,
@@ -94,15 +96,26 @@ function exportPostsCSV(posts: TopPost[]) {
 }
 
 export default function AnalyticsPage() {
-  const [timeRange, setTimeRange] = useState<"1d" | "7d" | "30d" | "90d">("7d")
+  const [timeRange, setTimeRange] = useState<"1d" | "7d" | "30d" | "90d">("90d") // Set default to 90 days
   const [platformFilter, setPlatformFilter] = useState<string>("all")
   const [chartMetric, setChartMetric] = useState<ChartMetric>("engagement")
   const [isSyncing, setIsSyncing] = useState(false)
   const [syncMessage, setSyncMessage] = useState<string | null>(null)
   const [postSort, setPostSort] = useState<PostSortKey>("date")
+  const [upgradeOpen, setUpgradeOpen] = useState(false)
+  const [upgradeTrigger, setUpgradeTrigger] = useState<string>("")
 
+  const { plan, hasFeature, isLoading: planLoading } = usePlan()
+  const canViewAdvancedAnalytics = !planLoading && hasFeature("analytics:advanced")
+  const canExportData = !planLoading && hasFeature("analytics:export")
+  
   const { accounts, isLoading: accountsLoading } = useAccounts()
   const connectedPlatforms = Array.from(new Set(accounts.map((a) => a.platform)))
+
+  const handleUpgradeClick = (trigger: string) => {
+    setUpgradeTrigger(trigger)
+    setUpgradeOpen(true)
+  }
 
   const {
     data,
@@ -227,7 +240,13 @@ export default function AnalyticsPage() {
           <div className="flex flex-wrap items-center gap-2">
             {data?.allPosts && data.allPosts.length > 0 && (
             <>
-              <Button variant="outline" size="sm" onClick={() => exportPostsCSV(data.allPosts)}>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={canExportData ? () => exportPostsCSV(data.allPosts) : () => handleUpgradeClick("analytics:export")}
+                className={!canExportData ? "relative" : ""}
+              >
+                {!canExportData && <Lock className="mr-1.5 h-3.5 w-3.5" />}
                 <Download className="mr-1.5 h-3.5 w-3.5" />
                 Export CSV
               </Button>
@@ -436,7 +455,7 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
-      {(growthLoading || growthData.length > 0) && (
+      {canViewAdvancedAnalytics && (growthLoading || growthData.length > 0) && (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
@@ -473,7 +492,22 @@ export default function AnalyticsPage() {
         </Card>
       )}
 
-      {(bestTimesLoading || (bestTimes && (
+      {!canViewAdvancedAnalytics && !planLoading && (
+        <Card className="border-dashed border-2">
+          <CardContent className="flex flex-col items-center justify-center py-8">
+            <Lock className="h-8 w-8 text-muted-foreground mb-3" />
+            <h3 className="font-semibold mb-2">Advanced Analytics</h3>
+            <p className="text-sm text-muted-foreground text-center mb-4 max-w-md">
+              Unlock follower growth tracking, best posting times, and data export with a Pro plan.
+            </p>
+            <Button onClick={() => handleUpgradeClick("analytics:advanced")}>
+              Upgrade to Pro
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {canViewAdvancedAnalytics && (bestTimesLoading || (bestTimes && (
         bestTimes.bestTimes.some((t) => t.avgEngagement > 0) ||
         bestTimes.bestDays.some((d) => d.avgEngagement > 0)
       ))) && (
@@ -827,6 +861,12 @@ export default function AnalyticsPage() {
         </CardContent>
       </Card>
       </div>
+      
+      <UpgradeModal 
+        open={upgradeOpen} 
+        onClose={() => setUpgradeOpen(false)} 
+        trigger={upgradeTrigger} 
+      />
     </div>
   )
 }

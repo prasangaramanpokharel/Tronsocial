@@ -1,5 +1,6 @@
 "use client"
 
+import { useState, useEffect } from "react"
 import {
   BadgeCheck,
   Bell,
@@ -46,9 +47,34 @@ export function NavUser({
   onLogout?: () => void
 }) {
   const { isMobile } = useSidebar()
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   const planName = user.planName ?? "Free"
   const planColorClass = user.planColorClass ?? "bg-muted text-muted-foreground"
+
+  if (!mounted) {
+    return (
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <SidebarMenuButton size="lg">
+            <Avatar className="h-8 w-8 rounded-lg">
+              <AvatarFallback className="rounded-lg">
+                <span className="text-xs font-bold">{user.initials ?? "?"}</span>
+              </AvatarFallback>
+            </Avatar>
+            <div className="grid flex-1 text-left text-sm leading-tight">
+              <span className="truncate font-semibold">{user.name}</span>
+              <span className="truncate text-xs text-muted-foreground">{user.email}</span>
+            </div>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      </SidebarMenu>
+    )
+  }
 
   return (
     <SidebarMenu>
@@ -60,7 +86,10 @@ export function NavUser({
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
               <Avatar className="h-8 w-8 rounded-lg">
-                <AvatarImage src={user.avatar || undefined} alt={user.name} />
+                <AvatarImage 
+                  src={user.avatar || "/images/default-avatar.svg"} 
+                  alt={user.name} 
+                />
                 <AvatarFallback className="rounded-lg">
                   <span className="text-xs font-bold">{user.initials ?? "?"}</span>
                 </AvatarFallback>
@@ -81,7 +110,10 @@ export function NavUser({
             <DropdownMenuLabel className="p-0 font-normal">
               <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
                 <Avatar className="h-8 w-8 rounded-lg">
-                  <AvatarImage src={user.avatar || undefined} alt={user.name} />
+                  <AvatarImage 
+                    src={user.avatar || "/images/default-avatar.svg"} 
+                    alt={user.name} 
+                  />
                   <AvatarFallback className="rounded-lg">
                     <span className="text-xs font-bold">{user.initials ?? "?"}</span>
                   </AvatarFallback>

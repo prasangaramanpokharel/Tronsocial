@@ -112,8 +112,15 @@ export function PostEditor({
               {mediaFiles.map((file, index) => (
                 <div key={index} className="relative group shrink-0">
                   {isImage(file) ? (
-                    <div className="w-20 h-20 rounded-md overflow-hidden border bg-muted">
-                      <Image src={getObjectUrl(file)} alt={file.name} width={80} height={80} unoptimized className="w-full h-full object-cover" />
+                    <div className="w-20 h-20 rounded-md overflow-hidden border bg-muted flex items-center justify-center">
+                      <Image 
+                        src={getObjectUrl(file)} 
+                        alt={file.name} 
+                        width={80} 
+                        height={80} 
+                        unoptimized 
+                        className="max-w-full max-h-full object-contain" 
+                      />
                     </div>
                   ) : isVideo(file) ? (
                     <div className="w-20 h-20 rounded-md overflow-hidden border bg-black relative">

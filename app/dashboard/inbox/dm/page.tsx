@@ -19,11 +19,14 @@ import {
   Users,
   ChevronDown,
   ChevronUp,
+  Lock,
 } from "lucide-react"
 import { formatRelativeTime } from "@/utils/formatting"
 import { Message, ThreadMessage, SocialAccount } from "@/types/social"
 import { PlatformIcon } from "@/components/icons/platform-icons"
 import { useAccounts } from "@/contexts/accountsContext"
+import { usePlan } from "@/hooks/plan/plan"
+import { UpgradeModal } from "@/components/billing/UpgradeModal"
 
 const platformColors: Record<string, string> = {
   facebook: "bg-blue-500",
@@ -54,6 +57,7 @@ function ReactionBar({ reactions }: { reactions: NonNullable<ThreadMessage["reac
 
 export default function DMPage() {
   const { accounts, isLoading: accountsLoading } = useAccounts()
+  const { plan, hasFeature, isLoading: planLoading } = usePlan()
   const [selectedAccount, setSelectedAccount] = useState<SocialAccount | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [igSetupRequired, setIgSetupRequired] = useState(false)
@@ -69,6 +73,7 @@ export default function DMPage() {
   const [replyError, setReplyError] = useState<string | null>(null)
   const [replySuccess, setReplySuccess] = useState(false)
   const [attachedFile, setAttachedFile] = useState<File | null>(null)
+  const [showUpgrade, setShowUpgrade] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const bulkFileInputRef = useRef<HTMLInputElement>(null)
   const threadEndRef = useRef<HTMLDivElement>(null)
@@ -80,6 +85,8 @@ export default function DMPage() {
   const [isBulkSending, setIsBulkSending] = useState(false)
   const [bulkResults, setBulkResults] = useState<{ sent: number; failed: number } | null>(null)
   const [bulkError, setBulkError] = useState<string | null>(null)
+
+  const canUseDMs = !planLoading && hasFeature("inbox:dm")
 
   const connectedAccounts = useMemo(
     () => accounts.filter(
@@ -353,6 +360,39 @@ export default function DMPage() {
   }
 
   const unreadCount = messages.filter((m) => !m.isRead).length
+
+  if (!canUseDMs) {
+    return (
+      <>
+        <div className="p-6 space-y-6">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Direct Messages</h1>
+            <p className="text-muted-foreground mt-1 text-sm">
+              Messenger and Instagram DM conversations across all connected accounts
+            </p>
+          </div>
+
+          <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
+            <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
+              <Lock className="h-8 w-8 text-muted-foreground" />
+            </div>
+            <h3 className="text-lg font-semibold mb-2">Direct Messages - Pro Feature</h3>
+            <p className="text-muted-foreground mb-6 max-w-md">
+              Send and receive direct messages on Facebook Messenger and Instagram. Available on Pro and Team plans.
+            </p>
+            <Button onClick={() => setShowUpgrade(true)}>
+              Upgrade to Pro
+            </Button>
+          </div>
+        </div>
+        <UpgradeModal 
+          open={showUpgrade} 
+          onClose={() => setShowUpgrade(false)} 
+          trigger="inbox:dm"
+        />
+      </>
+    )
+  }
 
   return (
     <div className="p-6 space-y-6">

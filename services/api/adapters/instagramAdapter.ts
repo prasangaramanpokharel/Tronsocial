@@ -73,11 +73,11 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     const imageUrls = mediaUrls.filter((u) => /\.(jpg|jpeg|png|gif|webp)$/i.test(u))
     const isImage = !isVideo && imageUrls.length > 0
     const isCarousel = imageUrls.length > 1
-    const isScheduled = post.scheduledAt && new Date(post.scheduledAt) > new Date()
-    const scheduledUnix = isScheduled
-      ? Math.floor(new Date(post.scheduledAt!).getTime() / 1000)
-      : undefined
-
+    
+    // Instagram scheduling: We handle scheduling via our cron system, not Instagram's API
+    // Always post immediately when this adapter is called - cron will call us at the right time
+    // This avoids Instagram's whitelist restrictions for scheduled posts
+    
     const proof = this.appSecretProof()
 
     let creationId: string
@@ -111,9 +111,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
         caption: post.content,
         access_token: this.accessToken,
         ...(proof ? { appsecret_proof: proof } : {}),
-        ...(isScheduled
-          ? { published: "false", scheduled_publish_time: String(scheduledUnix) }
-          : {}),
+        // Note: Instagram scheduling handled by our cron system, not Instagram's API
       }
 
       const containerRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
@@ -123,6 +121,9 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       })
       const containerData = await containerRes.json()
       if (containerData.error) {
+        if (containerData.error.code === 3 && containerData.error.message?.includes("whitelist")) {
+          throw new Error("Instagram Business Account not properly configured. Please ensure: 1) Account is set to Business (not Personal/Creator), 2) Linked to a Facebook Page you manage, 3) Facebook Page has publishing permissions. Then reconnect your Instagram account.")
+        }
         throw new Error(`Instagram API error (carousel container): ${containerData.error.message}`)
       }
       creationId = containerData.id
@@ -134,9 +135,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
         caption: post.content,
         access_token: this.accessToken,
         ...(proof ? { appsecret_proof: proof } : {}),
-        ...(isScheduled
-          ? { published: "false", scheduled_publish_time: String(scheduledUnix) }
-          : {}),
+        // Note: Instagram scheduling handled by our cron system, not Instagram's API
       }
       const containerRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
         method: "POST",
@@ -145,6 +144,9 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       })
       const containerData = await containerRes.json()
       if (containerData.error) {
+        if (containerData.error.code === 3 && containerData.error.message?.includes("whitelist")) {
+          throw new Error("Instagram Business Account not properly configured. Please ensure: 1) Account is set to Business (not Personal/Creator), 2) Linked to a Facebook Page you manage, 3) Facebook Page has publishing permissions. Then reconnect your Instagram account.")
+        }
         throw new Error(`Instagram API error (create container): ${containerData.error.message}`)
       }
       creationId = containerData.id
@@ -165,9 +167,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
         share_to_feed: "true",
         access_token: this.accessToken,
         ...(proof ? { appsecret_proof: proof } : {}),
-        ...(isScheduled
-          ? { published: "false", scheduled_publish_time: String(scheduledUnix) }
-          : {}),
+        // Note: Instagram scheduling handled by our cron system, not Instagram's API
       }
 
       const containerRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
@@ -187,9 +187,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
         caption: post.content,
         access_token: this.accessToken,
         ...(proof ? { appsecret_proof: proof } : {}),
-        ...(isScheduled
-          ? { published: "false", scheduled_publish_time: String(scheduledUnix) }
-          : {}),
+        // Note: Instagram scheduling handled by our cron system, not Instagram's API
       }
 
       const containerRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
@@ -204,16 +202,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       creationId = containerData.id
     }
 
-    if (isScheduled) {
-      return {
-        id: `ig_scheduled_${creationId}`,
-        platform: "instagram",
-        accountId: this.accountId,
-        status: "scheduled",
-        externalId: creationId,
-      }
-    }
-
+    // Always publish immediately - cron system handles scheduling timing
     const publishRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media_publish`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

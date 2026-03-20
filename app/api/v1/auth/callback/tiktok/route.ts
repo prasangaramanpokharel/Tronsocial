@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { query } from "@/lib/db"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { redisCache } from "@/lib/upstash/upstash"
+import { checkAccountLimit } from "@/lib/featureGate"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
@@ -47,6 +48,17 @@ export async function GET(request: NextRequest) {
 
   try {
     const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/tiktok`
+
+    // Check account limit before proceeding
+    const accountLimitCheck = await checkAccountLimit(userId)
+    if (!accountLimitCheck.allowed) {
+      return NextResponse.redirect(
+        new URL(
+          `/dashboard/accounts?error=account_limit&message=${encodeURIComponent(`Your ${accountLimitCheck.planName} plan allows ${accountLimitCheck.limit} connected account${accountLimitCheck.limit === 1 ? '' : 's'}. You currently have ${accountLimitCheck.used} account${accountLimitCheck.used === 1 ? '' : 's'} connected.`)}&planName=${accountLimitCheck.planName}&limit=${accountLimitCheck.limit}&used=${accountLimitCheck.used}`,
+          appUrl
+        )
+      )
+    }
 
     const tokenRes = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
       method: "POST",
