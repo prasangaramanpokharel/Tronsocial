@@ -3,6 +3,7 @@ import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Commen
 import { createHmac } from "crypto"
 import { readFile } from "fs/promises"
 import { join } from "path"
+import { fetchMediaBuffer, getFilenameFromUrl, isVideoUrl } from "@/utils/media"
 
 const GRAPH_API_VERSION = "v18.0"
 const GRAPH_API_BASE = `https://graph.facebook.com/${GRAPH_API_VERSION}`
@@ -87,13 +88,12 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       let data: { id?: string; error?: { code?: number; message?: string } }
 
       if (isVideo) {
-        const filename = firstMedia.split("/").pop()!
-        const filePath = join(process.cwd(), "public", "uploads", filename)
-        const videoBuffer = await readFile(filePath)
+        const videoBuffer = await fetchMediaBuffer(firstMedia)
+        const filename = getFilenameFromUrl(firstMedia)
         const videoBlob = new Blob([videoBuffer])
 
         const form = new FormData()
-        form.append("source", videoBlob, "video.mp4")
+        form.append("source", videoBlob, filename)
         form.append("description", post.content)
         form.append("access_token", this.accessToken)
         form.append("appsecret_proof", this.appSecretProof)
@@ -112,9 +112,8 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       } else if (imageUrls.length > 1) {
         const photoIds: string[] = await Promise.all(
           imageUrls.map(async (imgUrl) => {
-            const filename = imgUrl.split("/").pop()!
-            const filePath = join(process.cwd(), "public", "uploads", filename)
-            const imgBuffer = await readFile(filePath)
+            const imgBuffer = await fetchMediaBuffer(imgUrl)
+            const filename = getFilenameFromUrl(imgUrl)
             const imgBlob = new Blob([imgBuffer])
 
             const form = new FormData()
@@ -153,9 +152,8 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         if (data.error) throwFbError(data.error)
 
       } else if (imageUrls.length === 1) {
-        const filename = imageUrls[0].split("/").pop()!
-        const filePath = join(process.cwd(), "public", "uploads", filename)
-        const imgBuffer = await readFile(filePath)
+        const imgBuffer = await fetchMediaBuffer(imageUrls[0])
+        const filename = getFilenameFromUrl(imageUrls[0])
         const imgBlob = new Blob([imgBuffer])
 
         const form = new FormData()
