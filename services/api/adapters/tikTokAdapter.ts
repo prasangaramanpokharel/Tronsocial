@@ -96,12 +96,32 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
 
   private async fetchMediaBuffer(url: string): Promise<{ buffer: Buffer; mimeType: string; size: number }> {
     const res = await fetch(resolveUrl(url))
-    if (!res.ok) throw new Error(`Failed to fetch media: ${res.status}`)
+    
+    if (!res.ok) {
+      throw new Error(`Failed to fetch video URL (${res.status}): ${url}`)
+    }
+    
+    const contentType = res.headers.get("content-type") || ""
+    
+    // If URL returned HTML, it's a redirect/error page — not a video
+    if (contentType.includes("text/html")) {
+      throw new Error(
+        `Video URL returned HTML instead of video. URL may be expired, behind auth, or wrong. URL: ${url}`
+      )
+    }
     
     const arrayBuffer = await res.arrayBuffer()
     const buffer = Buffer.from(arrayBuffer)
-    const contentType = res.headers.get("content-type") || "video/mp4"
-    const mimeType = contentType.split(";")[0].trim()
+    
+    // Check if buffer is too small (likely an error page)
+    if (buffer.length < 10_000) {
+      throw new Error(
+        `Video buffer too small (${buffer.length} bytes) — likely not a real video file`
+      )
+    }
+    
+    const validMimeTypes = ["video/mp4", "video/quicktime", "video/webm", "video/x-msvideo", "video/mpeg"]
+    let mimeType = validMimeTypes.find((m) => contentType.includes(m)) || "video/mp4"
     
     // Validate TikTok supported video formats
     const supportedVideoTypes = [
@@ -117,8 +137,10 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     if (isVideoUrl(url) && !supportedVideoTypes.includes(mimeType)) {
       console.warn(`TikTok: Potentially unsupported video format: ${mimeType}, converting to video/mp4`)
       // Force MP4 for better compatibility
-      return { buffer, mimeType: "video/mp4", size: buffer.byteLength }
+      mimeType = "video/mp4"
     }
+    
+    console.log(`TikTok: Successfully fetched video - size: ${buffer.length}, contentType: ${contentType}, mimeType: ${mimeType}`)
     
     return { buffer, mimeType, size: buffer.byteLength }
   }
@@ -205,6 +227,67 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
   }
 
   private async scheduleVideoPost(post: PostData, videoUrl: string): Promise<PostResponse> {
+    console.log(`TikTok: Starting video post - URL: ${videoUrl}`)
+    
+    // First, try the PULL_FROM_URL method (recommended)
+    try {
+      return await this.scheduleVideoPostPullFromUrl(post, videoUrl)
+    } catch (pullError) {
+      console.warn(`TikTok: PULL_FROM_URL failed, falling back to chunked upload:`, pullError)
+      
+      // Fallback to chunked upload method
+      return await this.scheduleVideoPostChunkedUpload(post, videoUrl)
+    }
+  }
+
+  private async scheduleVideoPostPullFromUrl(post: PostData, videoUrl: string): Promise<PostResponse> {
+    const creatorInfo = await this.queryCreatorInfo()
+    const privacyLevel = creatorInfo.privacy_level_options?.[0] ?? "SELF_ONLY"
+
+    const initRes = await fetch(`${TIKTOK_API_BASE}/post/publish/video/init/`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.accessToken}`,
+        "Content-Type": "application/json; charset=UTF-8",
+      },
+      body: JSON.stringify({
+        post_info: {
+          title: (post.content || "").slice(0, 150),
+          privacy_level: privacyLevel,
+          disable_duet: creatorInfo.duet_disabled ?? false,
+          disable_comment: creatorInfo.comment_disabled ?? false,
+          disable_stitch: creatorInfo.stitch_disabled ?? false,
+          video_cover_timestamp_ms: 1000,
+        },
+        source_info: {
+          source: "PULL_FROM_URL",    // TikTok pulls from your URL directly
+          video_url: resolveUrl(videoUrl),
+        },
+      }),
+    })
+
+    const initData = await initRes.json()
+    if (initData.error && initData.error.code !== "ok") {
+      throw new Error(initData.error.message || "PULL_FROM_URL init failed")
+    }
+
+    const publishId = initData.data?.publish_id
+    if (!publishId) {
+      throw new Error("TikTok did not return publish_id for PULL_FROM_URL")
+    }
+
+    console.log(`TikTok: PULL_FROM_URL method succeeded with publish_id: ${publishId}`)
+
+    return {
+      id: publishId,
+      platform: "tiktok" as const,
+      accountId: this.accountId,
+      status: "published",
+      externalId: publishId,
+    }
+  }
+
+  private async scheduleVideoPostChunkedUpload(post: PostData, videoUrl: string): Promise<PostResponse> {
     const { buffer, mimeType, size } = await this.fetchMediaBuffer(videoUrl)
     const { chunkSize, totalChunkCount } = calcChunkPlan(size)
 
