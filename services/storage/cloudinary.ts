@@ -175,8 +175,11 @@ export function generateSignedUrl(
   userId: string,
   expirationMinutes: number = 60
 ): string {
+  // Special case: payment QR codes should be accessible to all authenticated users
+  const isPaymentQR = cloudinaryId.includes('/admin/') && cloudinaryId.includes('/payment')
+  
   // Validate user can access this resource
-  if (!validateUserAccess(userId, cloudinaryId)) {
+  if (!isPaymentQR && !validateUserAccess(userId, cloudinaryId)) {
     throw new Error('Access denied: Invalid user permissions')
   }
 

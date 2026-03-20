@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
         'admin', // Use admin as userId for payment method QR codes
         'payment_qr'
       )
-      qrPath = uploadResult.accessUrl // Use our secure API endpoint
+      qrPath = uploadResult.secureUrl // Use direct Cloudinary URL for consistency
     } catch (error) {
       return NextResponse.json({ 
         message: `QR upload failed: ${error instanceof Error ? error.message : 'Unknown error'}` 

@@ -138,4 +138,5 @@ export interface UserPlanResponse {
     postsThisMonth: number
     scheduledPosts: number
   }
+  expiresAt?: string | null
 }

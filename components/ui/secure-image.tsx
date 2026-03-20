@@ -14,9 +14,10 @@ interface SecureImageProps {
 }
 
 /**
- * SecureImage component that handles both legacy local uploads and secure Cloudinary URLs
- * For Cloudinary URLs, it fetches the optimized URL and displays the image
- * For legacy uploads, it displays them directly
+ * SecureImage component that handles API URLs, direct Cloudinary URLs, and legacy uploads
+ * - API URLs (/api/v1/media/secure/): fetches signed URL from backend
+ * - Direct Cloudinary URLs: uses them directly with unoptimized loading
+ * - Legacy uploads: displays them directly
  */
 export function SecureImage({ 
   src, 
@@ -29,6 +30,7 @@ export function SecureImage({
   const [imageSrc, setImageSrc] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
+  const [isDirectCloudinary, setIsDirectCloudinary] = useState(false)
 
   useEffect(() => {
     if (!src) {
@@ -36,7 +38,10 @@ export function SecureImage({
       return
     }
 
-    // If it's a Cloudinary secure URL, fetch the signed URL
+    // Check if it's a direct Cloudinary URL
+    const isCloudinaryUrl = src.includes('res.cloudinary.com')
+    
+    // If it's an API secure URL, fetch the signed URL
     if (src.includes('/api/v1/media/secure/')) {
       fetch(`${src}?download=true&json=true`, { 
         credentials: 'include',
@@ -49,6 +54,7 @@ export function SecureImage({
           const data = await response.json()
           if (data.url) {
             setImageSrc(data.url)
+            setIsDirectCloudinary(data.url.includes('res.cloudinary.com'))
           } else {
             throw new Error('No URL in response')
           }
@@ -62,12 +68,9 @@ export function SecureImage({
             .then(async (response) => {
               if (response.ok) {
                 const data = await response.json()
-                // Try to use the optimized URL, but remove any problematic transformations
                 if (data.url) {
-                  // Simple approach: use the cloudinary ID to construct a basic URL
-                  const cloudinaryId = data.cloudinaryId
-                  const basicUrl = `https://res.cloudinary.com/dn2ycbmrc/image/upload/${cloudinaryId}`
-                  setImageSrc(basicUrl)
+                  setImageSrc(data.url)
+                  setIsDirectCloudinary(data.url.includes('res.cloudinary.com'))
                 } else {
                   setError(true)
                 }
@@ -81,8 +84,9 @@ export function SecureImage({
           setLoading(false)
         })
     } else {
-      // For legacy local uploads or direct URLs, use them directly
+      // For direct Cloudinary URLs or legacy uploads, use them directly
       setImageSrc(src)
+      setIsDirectCloudinary(isCloudinaryUrl)
       setLoading(false)
     }
   }, [src])
@@ -125,6 +129,7 @@ export function SecureImage({
       height={height}
       className={className}
       onError={() => setError(true)}
+      unoptimized={isDirectCloudinary}
     />
   )
 }

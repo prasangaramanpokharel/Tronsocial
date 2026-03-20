@@ -63,9 +63,22 @@ export async function PATCH(
 
   if (qrFile && qrFile.size > 0) {
     // Delete old QR if it exists and is a Cloudinary URL
-    if (qrPath && qrPath.includes('/api/v1/media/secure/')) {
+    if (qrPath && (qrPath.includes('/api/v1/media/secure/') || qrPath.includes('res.cloudinary.com'))) {
       try {
-        const cloudinaryId = decodeURIComponent(qrPath.split('/api/v1/media/secure/')[1])
+        let cloudinaryId: string
+        if (qrPath.includes('/api/v1/media/secure/')) {
+          // API URL format
+          cloudinaryId = decodeURIComponent(qrPath.split('/api/v1/media/secure/')[1])
+        } else {
+          // Direct Cloudinary URL format - extract public_id from URL
+          const matches = qrPath.match(/\/([^\/]+)\/([^\/\.]+)/)
+          if (matches) {
+            cloudinaryId = `admin/payment_qr/${matches[2]}`
+          } else {
+            throw new Error('Could not extract Cloudinary public_id from URL')
+          }
+        }
+        
         if (validateUserAccess('admin', cloudinaryId)) {
           await deleteFromCloudinary(cloudinaryId, 'admin')
         }
@@ -84,7 +97,7 @@ export async function PATCH(
         'admin',
         'payment_qr'
       )
-      qrPath = uploadResult.accessUrl
+      qrPath = uploadResult.secureUrl // Use direct Cloudinary URL for consistency
     } catch (error) {
       return NextResponse.json({ 
         message: `QR upload failed: ${error instanceof Error ? error.message : 'Unknown error'}` 
@@ -138,9 +151,22 @@ export async function DELETE(
   )
   
   // Delete QR if it exists and is a Cloudinary URL
-  if (existing?.qr_path && existing.qr_path.includes('/api/v1/media/secure/')) {
+  if (existing?.qr_path && (existing.qr_path.includes('/api/v1/media/secure/') || existing.qr_path.includes('res.cloudinary.com'))) {
     try {
-      const cloudinaryId = decodeURIComponent(existing.qr_path.split('/api/v1/media/secure/')[1])
+      let cloudinaryId: string
+      if (existing.qr_path.includes('/api/v1/media/secure/')) {
+        // API URL format
+        cloudinaryId = decodeURIComponent(existing.qr_path.split('/api/v1/media/secure/')[1])
+      } else {
+        // Direct Cloudinary URL format - extract public_id from URL
+        const matches = existing.qr_path.match(/\/([^\/]+)\/([^\/\.]+)/)
+        if (matches) {
+          cloudinaryId = `admin/payment_qr/${matches[2]}`
+        } else {
+          throw new Error('Could not extract Cloudinary public_id from URL')
+        }
+      }
+      
       if (validateUserAccess('admin', cloudinaryId)) {
         await deleteFromCloudinary(cloudinaryId, 'admin')
       }

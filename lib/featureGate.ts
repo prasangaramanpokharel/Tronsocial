@@ -14,18 +14,36 @@ interface UserPlanData {
   features: string[]
 }
 
-async function resolveUserPlan(userId: string): Promise<UserPlanData> {
-  const enrolled = await queryOne<PlanRow>(
+async function resolveUserPlan(userId: string): Promise<UserPlanData & { expiresAt?: string | null }> {
+  // Check for active subscriptions that haven't expired
+  const enrolled = await queryOne<PlanRow & { expires_at?: string | null }>(
     `SELECT s.id, s.name, s.price,
             s.post_limit AS "postLimit",
             s.scheduled_limit AS "scheduledLimit",
-            s.account_limit AS "accountLimit"
+            s.account_limit AS "accountLimit",
+            se.expires_at
      FROM subscription_enrollments se
      JOIN subscriptions s ON s.id = se.subscription_id
-     WHERE se.user_id = $1 AND se.is_active = TRUE
+     WHERE se.user_id = $1 
+       AND se.is_active = TRUE 
+       AND (se.expires_at IS NULL OR se.expires_at > NOW())
+     ORDER BY se.enrolled_at DESC
      LIMIT 1`,
     [userId]
   )
+
+  // If user has an expired subscription, deactivate it automatically
+  if (!enrolled) {
+    await query(
+      `UPDATE subscription_enrollments 
+       SET is_active = FALSE, updated_at = NOW()
+       WHERE user_id = $1 
+         AND is_active = TRUE 
+         AND expires_at IS NOT NULL 
+         AND expires_at <= NOW()`,
+      [userId]
+    )
+  }
 
   const plan =
     enrolled ??
@@ -64,10 +82,11 @@ async function resolveUserPlan(userId: string): Promise<UserPlanData> {
   return {
     plan,
     features: featureRows.map((r) => r.endpoint),
+    expiresAt: enrolled?.expires_at || null,
   }
 }
 
-export async function getUserPlan(userId: string): Promise<UserPlanData> {
+export async function getUserPlan(userId: string): Promise<UserPlanData & { expiresAt?: string | null }> {
   return resolveUserPlan(userId)
 }
 

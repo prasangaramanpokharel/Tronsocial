@@ -51,7 +51,7 @@ const PLANS = [
 export default function SettingsPage() {
   const { user, refreshUser, avatarVersion } = useAuth()
   const { accounts } = useAccounts()
-  const { plan, usage, isLoading: planLoading, refresh: refreshPlan } = usePlan()
+  const { plan, usage, expiresAt, isLoading: planLoading, refresh: refreshPlan } = usePlan()
 
   const [name, setName] = useState("")
   const [savingProfile, setSavingProfile] = useState(false)
@@ -174,6 +174,10 @@ export default function SettingsPage() {
   const scheduledUsed = usage?.scheduledPosts ?? 0
   const usagePct = postLimit > 0 ? Math.min(100, Math.round((postsUsed / postLimit) * 100)) : 0
 
+  // Calculate days left on subscription
+  const daysLeft = expiresAt ? Math.max(0, Math.ceil((new Date(expiresAt).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24))) : null
+  const isPaidPlan = planName !== "Free"
+
   const initials = user?.name
     ? user.name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)
     : "?"
@@ -201,7 +205,7 @@ export default function SettingsPage() {
                 <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden ring-2 ring-border">
                   {user?.avatarUrl ? (
                     <SecureImage 
-                      src={`${user.avatarUrl}?v=${avatarVersion}`}
+                       src={user.avatarUrl.includes('?') ? `${user.avatarUrl}&v=${avatarVersion}` : `${user.avatarUrl}?v=${avatarVersion}`}
                       alt={user.name} 
                       width={64} 
                       height={64} 
@@ -344,6 +348,35 @@ export default function SettingsPage() {
                       />
                     </div>
                   </div>
+
+                  {isPaidPlan && daysLeft !== null && (
+                    <div>
+                      <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
+                        <span className="font-medium text-foreground">Subscription expires</span>
+                        <span className={`font-medium ${daysLeft <= 7 ? 'text-destructive' : daysLeft <= 14 ? 'text-orange-500' : 'text-foreground'}`}>
+                          {daysLeft > 0 ? `${daysLeft} days left` : 'Expired'}
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-muted overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all ${
+                            daysLeft <= 7 ? "bg-destructive" : daysLeft <= 14 ? "bg-orange-500" : "bg-primary"
+                          }`}
+                          style={{ width: `${Math.max(5, Math.min(100, (daysLeft / 30) * 100))}%` }}
+                        />
+                      </div>
+                      {daysLeft <= 7 && daysLeft > 0 && (
+                        <p className="text-xs text-destructive mt-1">
+                          Your subscription expires soon. Renew to keep your features.
+                        </p>
+                      )}
+                      {daysLeft === 0 && (
+                        <p className="text-xs text-destructive mt-1">
+                          Your subscription has expired. You&apos;ve been moved to the Free plan.
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-4 py-3">

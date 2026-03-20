@@ -72,6 +72,18 @@ const nextConfig = {
       },
       {
         protocol: "https",
+        hostname: "**.localto.net",
+      },
+      {
+        protocol: "https",
+        hostname: "tronsocial.vercel.app",
+      },
+      {
+        protocol: "https",
+        hostname: "smmassistant.com",
+      },
+      {
+        protocol: "https",
         hostname: "**.tiktokcdn.com",
       },
       {

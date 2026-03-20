@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
     const message = err instanceof Error ? err.message : "Failed to load plan"
     return NextResponse.json({ message }, { status: 500 })
   }
-  const { plan, features } = planData
+  const { plan, features, expiresAt } = planData
 
   return NextResponse.json({
     plan: {
@@ -31,5 +31,6 @@ export async function GET(request: NextRequest) {
     },
     features,
     usage,
+    expiresAt,
   })
 }

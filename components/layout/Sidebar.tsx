@@ -94,7 +94,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   const profileAvatar = rawAvatar === "/images/default-avatar.svg" 
     ? rawAvatar 
-    : `${rawAvatar}?v=${avatarVersion}`
+    : rawAvatar.includes('?') 
+      ? `${rawAvatar}&v=${avatarVersion}` 
+      : `${rawAvatar}?v=${avatarVersion}`
 
   const initials = user?.name
     ? user.name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)

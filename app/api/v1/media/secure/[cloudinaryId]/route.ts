@@ -22,7 +22,10 @@ export async function GET(
     const decodedId = decodeURIComponent(cloudinaryId)
 
     // Validate user can access this resource
-    if (!validateUserAccess(payload.sub, decodedId)) {
+    // Special case: payment QR codes (uploaded by admin) should be accessible to all authenticated users
+    const isPaymentQR = decodedId.includes('/admin/') && decodedId.includes('/payment')
+    
+    if (!isPaymentQR && !validateUserAccess(payload.sub, decodedId)) {
       return NextResponse.json({ 
         message: "Access denied: You don't have permission to access this resource" 
       }, { status: 403 })

@@ -37,9 +37,22 @@ export async function POST(request: NextRequest) {
   if (!user) return NextResponse.json({ message: "User not found" }, { status: 404 })
 
   // Delete old avatar if it exists and is a Cloudinary URL
-  if (user.avatar_url && user.avatar_url.includes('/api/v1/media/secure/')) {
+  if (user.avatar_url && (user.avatar_url.includes('/api/v1/media/secure/') || user.avatar_url.includes('res.cloudinary.com'))) {
     try {
-      const cloudinaryId = decodeURIComponent(user.avatar_url.split('/api/v1/media/secure/')[1])
+      let cloudinaryId: string
+      if (user.avatar_url.includes('/api/v1/media/secure/')) {
+        // Old format: API URL
+        cloudinaryId = decodeURIComponent(user.avatar_url.split('/api/v1/media/secure/')[1])
+      } else {
+        // New format: Direct Cloudinary URL - extract public_id
+        const matches = user.avatar_url.match(/\/([^\/]+)\/([^\/\.]+)/)
+        if (matches) {
+          cloudinaryId = matches[2]
+        } else {
+          throw new Error('Unable to extract Cloudinary public_id')
+        }
+      }
+      
       if (validateUserAccess(user.id, cloudinaryId)) {
         await deleteFromCloudinary(cloudinaryId, user.id)
       }
@@ -58,7 +71,8 @@ export async function POST(request: NextRequest) {
       user.id,
       'avatar'
     )
-    const avatarUrl = uploadResult.accessUrl
+    // Use direct Cloudinary URL for avatars to avoid Next.js Image optimization issues
+    const avatarUrl = uploadResult.secureUrl
 
     await query(
       "UPDATE users SET avatar_url = $1, updated_at = NOW() WHERE id = $2",
