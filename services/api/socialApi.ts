@@ -67,7 +67,7 @@ export async function refreshAccessToken(accountId: string): Promise<{
 }
 
 export async function publishPost(postData: PostData): Promise<PostResponse[]> {
-  const response = await fetch("/api/posts/publish", {
+  const response = await fetch("/api/v1/posts/publish", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
@@ -90,7 +90,7 @@ export async function uploadMedia(file: File, accountId?: string): Promise<{
   const formData = new FormData()
   formData.append("file", file)
   if (accountId) formData.append("accountId", accountId)
-  const response = await fetch("/api/media/upload", {
+  const response = await fetch("/api/v1/media/upload", {
     method: "POST",
     credentials: "include",
     body: formData,
@@ -126,7 +126,7 @@ export function uploadMediaWithProgress(
       }
     })
     xhr.addEventListener("error", () => reject(new Error("Network error during upload")))
-    xhr.open("POST", "/api/media/upload")
+    xhr.open("POST", "/api/v1/media/upload")
     xhr.send(formData)
   })
 }
