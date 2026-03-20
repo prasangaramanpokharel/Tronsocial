@@ -296,7 +296,9 @@ export default function AdminPaymentMethodsPage() {
     setLoading(true)
     setError(null)
     try {
-      const r = await fetch("/api/v1/admin/payment-methods")
+      const r = await fetch("/api/v1/admin/payment-methods", {
+        credentials: "include"
+      })
       if (!r.ok) throw new Error("Failed to load")
       setMethods(await r.json())
     } catch {
@@ -331,6 +333,7 @@ export default function AdminPaymentMethodsPage() {
       const r = await fetch(url, {
         method: isEdit ? "PATCH" : "POST",
         body: buildFormData(form),
+        credentials: "include"
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
@@ -352,6 +355,7 @@ export default function AdminPaymentMethodsPage() {
     try {
       const r = await fetch(`/api/v1/admin/payment-methods/${deleteTarget.id}`, {
         method: "DELETE",
+        credentials: "include"
       })
       if (!r.ok) throw new Error("Failed to delete")
       setDeleteTarget(null)
@@ -371,6 +375,7 @@ export default function AdminPaymentMethodsPage() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: next }),
+        credentials: "include"
       })
       if (!r.ok) throw new Error()
       setMethods((prev) => prev.map((x) => x.id === m.id ? { ...x, status: next } : x))
