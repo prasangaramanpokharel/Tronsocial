@@ -1,21 +1,28 @@
-import { readFile } from "fs/promises"
-import { join } from "path"
 
 /**
- * Fetch media buffer from URL (supports both local uploads and Cloudinary URLs)
+ * Fetch media buffer from URL (supports both Cloudinary URLs and legacy local uploads)
  */
 export async function fetchMediaBuffer(mediaUrl: string): Promise<ArrayBuffer> {
   try {
-    // Check if it's a local upload URL
-    if (mediaUrl.includes('/api/v1/uploads/')) {
-      // Extract filename from local upload URL
-      const filename = mediaUrl.split('/').pop()!
-      const filePath = join(process.cwd(), "public", "uploads", filename)
-      const buffer = await readFile(filePath)
-      return buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength)
+    // Check if it's our secure media API URL
+    if (mediaUrl.includes('/api/v1/media/secure/')) {
+      const response = await fetch(mediaUrl)
+      if (!response.ok) {
+        throw new Error(`Failed to fetch secure media: ${response.statusText}`)
+      }
+      return await response.arrayBuffer()
     }
     
-    // Check if it's a Cloudinary URL or external URL
+    // Check if it's a legacy upload URL (for backwards compatibility)
+    if (mediaUrl.includes('/api/v1/uploads/')) {
+      const response = await fetch(mediaUrl)
+      if (!response.ok) {
+        throw new Error(`Failed to fetch legacy upload: ${response.statusText}`)
+      }
+      return await response.arrayBuffer()
+    }
+    
+    // Check if it's a Cloudinary URL or any other external URL
     if (mediaUrl.startsWith('http')) {
       const response = await fetch(mediaUrl)
       if (!response.ok) {
@@ -24,14 +31,15 @@ export async function fetchMediaBuffer(mediaUrl: string): Promise<ArrayBuffer> {
       return await response.arrayBuffer()
     }
     
-    // Assume it's a relative path to local uploads
-    const filePath = join(process.cwd(), "public", "uploads", mediaUrl)
-    const buffer = await readFile(filePath)
-    return buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength)
+    // For any other case, try to fetch as URL
+    const response = await fetch(mediaUrl)
+    if (!response.ok) {
+      throw new Error(`Failed to fetch media: ${response.statusText}`)
+    }
+    return await response.arrayBuffer()
   } catch (error) {
     throw new Error(`Failed to fetch media from ${mediaUrl}: ${error instanceof Error ? error.message : 'Unknown error'}`)
   }
-}
 
 /**
  * Get filename from URL for form data

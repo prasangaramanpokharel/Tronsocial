@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
-import { writeFile, mkdir } from "fs/promises"
-import path from "path"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
+import { uploadToCloudinary } from "@/services/storage/cloudinary"
 
 async function requireUser(request: NextRequest) {
   const token = getTokenFromRequest(request)
@@ -29,12 +28,20 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: "File must be under 5MB" }, { status: 400 })
   }
 
-  const ext = file.name.split(".").pop() ?? "jpg"
-  const filename = `pay_${user.sub}_${Date.now()}.${ext}`
-  const dir = path.join(process.cwd(), "public", "uploads", "payments")
-
-  await mkdir(dir, { recursive: true })
-  await writeFile(path.join(dir, filename), Buffer.from(await file.arrayBuffer()))
-
-  return NextResponse.json({ url: `/uploads/payments/${filename}` }, { status: 201 })
+  try {
+    const buffer = Buffer.from(await file.arrayBuffer())
+    const uploadResult = await uploadToCloudinary(
+      buffer,
+      file.type,
+      file.name,
+      user.sub,
+      'payment_screenshot'
+    )
+    
+    return NextResponse.json({ url: uploadResult.accessUrl }, { status: 201 })
+  } catch (error) {
+    return NextResponse.json({ 
+      message: `Payment screenshot upload failed: ${error instanceof Error ? error.message : 'Unknown error'}` 
+    }, { status: 500 })
+  }
 }

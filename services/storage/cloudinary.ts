@@ -132,9 +132,13 @@ export async function uploadToCloudinary(
           fetch_format: 'auto',
         },
         (error, result) => {
-          if (error) reject(error)
-          else if (result) resolve(result as CloudinaryUploadResult)
-          else reject(new Error('No result from Cloudinary'))
+          if (error) {
+            reject(error)
+          } else if (result) {
+            resolve(result as CloudinaryUploadResult)
+          } else {
+            reject(new Error('No result from Cloudinary'))
+          }
         }
       ).end(buffer)
     })
