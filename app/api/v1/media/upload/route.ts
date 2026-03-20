@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL
     if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is not configured")
-    const url = `${appUrl}/uploads/${filename}`
+    const url = `${appUrl}/api/v1/uploads/${filename}`
     const mediaId = `media_${timestamp}`
 
     return NextResponse.json({
