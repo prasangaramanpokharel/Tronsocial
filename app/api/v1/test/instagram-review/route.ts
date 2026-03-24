@@ -32,12 +32,21 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json()
-  const { accessToken, igUserId } = body
+  let { accessToken, igUserId } = body
 
   if (!accessToken || !igUserId) {
     return NextResponse.json({
       error: "Missing required parameters: accessToken and igUserId"
     }, { status: 400 })
+  }
+
+  // Auto-detect if the values are swapped (common mistake)
+  // Access tokens are long (100+ chars), Instagram User IDs are shorter numbers
+  if (accessToken.length < 20 && igUserId.length > 50) {
+    // Values are likely swapped - fix them
+    const temp = accessToken
+    accessToken = igUserId
+    igUserId = temp
   }
 
   // Validate Facebook App Secret is configured
@@ -200,7 +209,11 @@ export async function POST(request: NextRequest) {
     message: "Instagram Business API tests completed for Facebook App Review",
     timestamp: new Date().toISOString(),
     userId: payload.sub,
-    igUserId,
+    testConfig: {
+      igUserId: igUserId,
+      accessTokenLength: accessToken.length,
+      accessTokenPreview: `${accessToken.substring(0, 10)}...${accessToken.slice(-10)}`
+    },
     tests,
     summary: {
       total,
