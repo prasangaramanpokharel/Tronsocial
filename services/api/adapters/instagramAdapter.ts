@@ -417,7 +417,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
 
     const res = await fetch(
       `${GRAPH_API_BASE}/${postId}/comments` +
-      `?fields=id,username,text,timestamp,replies{id,username,text,timestamp}` +
+      `?fields=id,username,text,timestamp,from{id,username,profile_picture_url},replies{id,username,text,timestamp,from{id,username,profile_picture_url}}` +
       `&${this.authParams()}`
     )
     const data = await res.json()
@@ -425,13 +425,18 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
 
     const comments: Comment[] = []
     for (const c of data.data || []) {
+      // Try to get profile picture from the 'from' field or generate a default one
+      const username = c.username || c.from?.username || "Unknown"
+      const authorAvatar = c.from?.profile_picture_url || 
+        (username !== "Unknown" ? `https://ui-avatars.com/api/?name=${encodeURIComponent(username)}&background=E1306C&color=fff&size=80` : undefined)
+      
       comments.push({
         id: c.id,
         accountId: this.accountId,
         platform: "instagram",
         postId,
-        author: c.username || "Unknown",
-        authorAvatar: undefined,
+        author: username,
+        authorAvatar,
         content: c.text,
         timestamp: new Date(c.timestamp),
         isRead: false,

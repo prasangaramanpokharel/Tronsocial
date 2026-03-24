@@ -43,10 +43,18 @@ export async function GET(request: NextRequest) {
   }
 
   const allComments: Comment[] = []
+  let debugInfo = {
+    accountsProcessed: 0,
+    instagramAccountsProcessed: 0,
+    totalPostsChecked: 0,
+    errors: [] as string[]
+  }
 
   await Promise.all(
     accounts.map(async (account) => {
       try {
+        debugInfo.accountsProcessed++
+        
         const adapter = AdapterFactory.getAdapter(
           account.platform as Platform,
           account.access_token,
@@ -57,18 +65,27 @@ export async function GET(request: NextRequest) {
         const dbPostIds = postIdsByAccount[account.account_id] || []
 
         if (account.platform === "instagram") {
+          debugInfo.instagramAccountsProcessed++
           const igAdapter = adapter as import("@/services/api/adapters/instagramAdapter").InstagramAdapter
-          const comments = await igAdapter.fetchAllComments(dbPostIds).catch(() => [] as Comment[])
-          // Add post content to comments
-          const enrichedComments = comments.map(comment => {
-            const postInfo = postContentMap[comment.postId]
-            return {
-              ...comment,
-              postContent: postInfo?.content || '',
-              postDbId: postInfo?.id || null
-            }
-          })
-          allComments.push(...enrichedComments)
+          
+          try {
+            const comments = await igAdapter.fetchAllComments(dbPostIds)
+            debugInfo.totalPostsChecked += dbPostIds.length
+            
+            // Add post content to comments
+            const enrichedComments = comments.map(comment => {
+              const postInfo = postContentMap[comment.postId]
+              return {
+                ...comment,
+                postContent: postInfo?.content || '',
+                postDbId: postInfo?.id || null
+              }
+            })
+            allComments.push(...enrichedComments)
+          } catch (error) {
+            const errorMsg = error instanceof Error ? error.message : 'Unknown error'
+            debugInfo.errors.push(`Instagram account ${account.account_id}: ${errorMsg}`)
+          }
         } else {
           const commentResults = await Promise.all(
             dbPostIds.map((postId) =>
@@ -82,14 +99,20 @@ export async function GET(request: NextRequest) {
                 .catch(() => [] as Comment[])
             )
           )
+          debugInfo.totalPostsChecked += dbPostIds.length
           for (const batch of commentResults) allComments.push(...batch)
         }
-      } catch {
+      } catch (error) {
+        const errorMsg = error instanceof Error ? error.message : 'Unknown error'
+        debugInfo.errors.push(`Account ${account.account_id}: ${errorMsg}`)
       }
     })
   )
 
   allComments.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
 
-  return NextResponse.json({ comments: allComments })
+  return NextResponse.json({ 
+    comments: allComments,
+    debug: process.env.NODE_ENV === 'development' ? debugInfo : undefined
+  })
 }

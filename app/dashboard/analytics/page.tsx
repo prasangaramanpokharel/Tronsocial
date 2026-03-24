@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/chart"
 import { formatCompactNumber, formatPercentage } from "@/utils/formatting"
 import { PlatformIcon } from "@/components/icons/platform-icons"
+import { InstagramAnalytics } from "@/components/analytics/InstagramAnalytics"
 import { useAccounts } from "@/contexts/accountsContext"
 
 interface AnalyticsMetrics {
@@ -348,6 +349,29 @@ export default function AnalyticsPage() {
               </Card>
             ))}
       </div>
+
+      {/* Instagram-specific analytics when Instagram is selected */}
+      {platformFilter === "instagram" && !metricsLoading && (
+        <div className="space-y-6">
+          {accounts.filter(a => a.platform === "instagram").map((instagramAccount) => (
+            <div key={instagramAccount.accountId}>
+              <div className="flex items-center gap-2 mb-4">
+                <div className="h-8 w-8 rounded-lg bg-pink-500/10 flex items-center justify-center">
+                  <PlatformIcon platform="instagram" size={18} />
+                </div>
+                <div>
+                  <h2 className="text-lg font-semibold">Instagram Analytics</h2>
+                  <p className="text-sm text-muted-foreground">@{instagramAccount.username}</p>
+                </div>
+              </div>
+              <InstagramAnalytics 
+                accountId={instagramAccount.accountId}
+                dateRange={timeRange === "1d" ? "7d" : timeRange} // Convert 1d to 7d for better Instagram insights
+              />
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">

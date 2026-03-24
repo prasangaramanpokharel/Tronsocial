@@ -687,6 +687,14 @@ export default function DMPage() {
             </div>
 
             <div className="lg:col-span-2 flex flex-col overflow-hidden">
+              {/* Debug info */}
+              {process.env.NODE_ENV === 'development' && (
+                <div className="fixed top-4 right-4 bg-black text-white p-2 text-xs z-50 rounded">
+                  selectedMessage: {selectedMessage ? selectedMessage.id : 'null'}<br />
+                  bulkMode: {bulkMode ? 'true' : 'false'}<br />
+                  should show: {selectedMessage && !bulkMode ? 'YES' : 'NO'}
+                </div>
+              )}
               {selectedMessage && !bulkMode ? (
                 <>
                   <div className="flex items-center gap-3 px-5 py-3 border-b bg-muted/30 shrink-0">
