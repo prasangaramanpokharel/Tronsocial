@@ -171,6 +171,7 @@ export default function DMPage() {
   }, [accountsLoading, connectedAccounts, selectedAccount])
 
   useEffect(() => {
+    console.log('DM: selectedMessage changed:', selectedMessage?.id || 'null')
     if (selectedMessage) fetchThread(selectedMessage)
   }, [selectedMessage, fetchThread])
 
@@ -628,9 +629,11 @@ export default function DMPage() {
                       <div
                         key={msg.id}
                         onClick={() => {
+                          console.log('DM: Clicking message', msg.id, 'bulk mode:', bulkMode)
                           if (bulkMode) {
                             toggleSelect(msg.id)
                           } else {
+                            console.log('DM: Setting selected message to', msg.id)
                             setSelectedMessage(msg)
                             setReplyError(null)
                             setReplySuccess(false)
@@ -687,15 +690,7 @@ export default function DMPage() {
             </div>
 
             <div className="lg:col-span-2 flex flex-col overflow-hidden">
-              {/* Debug info */}
-              {process.env.NODE_ENV === 'development' && (
-                <div className="fixed top-4 right-4 bg-black text-white p-2 text-xs z-50 rounded">
-                  selectedMessage: {selectedMessage ? selectedMessage.id : 'null'}<br />
-                  bulkMode: {bulkMode ? 'true' : 'false'}<br />
-                  should show: {selectedMessage && !bulkMode ? 'YES' : 'NO'}
-                </div>
-              )}
-              {selectedMessage && !bulkMode ? (
+              {!bulkMode && selectedMessage ? (
                 <>
                   <div className="flex items-center gap-3 px-5 py-3 border-b bg-muted/30 shrink-0">
                     <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center overflow-hidden shrink-0">
@@ -875,24 +870,21 @@ export default function DMPage() {
                     </div>
                   </div>
                 </>
+              ) : bulkMode ? (
+                <div className="flex flex-col items-center justify-center h-full py-24 text-center px-8">
+                  <MessageSquare className="h-12 w-12 text-muted-foreground/40 mb-4" />
+                  <p className="text-sm font-medium text-muted-foreground">Bulk Send Mode</p>
+                  <p className="text-xs text-muted-foreground/70 mt-1">
+                    Check conversations on the left, write your message above, then hit Send.
+                  </p>
+                </div>
               ) : (
                 <div className="flex flex-col items-center justify-center h-full py-24 text-center px-8">
                   <MessageSquare className="h-12 w-12 text-muted-foreground/40 mb-4" />
-                  {bulkMode ? (
-                    <>
-                      <p className="text-sm font-medium text-muted-foreground">Bulk Send Mode</p>
-                      <p className="text-xs text-muted-foreground/70 mt-1">
-                        Check conversations on the left, write your message above, then hit Send.
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <p className="text-sm font-medium text-muted-foreground">Select a conversation</p>
-                      <p className="text-xs text-muted-foreground/70 mt-1">
-                        Choose a message from the list to view the full thread and reply
-                      </p>
-                    </>
-                  )}
+                  <p className="text-sm font-medium text-muted-foreground">Select a conversation</p>
+                  <p className="text-xs text-muted-foreground/70 mt-1">
+                    Choose a message from the list to view the full thread and reply
+                  </p>
                 </div>
               )}
             </div>
