@@ -13,6 +13,8 @@ import { PlatformCaptionToggle, PlatformCaptionTabs } from "@/components/compose
 import { PostEditor } from "@/components/composer/PostEditor"
 import { YouTubeOptions } from "@/components/composer/YouTubeOptions"
 import { PostOptions } from "@/components/composer/PostOptions"
+import { InstagramOptions } from "@/components/composer/InstagramOptions"
+import type { InstagramLocation, InstagramProduct, InstagramMention } from "@/components/composer/InstagramOptions"
 import { BottomBar } from "@/components/composer/BottomBar"
 import { PreviewPanel } from "@/components/composer/PreviewPanel"
 import {
@@ -20,7 +22,7 @@ import {
   isVideo, isImage, formatBytes,
   MAX_FILE_SIZE_BYTES, MAX_IMAGE_SIZE_BYTES
 } from "@/components/composer/types"
-import type { Platform, MediaSource } from "@/types/social"
+import type { Platform, MediaSource, PostStatus } from "@/types/social"
 
 export default function ComposerPage() {
   const { accounts } = useAccounts()
@@ -55,6 +57,12 @@ export default function ComposerPage() {
   const [recurringFrequency, setRecurringFrequency] = useState<"daily" | "weekly" | "monthly">("weekly")
   const [recurringEndDate, setRecurringEndDate] = useState("")
   const [isEvergreen, setIsEvergreen] = useState(false)
+
+  // Instagram-specific state
+  const [instagramLocation, setInstagramLocation] = useState<InstagramLocation | undefined>(undefined)
+  const [instagramProducts, setInstagramProducts] = useState<InstagramProduct[]>([])
+  const [instagramMentions, setInstagramMentions] = useState<InstagramMention[]>([])
+  const [instagramAltText, setInstagramAltText] = useState("")
 
   const urlCacheRef = useRef(new Map<string, string>())
 
@@ -92,6 +100,7 @@ export default function ComposerPage() {
   const previewAccount = selectedAccounts[0]
   const selectedPlatforms = Array.from(new Set(selectedAccounts.map((a) => a.platform as Platform)))
   const hasYouTube = selectedPlatforms.includes("youtube")
+  const hasInstagram = selectedPlatforms.includes("instagram")
   const maxChars = selectedPlatforms.length > 0
     ? Math.min(...selectedPlatforms.map((p) => PLATFORM_CHAR_LIMITS[p] ?? 2200))
     : 2200
@@ -127,6 +136,11 @@ export default function ComposerPage() {
     setIsRecurring(false)
     setIsEvergreen(false)
     setRecurringEndDate("")
+    // Reset Instagram-specific state
+    setInstagramLocation(undefined)
+    setInstagramProducts([])
+    setInstagramMentions([])
+    setInstagramAltText("")
   }
 
   const addFiles = (incoming: File[]) => {
@@ -204,6 +218,44 @@ export default function ComposerPage() {
     return content
   }
 
+  const buildPostData = (accountId: string, platform: Platform, mediaUrls: string[], status: PostStatus, scheduledAt?: Date) => {
+    const baseData = {
+      accountIds: [accountId],
+      platform,
+      content: getEffectiveContent(platform),
+      tags: tags.length > 0 ? tags : undefined,
+      mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
+      mediaSource,
+      status,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...(scheduledAt && { scheduledAt })
+    }
+
+    // Add Instagram-specific data if posting to Instagram
+    if (platform === "instagram") {
+      return {
+        ...baseData,
+        ...(instagramLocation && { instagramLocation }),
+        ...(instagramProducts.length > 0 && { instagramProducts }),
+        ...(instagramMentions.length > 0 && { instagramMentions }),
+        ...(instagramAltText && { instagramAltText }),
+        // Add reels options for video posts
+        ...(mediaFiles.some(isVideo) && {
+          instagramReelsOptions: {
+            shareToFeed: true,
+            allowComments: true,
+            allowLikes: true,
+            allowSharing: true,
+            allowRemix: true
+          }
+        })
+      }
+    }
+
+    return baseData
+  }
+
   const saveRecurringTemplate = async () => {
     if (selectedAccounts.length === 0) return
     const acc = selectedAccounts[0]
@@ -256,15 +308,7 @@ export default function ComposerPage() {
 
       const allResults = await Promise.all(
         selectedAccounts.map((acc) =>
-          publishPost({
-            accountIds: [acc.accountId],
-            platform: acc.platform,
-            content: getEffectiveContent(acc.platform),
-            tags: tags.length > 0 ? tags : undefined,
-            mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
-            mediaSource, status: "published",
-            createdAt: new Date(), updatedAt: new Date(),
-          })
+          publishPost(buildPostData(acc.accountId, acc.platform as Platform, mediaUrls, "published"))
         )
       )
       const results = allResults.flat()
@@ -317,24 +361,15 @@ export default function ComposerPage() {
       setPublishStep("publishing")
 
       const allResults = await Promise.all(
-        selectedAccounts.map((acc) =>
-          publishPost({
-            accountIds: [acc.accountId],
-            platform: acc.platform,
-            content: getEffectiveContent(acc.platform),
-            tags: tags.length > 0 ? tags : undefined,
-            mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
-            mediaSource,
-            scheduledAt: (() => {
-              // Create date in local timezone instead of UTC
-              const [year, month, day] = scheduledDate.split('-').map(Number)
-              const [hours, minutes] = scheduledTime.split(':').map(Number)
-              return new Date(year, month - 1, day, hours, minutes, 0, 0)
-            })(),
-            status: "scheduled",
-            createdAt: new Date(), updatedAt: new Date(),
-          })
-        )
+        selectedAccounts.map((acc) => {
+          const scheduledDateTime = (() => {
+            // Create date in local timezone instead of UTC
+            const [year, month, day] = scheduledDate.split('-').map(Number)
+            const [hours, minutes] = scheduledTime.split(':').map(Number)
+            return new Date(year, month - 1, day, hours, minutes, 0, 0)
+          })()
+          return publishPost(buildPostData(acc.accountId, acc.platform as Platform, mediaUrls, "scheduled", scheduledDateTime))
+        })
       )
       const results = allResults.flat()
       setPublishProgress(100)
@@ -366,13 +401,7 @@ export default function ComposerPage() {
     setIsSavingDraft(true)
     try {
       const acc = selectedAccounts[0]
-      await publishPost({
-        accountIds: selectedAccountIds,
-        platform: acc.platform, content,
-        tags: tags.length > 0 ? tags : undefined,
-        mediaUrls: [], mediaSource, status: "draft",
-        createdAt: new Date(), updatedAt: new Date(),
-      })
+      await publishPost(buildPostData(acc.accountId, acc.platform as Platform, [], "draft"))
       showNotification("success", "Saved as draft!")
       resetForm()
     } catch (e) {
@@ -495,6 +524,23 @@ export default function ComposerPage() {
                 onAddTag={handleAddTag}
                 onRemoveTag={(tag) => setTags((prev) => prev.filter((t) => t !== tag))}
                 onTagKeyDown={handleTagKeyDown}
+              />
+            )}
+
+            {hasInstagram && (
+              <InstagramOptions
+                location={instagramLocation}
+                onLocationChange={setInstagramLocation}
+                products={instagramProducts}
+                onAddProduct={(product) => setInstagramProducts(prev => [...prev, product])}
+                onRemoveProduct={(productId) => setInstagramProducts(prev => prev.filter(p => p.id !== productId))}
+                mentions={instagramMentions}
+                onAddMention={(mention) => setInstagramMentions(prev => [...prev, mention])}
+                onRemoveMention={(username) => setInstagramMentions(prev => prev.filter(m => m.username !== username))}
+                altText={instagramAltText}
+                onAltTextChange={setInstagramAltText}
+                isStoryMode={false} // Would be determined by media type/user selection
+                isReelsMode={mediaFiles.some(isVideo)} // Auto-detect based on video presence
               />
             )}
 
