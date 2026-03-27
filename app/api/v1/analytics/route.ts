@@ -293,13 +293,13 @@ export async function GET(request: NextRequest) {
            ${accountId ? `AND $${platformFilter !== "all" ? 3 : 2} = ANY(p.account_ids)` : `AND p.platform IN (
              SELECT DISTINCT sa.platform FROM social_accounts sa
              WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
-             ${platformFilter !== "all" ? `AND sa.platform = $2` : ""}
+             ${platformFilter !== "all" ? `AND sa.platform = $${platformParamIndex}` : ""}
            )`}
-           ${platformFilter !== "all" && !accountId ? `AND p.platform = $2` : ""}
+           ${platformFilter !== "all" && !accountId ? `AND p.platform = $${platformParamIndex}` : ""}
          GROUP BY p.id
          ORDER BY p.published_at DESC NULLS LAST, p.created_at DESC`,
-      daysParam
-    )
+       daysParam
+     )
 
     interface PostItem {
       id: string
