@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import Image from "next/image"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -40,11 +40,7 @@ export function InstagramComments({ accountId, postId }: InstagramCommentsProps)
   const [isSending, setIsSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    fetchComments()
-  }, [accountId, postId])
-
-  const fetchComments = async () => {
+  const fetchComments = useCallback(async () => {
     setIsLoading(true)
     setError(null)
 
@@ -66,7 +62,11 @@ export function InstagramComments({ accountId, postId }: InstagramCommentsProps)
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [accountId, postId])
+
+  useEffect(() => {
+    fetchComments()
+  }, [fetchComments])
 
   const handleReply = async (comment: InstagramComment) => {
     if (!replyText.trim()) return

@@ -91,7 +91,7 @@ export default function InstagramTokensPage() {
         <CardContent className="text-blue-700">
           <ol className="list-decimal list-inside space-y-1 text-sm">
             <li>Find your Instagram account below</li>
-            <li>Click "Show Token" to reveal the access token</li>
+            <li>Click &quot;Show Token&quot; to reveal the access token</li>
             <li>Copy both the <strong>Access Token</strong> and <strong>Instagram User ID</strong></li>
             <li>Go to <a href="/test/instagram-review" className="underline font-medium">/test/instagram-review</a></li>
             <li>Paste these values and run the tests for Facebook App Review</li>

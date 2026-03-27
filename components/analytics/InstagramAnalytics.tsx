@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import Image from "next/image"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -349,9 +350,11 @@ export function InstagramAnalytics({ accountId, dateRange }: InstagramAnalyticsP
                   {insights.topPosts.slice(0, 5).map((post) => (
                     <div key={post.id} className="flex gap-4 p-4 border rounded-lg">
                       {post.mediaUrl && (
-                        <img 
+                        <Image 
                           src={post.mediaUrl} 
                           alt="Post media"
+                          width={64}
+                          height={64}
                           className="w-16 h-16 object-cover rounded-lg"
                         />
                       )}
