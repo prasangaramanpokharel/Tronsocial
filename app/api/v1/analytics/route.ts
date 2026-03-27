@@ -387,23 +387,22 @@ export async function GET(request: NextRequest) {
         account.page_id ?? undefined
       )
 
-       // For Facebook: use new fetchPageInsights method that batches all metrics (docs section 2 & 11)
-       if (account.platform === "facebook" && typeof (adapter as any).fetchPageInsights === "function") {
-         try {
-           const insights = await (adapter as any).fetchPageInsights(days)
-           if (insights.reach > 0 || insights.impressions > 0 || insights.views > 0 || insights.mediaViews > 0) {
-             if (!livePageAnalyticsByPlatform[account.platform]) {
-               livePageAnalyticsByPlatform[account.platform] = { reach: 0, impressions: 0, views: 0, mediaViews: 0, mediaViewsUnique: 0, followers: 0 }
-             }
-             livePageAnalyticsByPlatform[account.platform].reach += insights.reach
-             livePageAnalyticsByPlatform[account.platform].impressions += insights.impressions
-             livePageAnalyticsByPlatform[account.platform].views += insights.views
-             livePageAnalyticsByPlatform[account.platform].mediaViews += insights.mediaViews
-             livePageAnalyticsByPlatform[account.platform].mediaViewsUnique += insights.mediaViewsUnique
-             livePageAnalyticsByPlatform[account.platform].followers += insights.followers
-           }
-         } catch {}
-       }
+        // For Facebook: use new fetchPageInsights method that batches all metrics (docs section 2 & 11)
+        if (account.platform === "facebook" && typeof (adapter as any).fetchPageInsights === "function") {
+          try {
+            const insights = await (adapter as any).fetchPageInsights(days)
+            // Always aggregate insights if we got a response, even if individual metrics are 0
+            if (!livePageAnalyticsByPlatform[account.platform]) {
+              livePageAnalyticsByPlatform[account.platform] = { reach: 0, impressions: 0, views: 0, mediaViews: 0, mediaViewsUnique: 0, followers: 0 }
+            }
+            livePageAnalyticsByPlatform[account.platform].reach += insights.reach
+            livePageAnalyticsByPlatform[account.platform].impressions += insights.impressions
+            livePageAnalyticsByPlatform[account.platform].views += insights.views
+            livePageAnalyticsByPlatform[account.platform].mediaViews += insights.mediaViews
+            livePageAnalyticsByPlatform[account.platform].mediaViewsUnique += insights.mediaViewsUnique
+            livePageAnalyticsByPlatform[account.platform].followers += insights.followers
+          } catch {}
+        }
 
       if (typeof adapter.fetchPagePosts !== "function") continue
       const livePosts = await adapter.fetchPagePosts()
