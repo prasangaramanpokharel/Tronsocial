@@ -38,15 +38,15 @@ export async function GET(request: NextRequest) {
 
     const rows = await query<{ date: string; platform: string; followers: number }>(
       `SELECT
-         aa.date::text AS date,
-         sa.platform,
-         SUM(aa.followers_count) AS followers
-       FROM account_analytics aa
-       JOIN social_accounts sa ON sa.account_id = aa.account_id
-       WHERE aa.account_id = ANY($1)
-         AND aa.date >= $2::date
-       GROUP BY aa.date, sa.platform
-       ORDER BY aa.date ASC`,
+          aa.date::text AS date,
+          sa.platform,
+          SUM(aa.followers_count) AS followers
+        FROM account_analytics aa
+        JOIN social_accounts sa ON sa.account_id = aa.account_id
+        WHERE aa.account_id = ANY($1::text[])
+          AND aa.date >= $2::date
+        GROUP BY aa.date, sa.platform
+        ORDER BY aa.date ASC`,
       [accountIds, startDateStr]
     )
 
