@@ -19,11 +19,14 @@ import {
   Users,
   ChevronDown,
   ChevronUp,
+  Lock,
 } from "lucide-react"
 import { formatRelativeTime } from "@/utils/formatting"
 import { Message, ThreadMessage, SocialAccount } from "@/types/social"
 import { PlatformIcon } from "@/components/icons/platform-icons"
 import { useAccounts } from "@/contexts/accountsContext"
+import { usePlan } from "@/hooks/plan/plan"
+import { UpgradeModal } from "@/components/billing/UpgradeModal"
 
 const platformColors: Record<string, string> = {
   facebook: "bg-blue-500",
@@ -54,6 +57,7 @@ function ReactionBar({ reactions }: { reactions: NonNullable<ThreadMessage["reac
 
 export default function DMPage() {
   const { accounts, isLoading: accountsLoading } = useAccounts()
+  const { plan, hasFeature, isLoading: planLoading } = usePlan()
   const [selectedAccount, setSelectedAccount] = useState<SocialAccount | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [igSetupRequired, setIgSetupRequired] = useState(false)
@@ -69,6 +73,7 @@ export default function DMPage() {
   const [replyError, setReplyError] = useState<string | null>(null)
   const [replySuccess, setReplySuccess] = useState(false)
   const [attachedFile, setAttachedFile] = useState<File | null>(null)
+  const [showUpgrade, setShowUpgrade] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const bulkFileInputRef = useRef<HTMLInputElement>(null)
   const threadEndRef = useRef<HTMLDivElement>(null)
@@ -80,6 +85,8 @@ export default function DMPage() {
   const [isBulkSending, setIsBulkSending] = useState(false)
   const [bulkResults, setBulkResults] = useState<{ sent: number; failed: number } | null>(null)
   const [bulkError, setBulkError] = useState<string | null>(null)
+
+  const canUseDMs = !planLoading && hasFeature("inbox:dm")
 
   const connectedAccounts = useMemo(
     () => accounts.filter(
@@ -164,6 +171,7 @@ export default function DMPage() {
   }, [accountsLoading, connectedAccounts, selectedAccount])
 
   useEffect(() => {
+    console.log('DM: selectedMessage changed:', selectedMessage?.id || 'null')
     if (selectedMessage) fetchThread(selectedMessage)
   }, [selectedMessage, fetchThread])
 
@@ -353,6 +361,39 @@ export default function DMPage() {
   }
 
   const unreadCount = messages.filter((m) => !m.isRead).length
+
+  if (!canUseDMs) {
+    return (
+      <>
+        <div className="p-6 space-y-6">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Direct Messages</h1>
+            <p className="text-muted-foreground mt-1 text-sm">
+              Messenger and Instagram DM conversations across all connected accounts
+            </p>
+          </div>
+
+          <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
+            <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
+              <Lock className="h-8 w-8 text-muted-foreground" />
+            </div>
+            <h3 className="text-lg font-semibold mb-2">Direct Messages - Pro Feature</h3>
+            <p className="text-muted-foreground mb-6 max-w-md">
+              Send and receive direct messages on Facebook Messenger and Instagram. Available on Pro and Team plans.
+            </p>
+            <Button onClick={() => setShowUpgrade(true)}>
+              Upgrade to Pro
+            </Button>
+          </div>
+        </div>
+        <UpgradeModal 
+          open={showUpgrade} 
+          onClose={() => setShowUpgrade(false)} 
+          trigger="inbox:dm"
+        />
+      </>
+    )
+  }
 
   return (
     <div className="p-6 space-y-6">
@@ -588,9 +629,11 @@ export default function DMPage() {
                       <div
                         key={msg.id}
                         onClick={() => {
+                          console.log('DM: Clicking message', msg.id, 'bulk mode:', bulkMode)
                           if (bulkMode) {
                             toggleSelect(msg.id)
                           } else {
+                            console.log('DM: Setting selected message to', msg.id)
                             setSelectedMessage(msg)
                             setReplyError(null)
                             setReplySuccess(false)
@@ -647,7 +690,7 @@ export default function DMPage() {
             </div>
 
             <div className="lg:col-span-2 flex flex-col overflow-hidden">
-              {selectedMessage && !bulkMode ? (
+              {!bulkMode && selectedMessage ? (
                 <>
                   <div className="flex items-center gap-3 px-5 py-3 border-b bg-muted/30 shrink-0">
                     <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center overflow-hidden shrink-0">
@@ -827,24 +870,21 @@ export default function DMPage() {
                     </div>
                   </div>
                 </>
+              ) : bulkMode ? (
+                <div className="flex flex-col items-center justify-center h-full py-24 text-center px-8">
+                  <MessageSquare className="h-12 w-12 text-muted-foreground/40 mb-4" />
+                  <p className="text-sm font-medium text-muted-foreground">Bulk Send Mode</p>
+                  <p className="text-xs text-muted-foreground/70 mt-1">
+                    Check conversations on the left, write your message above, then hit Send.
+                  </p>
+                </div>
               ) : (
                 <div className="flex flex-col items-center justify-center h-full py-24 text-center px-8">
                   <MessageSquare className="h-12 w-12 text-muted-foreground/40 mb-4" />
-                  {bulkMode ? (
-                    <>
-                      <p className="text-sm font-medium text-muted-foreground">Bulk Send Mode</p>
-                      <p className="text-xs text-muted-foreground/70 mt-1">
-                        Check conversations on the left, write your message above, then hit Send.
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <p className="text-sm font-medium text-muted-foreground">Select a conversation</p>
-                      <p className="text-xs text-muted-foreground/70 mt-1">
-                        Choose a message from the list to view the full thread and reply
-                      </p>
-                    </>
-                  )}
+                  <p className="text-sm font-medium text-muted-foreground">Select a conversation</p>
+                  <p className="text-xs text-muted-foreground/70 mt-1">
+                    Choose a message from the list to view the full thread and reply
+                  </p>
                 </div>
               )}
             </div>

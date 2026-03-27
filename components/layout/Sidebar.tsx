@@ -12,6 +12,7 @@ import {
   MessageSquare,
   Inbox,
   Users,
+  UserPlus,
   Megaphone,
   Radio,
   Settings,
@@ -60,6 +61,7 @@ const navGroups = [
     label: "Growth",
     items: [
       { name: "Accounts", href: "/dashboard/accounts", icon: Users, comingSoon: false },
+      { name: "Team", href: "/dashboard/team", icon: UserPlus, comingSoon: false },
       { name: "Ads", href: "/dashboard/ads", icon: Megaphone, comingSoon: true },
       { name: "Listening", href: "/dashboard/listening", icon: Radio, comingSoon: true },
     ],
@@ -88,9 +90,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const rawAvatar =
     user?.avatarUrl ||
     accounts.find((a) => a.avatarUrl)?.avatarUrl ||
-    undefined
+    "/images/default-avatar.svg"
 
-  const profileAvatar = rawAvatar ? `${rawAvatar}?v=${avatarVersion}` : undefined
+  const profileAvatar = rawAvatar === "/images/default-avatar.svg" 
+    ? rawAvatar 
+    : rawAvatar.includes('?') 
+      ? `${rawAvatar}&v=${avatarVersion}` 
+      : `${rawAvatar}?v=${avatarVersion}`
 
   const initials = user?.name
     ? user.name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)
@@ -257,7 +263,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           user={{
             name: user?.name ?? "User",
             email: user?.email ?? "",
-            avatar: profileAvatar ?? "",
+            avatar: profileAvatar ?? "/images/default-avatar.svg",
             initials,
             planName,
             planColorClass,

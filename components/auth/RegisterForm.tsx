@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { PlatformIcon } from "@/components/icons/platform-icons"
+import { FACEBOOK_SCOPES, INSTAGRAM_SCOPES } from "@/constants/oauth-scopes"
 
 function getPasswordStrength(pw: string): { score: number; label: string; color: string } {
   if (pw.length === 0) return { score: 0, label: "", color: "" }
@@ -64,10 +65,9 @@ export function RegisterForm() {
       return
     }
     const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/facebook/login`
-    const scope = "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,pages_read_user_content,pages_manage_engagement,read_insights,pages_messaging,business_management"
     const state = crypto.randomUUID()
     sessionStorage.setItem("fb_oauth_state", state)
-    window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code&state=${state}`
+    window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(FACEBOOK_SCOPES)}&response_type=code&state=${state}`
   }
 
   const handleTikTokRegister = () => {
@@ -90,10 +90,9 @@ export function RegisterForm() {
       return
     }
     const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/instagram/login`
-    const scope = "pages_show_list,pages_read_engagement,pages_read_user_content,pages_manage_metadata,instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights,instagram_manage_messages,business_management"
     const state = crypto.randomUUID()
     sessionStorage.setItem("ig_oauth_state", state)
-    window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code&state=${state}`
+    window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(INSTAGRAM_SCOPES)}&response_type=code&state=${state}`
   }
 
   const handleYouTubeRegister = () => {

@@ -458,10 +458,24 @@ export default function SchedulePage() {
                 )}
                 {post.status === "published" && post.stats && (
                   <div className="flex items-center gap-3 mt-2">
-                    <span className="flex items-center gap-1 text-xs text-muted-foreground"><Heart className="h-3 w-3 text-pink-500" />{formatCompactNumber(post.stats.likes)}</span>
-                    <span className="flex items-center gap-1 text-xs text-muted-foreground"><MessageSquare className="h-3 w-3 text-blue-500" />{formatCompactNumber(post.stats.comments)}</span>
-                    <span className="flex items-center gap-1 text-xs text-muted-foreground"><Share2 className="h-3 w-3 text-green-500" />{formatCompactNumber(post.stats.shares)}</span>
-                    {post.stats.reach > 0 && <span className="flex items-center gap-1 text-xs text-muted-foreground"><Eye className="h-3 w-3 text-orange-500" />{formatCompactNumber(post.stats.reach)}</span>}
+                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <Heart className="h-3 w-3 text-pink-500" />
+                      {formatCompactNumber(post.stats.likes)}
+                    </span>
+                    <Link href={`/dashboard/inbox/post/${post.id}`} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-blue-600 transition-colors">
+                      <MessageSquare className="h-3 w-3 text-blue-500" />
+                      {formatCompactNumber(post.stats.comments)}
+                    </Link>
+                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <Share2 className="h-3 w-3 text-green-500" />
+                      {formatCompactNumber(post.stats.shares)}
+                    </span>
+                    {post.stats.reach > 0 && (
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <Eye className="h-3 w-3 text-orange-500" />
+                        {formatCompactNumber(post.stats.reach)}
+                      </span>
+                    )}
                   </div>
                 )}
                 {post.status === "failed" && (

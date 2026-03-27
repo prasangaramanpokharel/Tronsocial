@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { query, queryOne } from "@/lib/db"
 import { requireAdmin, isNextResponse } from "@/lib/admin/auth"
-import { writeFile } from "fs/promises"
-import path from "path"
+import { uploadToCloudinary } from "@/services/storage/cloudinary"
 
 export async function GET(request: NextRequest) {
   const auth = await requireAdmin(request)
@@ -79,12 +78,21 @@ export async function POST(request: NextRequest) {
   let qrPath: string | null = null
 
   if (qrFile && qrFile.size > 0) {
-    const ext = qrFile.name.split(".").pop() ?? "png"
-    const filename = `qr_${pm.id}.${ext}`
-    const dest = path.join(process.cwd(), "public", "uploads", "qr", filename)
-    const buffer = Buffer.from(await qrFile.arrayBuffer())
-    await writeFile(dest, buffer)
-    qrPath = `/uploads/qr/${filename}`
+    try {
+      const buffer = Buffer.from(await qrFile.arrayBuffer())
+      const uploadResult = await uploadToCloudinary(
+        buffer,
+        qrFile.type,
+        qrFile.name,
+        'admin', // Use admin as userId for payment method QR codes
+        'payment_qr'
+      )
+      qrPath = uploadResult.secureUrl // Use direct Cloudinary URL for consistency
+    } catch (error) {
+      return NextResponse.json({ 
+        message: `QR upload failed: ${error instanceof Error ? error.message : 'Unknown error'}` 
+      }, { status: 500 })
+    }
   }
 
   const hasManual = bankName || accountName || accountNumber || instructions || qrPath

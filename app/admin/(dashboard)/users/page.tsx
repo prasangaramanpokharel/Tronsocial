@@ -1,9 +1,9 @@
 "use client"
 
 import { useEffect, useState, useCallback } from "react"
-import Image from "next/image"
 import { AlertCircle, Search, ChevronDown, KeyRound, X } from "lucide-react"
 import { useDebounce } from "@/hooks/ui/ui"
+import { SecureImage } from "@/components/ui/secure-image"
 
 interface AdminUser {
   id: string
@@ -232,7 +232,13 @@ function UserRow({
     <div className="grid grid-cols-[auto_1fr_auto_auto_auto_auto] gap-3 px-4 py-3 items-center bg-card hover:bg-muted/20 transition-colors border-b border-border last:border-0">
       <div className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-bold shrink-0">
         {user.avatarUrl ? (
-          <Image src={user.avatarUrl} alt={user.name} width={32} height={32} className="size-8 rounded-full object-cover" />
+          <SecureImage 
+            src={user.avatarUrl} 
+            alt={user.name} 
+            width={32} 
+            height={32} 
+            className="size-8 rounded-full object-cover" 
+          />
         ) : (
           initials
         )}

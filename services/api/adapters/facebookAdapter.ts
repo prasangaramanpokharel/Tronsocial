@@ -1,11 +1,8 @@
 import { ISocialPlatformAdapter } from "./socialPlatformAdapter"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message, ThreadMessage } from "@/types/social"
 import { createHmac } from "crypto"
-import { readFile } from "fs/promises"
-import { join } from "path"
-
-const GRAPH_API_VERSION = "v18.0"
-const GRAPH_API_BASE = `https://graph.facebook.com/${GRAPH_API_VERSION}`
+import { fetchMediaBuffer, getFilenameFromUrl, isVideoUrl, getPublicMediaUrl } from "@/utils/media"
+import { GRAPH_API_BASE } from "@/lib/constants"
 
 export interface FacebookPagePost {
   externalId: string
@@ -40,8 +37,19 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
   }
 
   private authParams(extra = ""): string {
-    const proof = this.appSecretProof
+    const proof = this.appSecret ? this.appSecretProof : ""
     return `access_token=${this.accessToken}${proof ? `&appsecret_proof=${proof}` : ""}${extra}`
+  }
+
+  private validateAndGetScheduledTime(scheduledAt: Date | string): number {
+    const dateObj = scheduledAt instanceof Date ? scheduledAt : new Date(scheduledAt)
+    const scheduledTime = Math.floor(dateObj.getTime() / 1000)
+    // Validate that the scheduled time is at least 10 minutes in the future (Facebook requirement)
+    const minTime = Math.floor(Date.now() / 1000) + 600 // 10 minutes from now
+    if (scheduledTime < minTime) {
+      throw new Error("Scheduled posts must be at least 10 minutes in the future for Facebook.")
+    }
+    return scheduledTime
   }
 
   async fetchProfile(): Promise<Profile> {
@@ -82,9 +90,31 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       throw new Error("No Facebook Page ID found. Please reconnect your Facebook account.")
     }
 
+    // Validate required content
+    if (!post.content || post.content.trim() === "") {
+      throw new Error("Post content is required for Facebook posts.")
+    }
+
+    // Validate access token
+    if (!this.accessToken || this.accessToken.trim() === "") {
+      throw new Error("No access token found. Please reconnect your Facebook account.")
+    }
+
       const isScheduledFuture = post.scheduledAt && new Date(post.scheduledAt) > new Date()
 
       const mediaUrls = post.mediaUrls ?? []
+      
+      // Validate media URLs if provided
+      for (const url of mediaUrls) {
+        if (!url || typeof url !== 'string' || url.trim() === '') {
+          throw new Error("Invalid media URL provided. All media URLs must be non-empty strings.")
+        }
+        // Check if it's a valid URL format (either absolute or relative)
+        if (!url.startsWith('http') && !url.startsWith('/')) {
+          throw new Error(`Invalid media URL format: ${url}. URLs must be absolute (http/https) or relative (starting with /).`)
+        }
+      }
+      
       const firstMedia = mediaUrls[0]
       const isVideo = firstMedia && /\.(mp4|mov|avi|mkv|webm)$/i.test(firstMedia)
       const imageUrls = mediaUrls.filter((u) => /\.(jpg|jpeg|png|gif|webp)$/i.test(u))
@@ -93,25 +123,33 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         if (err.code === 283 || err.message?.includes("pages_read_engagement")) {
           throw new Error("Facebook token is missing required permissions. Go to Accounts and reconnect this Facebook page.")
         }
+        if (err.code === 100 && err.message?.includes("Invalid parameter")) {
+          throw new Error(`Facebook API Invalid Parameter: ${err.message}. Check your media URLs and post content.`)
+        }
         throw new Error(err.message ?? "Facebook API error")
       }
 
       let data: { id?: string; error?: { code?: number; message?: string } }
 
       if (isVideo) {
-        const filename = firstMedia.split("/").pop()!
-        const filePath = join(process.cwd(), "public", "uploads", filename)
-        const videoBuffer = await readFile(filePath)
+        const publicVideoUrl = getPublicMediaUrl(firstMedia)
+        const videoBuffer = await fetchMediaBuffer(publicVideoUrl)
+        const filename = getFilenameFromUrl(firstMedia)
         const videoBlob = new Blob([videoBuffer])
 
         const form = new FormData()
-        form.append("source", videoBlob, "video.mp4")
-        form.append("description", post.content)
+        form.append("source", videoBlob, filename)
+        form.append("description", post.content.trim())
         form.append("access_token", this.accessToken)
-        form.append("appsecret_proof", this.appSecretProof)
+        
+        // Only add appsecret_proof if we have an app secret
+        if (this.appSecret) {
+          form.append("appsecret_proof", this.appSecretProof)
+        }
+        
         if (isScheduledFuture) {
           form.append("published", "false")
-          form.append("scheduled_publish_time", Math.floor(new Date(post.scheduledAt!).getTime() / 1000).toString())
+          form.append("scheduled_publish_time", this.validateAndGetScheduledTime(post.scheduledAt!).toString())
         }
 
         const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/videos`, {
@@ -124,16 +162,20 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       } else if (imageUrls.length > 1) {
         const photoIds: string[] = await Promise.all(
           imageUrls.map(async (imgUrl) => {
-            const filename = imgUrl.split("/").pop()!
-            const filePath = join(process.cwd(), "public", "uploads", filename)
-            const imgBuffer = await readFile(filePath)
+            const publicImgUrl = getPublicMediaUrl(imgUrl)
+            const imgBuffer = await fetchMediaBuffer(publicImgUrl)
+            const filename = getFilenameFromUrl(imgUrl)
             const imgBlob = new Blob([imgBuffer])
 
             const form = new FormData()
             form.append("source", imgBlob, filename)
             form.append("published", "false")
             form.append("access_token", this.accessToken)
-            form.append("appsecret_proof", this.appSecretProof)
+            
+            // Only add appsecret_proof if we have an app secret
+            if (this.appSecret) {
+              form.append("appsecret_proof", this.appSecretProof)
+            }
 
             const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/photos`, {
               method: "POST",
@@ -145,15 +187,20 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
           })
         )
 
-        const feedBody: Record<string, string | number | boolean | { media_fbid: string }[]> = {
-          message: post.content,
+        const feedBody: Record<string, any> = {
+          message: post.content.trim(),
           attached_media: photoIds.map((id) => ({ media_fbid: id })),
-          access_token: this.accessToken,
-          appsecret_proof: this.appSecretProof,
-          ...(isScheduledFuture && {
-            published: false,
-            scheduled_publish_time: Math.floor(new Date(post.scheduledAt!).getTime() / 1000),
-          }),
+          access_token: this.accessToken
+        }
+        
+        // Only add appsecret_proof if we have an app secret
+        if (this.appSecret) {
+          feedBody.appsecret_proof = this.appSecretProof
+        }
+        
+        if (isScheduledFuture) {
+          feedBody.published = false
+          feedBody.scheduled_publish_time = this.validateAndGetScheduledTime(post.scheduledAt!)
         }
 
         const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/feed`, {
@@ -165,19 +212,24 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         if (data.error) throwFbError(data.error)
 
       } else if (imageUrls.length === 1) {
-        const filename = imageUrls[0].split("/").pop()!
-        const filePath = join(process.cwd(), "public", "uploads", filename)
-        const imgBuffer = await readFile(filePath)
+        const publicImgUrl = getPublicMediaUrl(imageUrls[0])
+        const imgBuffer = await fetchMediaBuffer(publicImgUrl)
+        const filename = getFilenameFromUrl(imageUrls[0])
         const imgBlob = new Blob([imgBuffer])
 
         const form = new FormData()
         form.append("source", imgBlob, filename)
-        form.append("caption", post.content)
+        form.append("caption", post.content.trim())
         form.append("access_token", this.accessToken)
-        form.append("appsecret_proof", this.appSecretProof)
+        
+        // Only add appsecret_proof if we have an app secret
+        if (this.appSecret) {
+          form.append("appsecret_proof", this.appSecretProof)
+        }
+        
         if (isScheduledFuture) {
           form.append("published", "false")
-          form.append("scheduled_publish_time", Math.floor(new Date(post.scheduledAt!).getTime() / 1000).toString())
+          form.append("scheduled_publish_time", this.validateAndGetScheduledTime(post.scheduledAt!).toString())
         }
 
         const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/photos`, {
@@ -188,14 +240,19 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         if (data.error) throwFbError(data.error)
 
       } else {
-        const body: Record<string, string | number | boolean> = {
-          message: post.content,
-          access_token: this.accessToken,
-          appsecret_proof: this.appSecretProof,
-          ...(isScheduledFuture && {
-            published: false,
-            scheduled_publish_time: Math.floor(new Date(post.scheduledAt!).getTime() / 1000),
-          }),
+        const body: Record<string, any> = {
+          message: post.content.trim(),
+          access_token: this.accessToken
+        }
+        
+        // Only add appsecret_proof if we have an app secret
+        if (this.appSecret) {
+          body.appsecret_proof = this.appSecretProof
+        }
+        
+        if (isScheduledFuture) {
+          body.published = false
+          body.scheduled_publish_time = this.validateAndGetScheduledTime(post.scheduledAt!)
         }
 
         const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/feed`, {

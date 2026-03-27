@@ -1,8 +1,19 @@
 {
+  "buildCommand": "npm install && npm run build",
+  "installCommand": "npm install",
+  "functions": {
+    "app/api/**/*.ts": {
+      "maxDuration": 30
+    },
+    "app/api/v1/media/upload/route.ts": {
+      "maxDuration": 60,
+      "memory": 512
+    }
+  },
   "crons": [
     {
       "path": "/api/v1/cron",
-      "schedule": "* * * * *"
+      "schedule": "0 0 * * *"
     },
     {
       "path": "/api/v1/cron/reset",
@@ -15,6 +26,10 @@
     {
       "path": "/api/v1/cron/sync-analytics",
       "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/v1/cron/check-subscriptions",
+      "schedule": "0 4 * * *"
     }
   ]
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react"
 import Image from "next/image"
 import { AlertCircle, Plus, Pencil, Trash2, X, Upload, ToggleLeft, ToggleRight } from "lucide-react"
+import { SecureImage } from "@/components/ui/secure-image"
 
 function methodIcon(name: string): string {
   const n = name.toLowerCase()
@@ -184,13 +185,23 @@ function MethodModal({
             {form.qrPreview ? (
               <div className="relative w-fit">
                 <div className="rounded-xl bg-white border border-border p-3">
-                  <Image
-                    src={form.qrPreview}
-                    alt="QR preview"
-                    width={120}
-                    height={120}
-                    className="object-contain"
-                  />
+                  {form.qrFile ? (
+                    <Image
+                      src={form.qrPreview}
+                      alt="QR preview"
+                      width={120}
+                      height={120}
+                      className="object-contain"
+                    />
+                  ) : (
+                    <SecureImage
+                      src={form.qrPreview}
+                      alt="QR preview"
+                      width={120}
+                      height={120}
+                      className="object-contain"
+                    />
+                  )}
                 </div>
                 <button
                   onClick={() => { set("qrFile", null); set("qrPreview", null) }}
@@ -296,7 +307,9 @@ export default function AdminPaymentMethodsPage() {
     setLoading(true)
     setError(null)
     try {
-      const r = await fetch("/api/v1/admin/payment-methods")
+      const r = await fetch("/api/v1/admin/payment-methods", {
+        credentials: "include"
+      })
       if (!r.ok) throw new Error("Failed to load")
       setMethods(await r.json())
     } catch {
@@ -331,6 +344,7 @@ export default function AdminPaymentMethodsPage() {
       const r = await fetch(url, {
         method: isEdit ? "PATCH" : "POST",
         body: buildFormData(form),
+        credentials: "include"
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
@@ -352,6 +366,7 @@ export default function AdminPaymentMethodsPage() {
     try {
       const r = await fetch(`/api/v1/admin/payment-methods/${deleteTarget.id}`, {
         method: "DELETE",
+        credentials: "include"
       })
       if (!r.ok) throw new Error("Failed to delete")
       setDeleteTarget(null)
@@ -371,6 +386,7 @@ export default function AdminPaymentMethodsPage() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: next }),
+        credentials: "include"
       })
       if (!r.ok) throw new Error()
       setMethods((prev) => prev.map((x) => x.id === m.id ? { ...x, status: next } : x))

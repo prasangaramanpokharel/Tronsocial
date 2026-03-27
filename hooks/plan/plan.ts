@@ -7,6 +7,7 @@ interface UsePlanResult {
   plan: UserPlanResponse["plan"] | null
   features: string[]
   usage: UserPlanResponse["usage"]
+  expiresAt?: string | null
   isLoading: boolean
   error: string | null
   hasFeature: (endpoint: string) => boolean
@@ -64,6 +65,7 @@ export function usePlan(): UsePlanResult {
     plan: data?.plan ?? null,
     features: data?.features ?? [],
     usage: data?.usage ?? DEFAULT_USAGE,
+    expiresAt: data?.expiresAt ?? null,
     isLoading,
     error,
     hasFeature,

@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { query, queryOne } from "@/lib/db"
 import { requireAdmin, isNextResponse } from "@/lib/admin/auth"
-import { writeFile, unlink } from "fs/promises"
-import path from "path"
+import { uploadToCloudinary, deleteFromCloudinary, validateUserAccess } from "@/services/storage/cloudinary"
 
 export async function PATCH(
   request: NextRequest,
@@ -63,17 +62,47 @@ export async function PATCH(
   let qrPath: string | null = existing?.qr_path ?? null
 
   if (qrFile && qrFile.size > 0) {
-    if (qrPath) {
+    // Delete old QR if it exists and is a Cloudinary URL
+    if (qrPath && (qrPath.includes('/api/v1/media/secure/') || qrPath.includes('res.cloudinary.com'))) {
       try {
-        await unlink(path.join(process.cwd(), "public", qrPath))
-      } catch {}
+        let cloudinaryId: string
+        if (qrPath.includes('/api/v1/media/secure/')) {
+          // API URL format
+          cloudinaryId = decodeURIComponent(qrPath.split('/api/v1/media/secure/')[1])
+        } else {
+          // Direct Cloudinary URL format - extract public_id from URL
+          const matches = qrPath.match(/\/([^\/]+)\/([^\/\.]+)/)
+          if (matches) {
+            cloudinaryId = `admin/payment_qr/${matches[2]}`
+          } else {
+            throw new Error('Could not extract Cloudinary public_id from URL')
+          }
+        }
+        
+        if (validateUserAccess('admin', cloudinaryId)) {
+          await deleteFromCloudinary(cloudinaryId, 'admin')
+        }
+      } catch (error) {
+        // Continue with upload even if deletion fails
+        console.warn('Failed to delete old QR:', error)
+      }
     }
-    const ext = qrFile.name.split(".").pop() ?? "png"
-    const filename = `qr_${id}.${ext}`
-    const dest = path.join(process.cwd(), "public", "uploads", "qr", filename)
-    const buffer = Buffer.from(await qrFile.arrayBuffer())
-    await writeFile(dest, buffer)
-    qrPath = `/uploads/qr/${filename}`
+    
+    try {
+      const buffer = Buffer.from(await qrFile.arrayBuffer())
+      const uploadResult = await uploadToCloudinary(
+        buffer,
+        qrFile.type,
+        qrFile.name,
+        'admin',
+        'payment_qr'
+      )
+      qrPath = uploadResult.secureUrl // Use direct Cloudinary URL for consistency
+    } catch (error) {
+      return NextResponse.json({ 
+        message: `QR upload failed: ${error instanceof Error ? error.message : 'Unknown error'}` 
+      }, { status: 500 })
+    }
   }
 
   await query(
@@ -120,10 +149,30 @@ export async function DELETE(
   const existing = await queryOne<{ qr_path: string }>(
     `SELECT qr_path FROM payment_manual WHERE payment_method_id = $1`, [id]
   )
-  if (existing?.qr_path) {
+  
+  // Delete QR if it exists and is a Cloudinary URL
+  if (existing?.qr_path && (existing.qr_path.includes('/api/v1/media/secure/') || existing.qr_path.includes('res.cloudinary.com'))) {
     try {
-      await unlink(path.join(process.cwd(), "public", existing.qr_path))
-    } catch {}
+      let cloudinaryId: string
+      if (existing.qr_path.includes('/api/v1/media/secure/')) {
+        // API URL format
+        cloudinaryId = decodeURIComponent(existing.qr_path.split('/api/v1/media/secure/')[1])
+      } else {
+        // Direct Cloudinary URL format - extract public_id from URL
+        const matches = existing.qr_path.match(/\/([^\/]+)\/([^\/\.]+)/)
+        if (matches) {
+          cloudinaryId = `admin/payment_qr/${matches[2]}`
+        } else {
+          throw new Error('Could not extract Cloudinary public_id from URL')
+        }
+      }
+      
+      if (validateUserAccess('admin', cloudinaryId)) {
+        await deleteFromCloudinary(cloudinaryId, 'admin')
+      }
+    } catch (error) {
+      console.warn('Failed to delete QR during payment method deletion:', error)
+    }
   }
 
   await query(`DELETE FROM payment_methods WHERE id = $1`, [id])

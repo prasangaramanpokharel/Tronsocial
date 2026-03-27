@@ -72,10 +72,41 @@ export interface PostData {
   tags?: string[]
   mediaUrls?: string[]
   mediaSource?: MediaSource
-  scheduledAt?: Date
+  scheduledAt?: Date | string
   status: PostStatus
   createdAt: Date
   updatedAt: Date
+  // Instagram-specific fields
+  instagramLocation?: {
+    id: string
+    name: string
+    city?: string
+    country?: string
+  }
+  instagramProducts?: {
+    id: string
+    name: string
+    price?: string
+    url?: string
+  }[]
+  instagramMentions?: {
+    username: string
+    userId?: string
+  }[]
+  instagramAltText?: string
+  instagramStoryOptions?: {
+    hideFromProfile?: boolean
+    closeToFriends?: boolean
+    allowReplies?: boolean
+    allowSharing?: boolean
+  }
+  instagramReelsOptions?: {
+    shareToFeed?: boolean
+    allowComments?: boolean
+    allowLikes?: boolean
+    allowSharing?: boolean
+    allowRemix?: boolean
+  }
 }
 
 export interface PostResponse {

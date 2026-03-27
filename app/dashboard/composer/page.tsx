@@ -13,13 +13,16 @@ import { PlatformCaptionToggle, PlatformCaptionTabs } from "@/components/compose
 import { PostEditor } from "@/components/composer/PostEditor"
 import { YouTubeOptions } from "@/components/composer/YouTubeOptions"
 import { PostOptions } from "@/components/composer/PostOptions"
+import { InstagramOptions } from "@/components/composer/InstagramOptions"
+import type { InstagramLocation, InstagramProduct, InstagramMention } from "@/components/composer/InstagramOptions"
 import { BottomBar } from "@/components/composer/BottomBar"
 import { PreviewPanel } from "@/components/composer/PreviewPanel"
 import {
   ACCEPTED_TYPES, PLATFORM_CHAR_LIMITS,
-  isVideo, isImage,
+  isVideo, isImage, formatBytes,
+  MAX_FILE_SIZE_BYTES, MAX_IMAGE_SIZE_BYTES
 } from "@/components/composer/types"
-import type { Platform, MediaSource } from "@/types/social"
+import type { Platform, MediaSource, PostStatus } from "@/types/social"
 
 export default function ComposerPage() {
   const { accounts } = useAccounts()
@@ -55,6 +58,12 @@ export default function ComposerPage() {
   const [recurringEndDate, setRecurringEndDate] = useState("")
   const [isEvergreen, setIsEvergreen] = useState(false)
 
+  // Instagram-specific state
+  const [instagramLocation, setInstagramLocation] = useState<InstagramLocation | undefined>(undefined)
+  const [instagramProducts, setInstagramProducts] = useState<InstagramProduct[]>([])
+  const [instagramMentions, setInstagramMentions] = useState<InstagramMention[]>([])
+  const [instagramAltText, setInstagramAltText] = useState("")
+
   const urlCacheRef = useRef(new Map<string, string>())
 
   useEffect(() => {
@@ -71,15 +80,27 @@ export default function ComposerPage() {
 
   const canSchedule = !planLoading && hasFeature("post:schedule")
   const canUpload = !planLoading && hasFeature("storage:upload")
+  const canPublish = !planLoading && hasFeature("post:publish")
   const postLimit = plan?.postLimit ?? 5
   const postsUsed = usage.postsThisMonth
   const limitReached = !planLoading && postsUsed >= postLimit
   const limitPct = Math.min(100, Math.round((postsUsed / postLimit) * 100))
 
   const selectedAccounts = accounts.filter((a) => selectedAccountIds.includes(a.accountId))
+
+  const isValidScheduleTime = (date: string, time: string): boolean => {
+    if (!date || !time) return false
+    const [year, month, day] = date.split('-').map(Number)
+    const [hours, minutes] = time.split(':').map(Number)
+    const scheduledDateTime = new Date(year, month - 1, day, hours, minutes, 0, 0)
+    const now = new Date()
+    const minFutureTime = new Date(now.getTime() + (10 * 60 * 1000)) // 10 minutes minimum
+    return scheduledDateTime > minFutureTime
+  }
   const previewAccount = selectedAccounts[0]
   const selectedPlatforms = Array.from(new Set(selectedAccounts.map((a) => a.platform as Platform)))
   const hasYouTube = selectedPlatforms.includes("youtube")
+  const hasInstagram = selectedPlatforms.includes("instagram")
   const maxChars = selectedPlatforms.length > 0
     ? Math.min(...selectedPlatforms.map((p) => PLATFORM_CHAR_LIMITS[p] ?? 2200))
     : 2200
@@ -115,15 +136,36 @@ export default function ComposerPage() {
     setIsRecurring(false)
     setIsEvergreen(false)
     setRecurringEndDate("")
+    // Reset Instagram-specific state
+    setInstagramLocation(undefined)
+    setInstagramProducts([])
+    setInstagramMentions([])
+    setInstagramAltText("")
   }
 
   const addFiles = (incoming: File[]) => {
     const valid = incoming.filter((f) => {
-      const ok = ACCEPTED_TYPES.includes(f.type) || isVideo(f) || isImage(f)
-      if (!ok) showNotification("error", `"${f.name}" is not a supported file type`)
-      return ok
+      // Check file type
+      const typeOk = ACCEPTED_TYPES.includes(f.type) || isVideo(f) || isImage(f)
+      if (!typeOk) {
+        showNotification("error", `"${f.name}" is not a supported file type`)
+        return false
+      }
+
+      // Check file size
+      const maxSize = isImage(f) ? MAX_IMAGE_SIZE_BYTES : MAX_FILE_SIZE_BYTES
+      const maxSizeMB = isImage(f) ? MAX_IMAGE_SIZE_BYTES / (1024 * 1024) : MAX_FILE_SIZE_BYTES / (1024 * 1024)
+      
+      if (f.size > maxSize) {
+        showNotification("error", `"${f.name}" is too large. Maximum size: ${maxSizeMB}MB (${formatBytes(f.size)} uploaded)`)
+        return false
+      }
+
+      return true
     })
+    
     if (valid.length === 0) return
+    
     setMediaFiles((prev) => {
       const existing = new Set(prev.map((f) => `${f.name}_${f.size}`))
       return [...prev, ...valid.filter((f) => !existing.has(`${f.name}_${f.size}`))]
@@ -161,10 +203,12 @@ export default function ComposerPage() {
       const file = mediaFiles[i]
       const fileStartPct = (i / total) * 100
       const fileEndPct = ((i + 1) / total) * 100
-      const { url } = await uploadMediaWithProgress(file, (filePct) => {
+      const response = await uploadMediaWithProgress(file, (filePct) => {
         onOverallProgress(Math.round(fileStartPct + (filePct / 100) * (fileEndPct - fileStartPct)))
       })
-      urls.push(url)
+      // Use direct Cloudinary URL for social media platforms to avoid localtonet warning page
+      const mediaUrl = response.file?.secureUrl || response.publicUrl || response.url
+      urls.push(mediaUrl)
     }
     return urls
   }
@@ -172,6 +216,44 @@ export default function ComposerPage() {
   const getEffectiveContent = (platform: string) => {
     if (perPlatformMode && platformCaptions[platform as Platform]) return platformCaptions[platform as Platform]!
     return content
+  }
+
+  const buildPostData = (accountId: string, platform: Platform, mediaUrls: string[], status: PostStatus, scheduledAt?: Date) => {
+    const baseData = {
+      accountIds: [accountId],
+      platform,
+      content: getEffectiveContent(platform),
+      tags: tags.length > 0 ? tags : undefined,
+      mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
+      mediaSource,
+      status,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...(scheduledAt && { scheduledAt })
+    }
+
+    // Add Instagram-specific data if posting to Instagram
+    if (platform === "instagram") {
+      return {
+        ...baseData,
+        ...(instagramLocation && { instagramLocation }),
+        ...(instagramProducts.length > 0 && { instagramProducts }),
+        ...(instagramMentions.length > 0 && { instagramMentions }),
+        ...(instagramAltText && { instagramAltText }),
+        // Add reels options for video posts
+        ...(mediaFiles.some(isVideo) && {
+          instagramReelsOptions: {
+            shareToFeed: true,
+            allowComments: true,
+            allowLikes: true,
+            allowSharing: true,
+            allowRemix: true
+          }
+        })
+      }
+    }
+
+    return baseData
   }
 
   const saveRecurringTemplate = async () => {
@@ -207,6 +289,12 @@ export default function ComposerPage() {
   }
 
   const handlePublishNow = async () => {
+    if (!canPublish) {
+      setUpgradeTrigger("post:publish")
+      setUpgradeOpen(true)
+      return
+    }
+    
     if (!content || selectedAccountIds.length === 0) return
     setIsPublishing(true)
     setPublishProgress(0)
@@ -220,15 +308,7 @@ export default function ComposerPage() {
 
       const allResults = await Promise.all(
         selectedAccounts.map((acc) =>
-          publishPost({
-            accountIds: [acc.accountId],
-            platform: acc.platform,
-            content: getEffectiveContent(acc.platform),
-            tags: tags.length > 0 ? tags : undefined,
-            mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
-            mediaSource, status: "published",
-            createdAt: new Date(), updatedAt: new Date(),
-          })
+          publishPost(buildPostData(acc.accountId, acc.platform as Platform, mediaUrls, "published"))
         )
       )
       const results = allResults.flat()
@@ -257,6 +337,19 @@ export default function ComposerPage() {
 
   const handleSchedule = async () => {
     if (!content || selectedAccountIds.length === 0 || !scheduledDate || !scheduledTime) return
+    
+    // Validate scheduled time
+    const [year, month, day] = scheduledDate.split('-').map(Number)
+    const [hours, minutes] = scheduledTime.split(':').map(Number)
+    const scheduledDateTime = new Date(year, month - 1, day, hours, minutes, 0, 0)
+    const now = new Date()
+    const minFutureTime = new Date(now.getTime() + (10 * 60 * 1000)) // 10 minutes minimum for Facebook
+    
+    if (scheduledDateTime <= minFutureTime) {
+      showNotification("error", "Scheduled time must be at least 10 minutes in the future")
+      return
+    }
+    
     setIsScheduling(true); setScheduleOpen(false)
     setPublishProgress(0)
     setPublishStep("uploading")
@@ -268,19 +361,15 @@ export default function ComposerPage() {
       setPublishStep("publishing")
 
       const allResults = await Promise.all(
-        selectedAccounts.map((acc) =>
-          publishPost({
-            accountIds: [acc.accountId],
-            platform: acc.platform,
-            content: getEffectiveContent(acc.platform),
-            tags: tags.length > 0 ? tags : undefined,
-            mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
-            mediaSource,
-            scheduledAt: new Date(`${scheduledDate}T${scheduledTime}`),
-            status: "scheduled",
-            createdAt: new Date(), updatedAt: new Date(),
-          })
-        )
+        selectedAccounts.map((acc) => {
+          const scheduledDateTime = (() => {
+            // Create date in local timezone instead of UTC
+            const [year, month, day] = scheduledDate.split('-').map(Number)
+            const [hours, minutes] = scheduledTime.split(':').map(Number)
+            return new Date(year, month - 1, day, hours, minutes, 0, 0)
+          })()
+          return publishPost(buildPostData(acc.accountId, acc.platform as Platform, mediaUrls, "scheduled", scheduledDateTime))
+        })
       )
       const results = allResults.flat()
       setPublishProgress(100)
@@ -312,13 +401,7 @@ export default function ComposerPage() {
     setIsSavingDraft(true)
     try {
       const acc = selectedAccounts[0]
-      await publishPost({
-        accountIds: selectedAccountIds,
-        platform: acc.platform, content,
-        tags: tags.length > 0 ? tags : undefined,
-        mediaUrls: [], mediaSource, status: "draft",
-        createdAt: new Date(), updatedAt: new Date(),
-      })
+      await publishPost(buildPostData(acc.accountId, acc.platform as Platform, [], "draft"))
       showNotification("success", "Saved as draft!")
       resetForm()
     } catch (e) {
@@ -330,7 +413,7 @@ export default function ComposerPage() {
   const firstVideo = mediaFiles.find(isVideo)
   const previewImageUrl = firstImage ? getObjectUrl(firstImage) : null
   const previewVideoUrl = firstVideo ? getObjectUrl(firstVideo) : null
-  const canPublish = content.trim().length > 0 && selectedAccountIds.length > 0
+  const canSubmit = content.trim().length > 0 && selectedAccountIds.length > 0
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)]">
@@ -444,6 +527,23 @@ export default function ComposerPage() {
               />
             )}
 
+            {hasInstagram && (
+              <InstagramOptions
+                location={instagramLocation}
+                onLocationChange={setInstagramLocation}
+                products={instagramProducts}
+                onAddProduct={(product) => setInstagramProducts(prev => [...prev, product])}
+                onRemoveProduct={(productId) => setInstagramProducts(prev => prev.filter(p => p.id !== productId))}
+                mentions={instagramMentions}
+                onAddMention={(mention) => setInstagramMentions(prev => [...prev, mention])}
+                onRemoveMention={(username) => setInstagramMentions(prev => prev.filter(m => m.username !== username))}
+                altText={instagramAltText}
+                onAltTextChange={setInstagramAltText}
+                isStoryMode={false} // Would be determined by media type/user selection
+                isReelsMode={mediaFiles.some(isVideo)} // Auto-detect based on video presence
+              />
+            )}
+
             <PostOptions
               isRecurring={isRecurring}
               onToggleRecurring={() => setIsRecurring((v) => !v)}
@@ -457,7 +557,7 @@ export default function ComposerPage() {
           </div>
 
           <BottomBar
-            canPublish={canPublish}
+            canPublish={canSubmit && canPublish}
             canSchedule={canSchedule}
             planLoading={planLoading}
             isPublishing={isPublishing}

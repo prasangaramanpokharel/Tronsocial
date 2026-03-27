@@ -2,6 +2,7 @@ import { google } from "googleapis"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message } from "@/types/social"
 import { ISocialPlatformAdapter } from "./socialPlatformAdapter"
 import type { FacebookPagePost } from "./facebookAdapter"
+import { getPublicMediaUrl } from "@/utils/media"
 
 const YOUTUBE_UPLOAD_BASE = "https://www.googleapis.com/upload/youtube/v3"
 
@@ -68,12 +69,23 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
       }
     }
 
+    // Validate required content
+    if (!post.content || post.content.trim() === "") {
+      return {
+        id: `yt_err_${Date.now()}`,
+        platform: "youtube",
+        accountId: post.accountIds[0] || "unknown",
+        status: "failed",
+        error: "Post content is required for YouTube posts.",
+      }
+    }
+
     const isScheduled = post.scheduledAt && new Date(post.scheduledAt) > new Date()
 
     const videoMetadata = {
       snippet: {
-        title: post.content.slice(0, 100) || "Untitled Video",
-        description: post.content,
+        title: post.content.trim().slice(0, 100) || "Untitled Video",
+        description: post.content.trim(),
         categoryId: "22",
         ...(post.tags && post.tags.length > 0 && { tags: post.tags }),
       },
@@ -110,7 +122,7 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
     const uploadUri = initiateResponse.headers.get("Location")
     if (!uploadUri) throw new Error("YouTube did not return an upload URI")
 
-    const videoUrl = post.mediaUrls[0]
+    const videoUrl = getPublicMediaUrl(post.mediaUrls[0])
     const videoResponse = await fetch(videoUrl)
     if (!videoResponse.ok) throw new Error(`Failed to fetch video from URL: ${videoUrl}`)
 

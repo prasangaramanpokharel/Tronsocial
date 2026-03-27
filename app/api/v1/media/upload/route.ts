@@ -1,17 +1,23 @@
 import { NextRequest, NextResponse } from "next/server"
-import { writeFile, mkdir } from "fs/promises"
-import { join } from "path"
-import { existsSync } from "fs"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
+import { 
+  uploadToCloudinary, 
+  ALLOWED_MIME_TYPES, 
+  MAX_FILE_SIZE_BYTES 
+} from "@/services/storage/cloudinary"
 
 export async function POST(request: NextRequest) {
+  // Authenticate user
   const token = getTokenFromRequest(request)
   const payload = token ? await verifyToken(token) : null
-  if (!payload) return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
+  if (!payload) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
+  }
 
   try {
     const formData = await request.formData()
     const file = formData.get("file") as File
+    const platform = (formData.get("platform") as string) || 'general'
     const accountId = formData.get("accountId") as string | null
 
     if (!file) {
@@ -21,67 +27,78 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const allowedTypes = [
-      "image/jpeg", "image/png", "image/gif", "image/webp",
-      "video/mp4", "video/quicktime", "video/x-msvideo", "video/webm",
-      "video/x-matroska", "video/mpeg", "video/3gpp",
-    ]
-    const allowedExts = /\.(jpg|jpeg|png|gif|webp|mp4|mov|avi|webm|mkv|mpeg|3gp)$/i
-    const typeOk = allowedTypes.includes(file.type) || allowedExts.test(file.name)
+    // Validate file type
+    const allowedExts = /\.(jpg|jpeg|png|gif|webp|avif|mp4|mov|avi|webm|mkv|mpeg|3gp)$/i
+    const typeOk = ALLOWED_MIME_TYPES.includes(file.type) || allowedExts.test(file.name)
     if (!typeOk) {
       return NextResponse.json(
-        { message: "Invalid file type. Supported: JPG, PNG, GIF, WebP, MP4, MOV, AVI, WebM, MKV." },
+        { 
+          message: "Invalid file type. Supported: JPG, PNG, GIF, WebP, AVIF, MP4, MOV, AVI, WebM, MKV, MPEG, 3GP",
+          allowedTypes: ALLOWED_MIME_TYPES
+        },
         { status: 400 }
       )
     }
 
-    const maxSize = 500 * 1024 * 1024
-    if (file.size > maxSize) {
+    // Validate file size
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      const maxSizeMB = Math.round(MAX_FILE_SIZE_BYTES / (1024 * 1024))
+      const fileSizeMB = Math.round(file.size / (1024 * 1024) * 10) / 10
       return NextResponse.json(
-        { message: "File size exceeds 500MB limit" },
-        { status: 400 }
+        { 
+          message: `File "${file.name}" is too large (${fileSizeMB}MB). Maximum allowed: ${maxSizeMB}MB`,
+          maxSize: MAX_FILE_SIZE_BYTES,
+          receivedSize: file.size,
+          maxSizeMB,
+          fileSizeMB
+        },
+        { status: 413 } // 413 Payload Too Large
       )
     }
 
-    const uploadDir = join(process.cwd(), "public", "uploads")
-    if (!existsSync(uploadDir)) {
-      await mkdir(uploadDir, { recursive: true })
-    }
-
-    const timestamp = Date.now()
-    const random = Math.random().toString(36).slice(2, 8)
-    const extension = file.name.split(".").pop()
-    const filename = `${timestamp}_${random}_${accountId || "local"}.${extension}`
-    const filepath = join(uploadDir, filename)
-
+    // Convert file to buffer
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
-    await writeFile(filepath, buffer)
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL
-    if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is not configured")
-    const url = `${appUrl}/api/v1/uploads/${filename}`
-    const mediaId = `media_${timestamp}`
+    // Upload to Cloudinary with secure folder structure
+    const result = await uploadToCloudinary(
+      buffer,
+      file.type,
+      file.name,
+      payload.sub, // userId from JWT
+      platform
+    )
 
     return NextResponse.json({
-      url,
-      mediaId,
-      filename,
-      size: file.size,
+      success: true,
+      file: {
+        id: result.cloudinaryId,
+        url: result.accessUrl, // Secure API endpoint for app usage
+        publicUrl: result.publicAccessUrl, // Public API endpoint for social platforms
+        secureUrl: result.secureUrl, // Direct Cloudinary URL (for internal use)
+        filename: file.name,
+        size: result.size,
+        type: file.type,
+        format: result.format,
+        platform,
+        userId: payload.sub,
+      },
+      // Legacy compatibility
+      url: result.accessUrl,
+      publicUrl: result.publicAccessUrl,
+      mediaId: `cloudinary_${result.cloudinaryId.replace(/[^a-zA-Z0-9]/g, '_')}`,
+      filename: file.name,
+      size: result.size,
       type: file.type,
     })
   } catch (error) {
+    console.error('Media upload error:', error)
     return NextResponse.json(
-      { message: error instanceof Error ? error.message : "Failed to upload media" },
+      { 
+        message: error instanceof Error ? error.message : "Failed to upload media",
+        error: process.env.NODE_ENV === 'development' ? error : undefined
+      },
       { status: 500 }
     )
   }
-}
-
-export const config = {
-  api: {
-    bodyParser: {
-      sizeLimit: "500mb",
-    },
-  },
 }

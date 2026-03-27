@@ -4,6 +4,7 @@ import { query, queryOne } from "@/lib/db"
 import { AdapterFactory } from "@/services/api/adapters"
 import type { SocialAccount } from "@/types/social"
 import { redisCache } from "@/lib/upstash/upstash"
+import { checkAccountLimit } from "@/lib/featureGate"
 
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)
@@ -32,6 +33,21 @@ export async function POST(request: NextRequest) {
   const payload = token ? await verifyToken(token) : null
   if (!payload) return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
 
+  // Check account limit before proceeding with connection
+  const accountLimitCheck = await checkAccountLimit(payload.sub)
+  if (!accountLimitCheck.allowed) {
+    return NextResponse.json(
+      {
+        message: "Account connection limit reached",
+        error: `Your ${accountLimitCheck.planName} plan allows ${accountLimitCheck.limit} connected account${accountLimitCheck.limit === 1 ? '' : 's'}. You currently have ${accountLimitCheck.used} account${accountLimitCheck.used === 1 ? '' : 's'} connected. Upgrade your plan to connect more accounts.`,
+        planName: accountLimitCheck.planName,
+        limit: accountLimitCheck.limit,
+        used: accountLimitCheck.used
+      },
+      { status: 403 }
+    )
+  }
+
   const { platform, accessToken, pageId } = await request.json()
   if (!platform || !accessToken) {
     return NextResponse.json({ message: "Platform and accessToken are required" }, { status: 400 })
@@ -53,6 +69,26 @@ export async function POST(request: NextRequest) {
       { message: "This social account is already connected to a different user" },
       { status: 409 }
     )
+  }
+
+  // Check if user already owns this account (reconnection case) - don't count against limit
+  const isReconnection = existingOwner && existingOwner.user_id === payload.sub
+
+  // If it's a new account (not a reconnection), double-check the limit after fetching profile
+  if (!isReconnection) {
+    const currentAccountLimitCheck = await checkAccountLimit(payload.sub)
+    if (!currentAccountLimitCheck.allowed) {
+      return NextResponse.json(
+        {
+          message: "Account connection limit reached",
+          error: `Your ${currentAccountLimitCheck.planName} plan allows ${currentAccountLimitCheck.limit} connected account${currentAccountLimitCheck.limit === 1 ? '' : 's'}. You currently have ${currentAccountLimitCheck.used} account${currentAccountLimitCheck.used === 1 ? '' : 's'} connected. Upgrade your plan to connect more accounts.`,
+          planName: currentAccountLimitCheck.planName,
+          limit: currentAccountLimitCheck.limit,
+          used: currentAccountLimitCheck.used
+        },
+        { status: 403 }
+      )
+    }
   }
 
   const [account] = await query(
