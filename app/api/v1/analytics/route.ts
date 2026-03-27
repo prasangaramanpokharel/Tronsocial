@@ -187,6 +187,9 @@ export async function GET(request: NextRequest) {
   const currShares = parseInt(agg?.total_shares ?? "0", 10)
   const prevFollowers = parseInt(prevAgg?.followers_count ?? "0", 10)
 
+  // Initialize page analytics before metrics - will be populated in account loop
+  const livePageAnalyticsByPlatform: Record<string, { reach: number; impressions: number; views: number; mediaViews: number; mediaViewsUnique: number; followers: number }> = {}
+
   const metrics = {
     likes: currLikes,
     comments: currComments,
@@ -195,6 +198,8 @@ export async function GET(request: NextRequest) {
     impressions: parseInt(agg?.total_impressions ?? "0", 10),
     followers: totalFollowers,
     views: parseInt(agg?.total_views ?? "0", 10),
+    mediaViews: 0, // Will be updated after collecting from Facebook
+    mediaViewsUnique: 0, // Will be updated after collecting from Facebook
     // Engagement rate per docs section 6: (likes + comments + shares) / followers × 100
     engagementRate: totalFollowers > 0 
       ? Math.round(((currLikes + currComments + currShares) / totalFollowers) * 100 * 10) / 10 
@@ -347,12 +352,9 @@ export async function GET(request: NextRequest) {
 
   const livePostsByExternalId = new Map<string, {
     reactions: number; comments: number; shares: number; reach: number
-    impressions: number; message: string; createdTime: string
-    fullPicture?: string; platform: string
-  }>()
-
-  // Page-level analytics (reach/impressions) collected per platform for fallback patching
-  const livePageAnalyticsByPlatform: Record<string, { reach: number; impressions: number; views: number; mediaViews: number; mediaViewsUnique: number; followers: number }> = {}
+     impressions: number; message: string; createdTime: string
+     fullPicture?: string; platform: string
+   }>()
 
   for (const account of connectedAccounts) {
     try {
@@ -434,10 +436,16 @@ export async function GET(request: NextRequest) {
            livePageAnalyticsByPlatform[account.platform].impressions += sumImpressions
          }
        }
-    } catch {}
-  }
+     } catch {}
+   }
 
-  if (allPosts.length === 0) {
+   // Capture mediaViews metrics from Facebook page-level analytics
+   if (livePageAnalyticsByPlatform.facebook) {
+     metrics.mediaViews = livePageAnalyticsByPlatform.facebook.mediaViews ?? 0
+     metrics.mediaViewsUnique = livePageAnalyticsByPlatform.facebook.mediaViewsUnique ?? 0
+   }
+
+   if (allPosts.length === 0) {
     const cutoff = new Date()
     cutoff.setDate(cutoff.getDate() - days)
      for (const [externalId, lp] of livePostsByExternalId) {

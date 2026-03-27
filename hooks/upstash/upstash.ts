@@ -10,6 +10,7 @@ const fetcher = (url: string) =>
 interface AnalyticsMetrics {
   likes: number; comments: number; shares: number
   reach: number; impressions: number; followers: number; views: number
+  mediaViews: number; mediaViewsUnique: number
   engagementRate: number
   likesChange: number; commentsChange: number; sharesChange: number; followersChange: number
 }

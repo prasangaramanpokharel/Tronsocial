@@ -161,16 +161,18 @@ export default function AnalyticsPage() {
     await mutateAnalytics()
   }, [mutateAnalytics])
 
-  const metricCards = data ? [
-    { name: "Likes",       value: data.metrics.likes,       change: data.metrics.likesChange,     icon: Heart,        color: "text-pink-500",   bg: "bg-pink-500/10" },
-    { name: "Comments",    value: data.metrics.comments,    change: data.metrics.commentsChange,  icon: MessageSquare, color: "text-blue-500",  bg: "bg-blue-500/10" },
-    { name: "Shares",      value: data.metrics.shares,      change: data.metrics.sharesChange,    icon: Share2,       color: "text-green-500",  bg: "bg-green-500/10" },
-    { name: "Followers",   value: data.metrics.followers,   change: data.metrics.followersChange, icon: Users,        color: "text-purple-500", bg: "bg-purple-500/10" },
-    { name: "Reach",       value: data.metrics.reach,       change: 0,                            icon: Eye,          color: "text-orange-500", bg: "bg-orange-500/10" },
-    { name: "Impressions", value: data.metrics.impressions, change: 0,                            icon: BarChart2,    color: "text-cyan-500",   bg: "bg-cyan-500/10" },
-    { name: "Views",       value: data.metrics.views,       change: 0,                            icon: Film,         color: "text-red-500",    bg: "bg-red-500/10" },
-    { name: "Engagement Rate", value: data.metrics.engagementRate, change: 0, icon: TrendingUp, color: "text-indigo-500", bg: "bg-indigo-500/10", isPercentage: true },
-  ] : []
+   const metricCards = data ? [
+     { name: "Likes",       value: data.metrics.likes,       change: data.metrics.likesChange,     icon: Heart,        color: "text-pink-500",   bg: "bg-pink-500/10" },
+     { name: "Comments",    value: data.metrics.comments,    change: data.metrics.commentsChange,  icon: MessageSquare, color: "text-blue-500",  bg: "bg-blue-500/10" },
+     { name: "Shares",      value: data.metrics.shares,      change: data.metrics.sharesChange,    icon: Share2,       color: "text-green-500",  bg: "bg-green-500/10" },
+     { name: "Followers",   value: data.metrics.followers,   change: data.metrics.followersChange, icon: Users,        color: "text-purple-500", bg: "bg-purple-500/10" },
+     { name: "Reach",       value: data.metrics.reach,       change: 0,                            icon: Eye,          color: "text-orange-500", bg: "bg-orange-500/10" },
+     { name: "Impressions", value: data.metrics.impressions, change: 0,                            icon: BarChart2,    color: "text-cyan-500",   bg: "bg-cyan-500/10" },
+     { name: "Views",       value: data.metrics.views,       change: 0,                            icon: Film,         color: "text-red-500",    bg: "bg-red-500/10" },
+     { name: "Media Views", value: data.metrics.mediaViews,       change: 0,                            icon: Film,         color: "text-amber-500",  bg: "bg-amber-500/10" },
+     { name: "Media Views Unique", value: data.metrics.mediaViewsUnique, change: 0,             icon: Users,        color: "text-lime-500",   bg: "bg-lime-500/10" },
+     { name: "Engagement Rate", value: data.metrics.engagementRate, change: 0, icon: TrendingUp, color: "text-indigo-500", bg: "bg-indigo-500/10", isPercentage: true },
+   ] : []
 
   const rangeLabel = timeRange === "1d" ? "today" : timeRange === "7d" ? "7 days" : timeRange === "14d" ? "14 days" : timeRange === "28d" ? "28 days" : timeRange === "30d" ? "30 days" : "90 days"
 
