@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
 import Image from "next/image"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -41,13 +41,9 @@ export default function PostCommentsPage() {
   const [replyError, setReplyError] = useState<string | null>(null)
   const [replySuccess, setReplySuccess] = useState(false)
 
-  useEffect(() => {
-    if (postId) {
-      fetchPostComments()
-    }
-  }, [postId])
+  const fetchPostComments = useCallback(async () => {
+    if (!postId) return
 
-  const fetchPostComments = async () => {
     setIsLoading(true)
     setError(null)
     try {
@@ -73,7 +69,11 @@ export default function PostCommentsPage() {
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [postId])
+
+  useEffect(() => {
+    fetchPostComments()
+  }, [fetchPostComments])
 
   const handleReply = async () => {
     if (!replyText.trim()) return

@@ -206,7 +206,7 @@ export default function InstagramDebugPage() {
               <Instagram className="h-12 w-12 text-muted-foreground mb-3" />
               <p className="text-sm font-medium mb-1">Instagram Debug Tests</p>
               <p className="text-xs text-muted-foreground mb-4">
-                Click "Run Debug Tests" to check your Instagram API connections
+                Click &quot;Run Debug Tests&quot; to check your Instagram API connections
               </p>
             </CardContent>
           </Card>
