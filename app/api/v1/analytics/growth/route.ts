@@ -19,12 +19,23 @@ export async function GET(request: NextRequest) {
   const cacheKey = `analytics:growth:${payload.sub}:${range}:${platformFilter}:${accountId ?? "all"}`
 
   const result = await redisCache.cache(cacheKey, days <= 1 ? 30 : 300, async () => {
+    // Build query with consistent parameter numbering
+    let paramIndex = 1
+    const params: unknown[] = [payload.sub]
+    let whereClause = `WHERE user_id = $${paramIndex++} AND connection_status = 'connected'`
+    
+    if (platformFilter !== "all") {
+      whereClause += ` AND platform = $${paramIndex++}`
+      params.push(platformFilter)
+    }
+    if (accountId) {
+      whereClause += ` AND account_id = $${paramIndex++}`
+      params.push(accountId)
+    }
+    
     const accounts = await query<{ account_id: string; platform: string }>(
-      `SELECT account_id, platform FROM social_accounts WHERE user_id = $1 AND connection_status = 'connected'${platformFilter !== "all" ? " AND platform = $2" : ""}${accountId ? " AND account_id = $3" : ""}`,
-      platformFilter !== "all" && accountId ? [payload.sub, platformFilter, accountId] : 
-      platformFilter !== "all" ? [payload.sub, platformFilter] :
-      accountId ? [payload.sub, accountId] :
-      [payload.sub]
+      `SELECT account_id, platform FROM social_accounts ${whereClause}`,
+      params
     )
 
     if (accounts.length === 0) return { growth: [], platforms: [] }
