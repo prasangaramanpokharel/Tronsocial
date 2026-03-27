@@ -38,7 +38,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
   async fetchProfile(): Promise<Profile> {
     const res = await fetch(
       `${GRAPH_API_BASE}/${this.igUserId}` +
-      `?fields=id,name,username,profile_picture_url,followers_count` +
+      `?fields=id,name,username,profile_picture_url,followers_count,biography,website,media_count,ig_id` +
       `&${this.authParams()}`
     )
     const data = await res.json()
@@ -51,6 +51,8 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       displayName: data.name,
       avatarUrl: data.profile_picture_url || undefined,
       followersCount: data.followers_count || 0,
+      mediaCount: data.media_count,
+      website: data.website,
       isConnected: true,
       accessToken: this.accessToken,
     }
@@ -368,6 +370,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
         shares: 0,
         impressions: 0,
         reach: 0,
+        views: 0,
       }))
 
       await Promise.all(
@@ -394,10 +397,73 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       url = data.paging?.next ?? null
     }
 
-    return allPosts.sort(
-      (a, b) => new Date(b.createdTime).getTime() - new Date(a.createdTime).getTime()
-    )
-  }
+     return allPosts.sort(
+       (a, b) => new Date(b.createdTime).getTime() - new Date(a.createdTime).getTime()
+     )
+   }
+
+   /**
+    * Fetch post-level insights (reach, saved, likes, comments, shares, views, total_interactions)
+    * Per docs: GET /{media_id}/insights with lifetime period
+    */
+   async fetchPostInsights(postId: string): Promise<{
+     reach: number
+     saved: number
+     likes: number
+     comments: number
+     shares: number
+     views: number
+     totalInteractions: number
+   }> {
+     const metrics = ["reach", "saved", "likes", "comments", "shares", "video_views", "total_interactions"].join(",")
+     const url = `${GRAPH_API_BASE}/${postId}/insights?metric=${metrics}&${this.authParams()}`
+
+     try {
+       const res = await fetch(url)
+       const data: {
+         data?: Array<{ name: string; values?: Array<{ value: number }> }>
+         error?: { message?: string }
+       } = await res.json()
+
+       if (data.error) {
+         return { reach: 0, saved: 0, likes: 0, comments: 0, shares: 0, views: 0, totalInteractions: 0 }
+       }
+
+       const result = { reach: 0, saved: 0, likes: 0, comments: 0, shares: 0, views: 0, totalInteractions: 0 }
+
+       for (const insight of data.data || []) {
+         const value = insight.values?.[0]?.value ?? 0
+
+         switch (insight.name) {
+           case "reach":
+             result.reach = Number(value)
+             break
+           case "saved":
+             result.saved = Number(value)
+             break
+           case "likes":
+             result.likes = Number(value)
+             break
+           case "comments":
+             result.comments = Number(value)
+             break
+           case "shares":
+             result.shares = Number(value)
+             break
+           case "video_views":
+             result.views = Number(value)
+             break
+           case "total_interactions":
+             result.totalInteractions = Number(value)
+             break
+         }
+       }
+
+       return result
+     } catch {
+       return { reach: 0, saved: 0, likes: 0, comments: 0, shares: 0, views: 0, totalInteractions: 0 }
+     }
+   }
 
   private async fetchRecentMediaIds(): Promise<string[]> {
     const res = await fetch(
@@ -428,7 +494,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
 
     const res = await fetch(
       `${GRAPH_API_BASE}/${postId}/comments` +
-      `?fields=id,username,text,timestamp,replies{id,username,text,timestamp}` +
+      `?fields=id,username,text,timestamp,like_count,replies{id,username,text,timestamp,like_count}` +
       `&${this.authParams()}`
     )
     const data = await res.json()
@@ -446,6 +512,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
         content: c.text,
         timestamp: new Date(c.timestamp),
         isRead: false,
+        likeCount: c.like_count,
       })
     }
 
@@ -597,5 +664,88 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
 
   async disconnect(): Promise<void> {
     this.accessToken = ""
+  }
+
+  async fetchPagePhotos(
+    limit: number = 10,
+    since?: number,
+    until?: number
+  ): Promise<Array<{ id: string; createdTime: string; link: string; picture: string; name?: string }>> {
+    try {
+      let url = `${GRAPH_API_BASE}/${this.igUserId}/media?fields=id,media_type,timestamp&limit=${limit}&${this.authParams()}`
+      if (since) url += `&since=${since}`
+      if (until) url += `&until=${until}`
+
+      const res = await fetch(url)
+      const data: { data?: Array<{ id: string; media_type: string; timestamp: string }> } = await res.json()
+
+      const photos = (data.data || []).filter((m) => m.media_type === "IMAGE")
+
+      return photos.map((p) => ({
+        id: p.id,
+        createdTime: p.timestamp,
+        link: `https://instagram.com/p/${p.id}`,
+        picture: "",
+        name: "Instagram Photo",
+      }))
+    } catch {
+      return []
+    }
+  }
+
+  async fetchPageVideos(
+    limit: number = 10,
+    since?: number,
+    until?: number
+  ): Promise<Array<{ id: string; title?: string; description?: string; createdTime: string; length: number; views: number; permalinkUrl: string }>> {
+    try {
+      let url = `${GRAPH_API_BASE}/${this.igUserId}/media?fields=id,media_type,timestamp,video_duration,play_count,caption&limit=${limit}&${this.authParams()}`
+      if (since) url += `&since=${since}`
+      if (until) url += `&until=${until}`
+
+      const res = await fetch(url)
+      const data: { data?: Array<{ id: string; media_type: string; timestamp: string; video_duration?: number; play_count?: number; caption?: string }> } = await res.json()
+
+      const videos = (data.data || []).filter((m) => m.media_type === "VIDEO" || m.media_type === "CAROUSEL")
+
+      return videos.map((v) => ({
+        id: v.id,
+        title: "Instagram Video",
+        description: v.caption || undefined,
+        createdTime: v.timestamp,
+        length: v.video_duration || 0,
+        views: v.play_count || 0,
+        permalinkUrl: `https://instagram.com/p/${v.id}`,
+      }))
+    } catch {
+      return []
+    }
+  }
+
+  async fetchPageFeed(
+    limit: number = 10,
+    since?: number,
+    until?: number
+  ): Promise<Array<{ id: string; message: string; createdTime: string; permalinkUrl: string; reactions: number; comments: number; shares: number }>> {
+    try {
+      let url = `${GRAPH_API_BASE}/${this.igUserId}/media?fields=id,caption,timestamp,like_count,comments_count&limit=${limit}&${this.authParams()}`
+      if (since) url += `&since=${since}`
+      if (until) url += `&until=${until}`
+
+      const res = await fetch(url)
+      const data: { data?: Array<{ id: string; caption?: string; timestamp: string; like_count?: number; comments_count?: number }> } = await res.json()
+
+      return (data.data || []).map((m) => ({
+        id: m.id,
+        message: m.caption || "",
+        createdTime: m.timestamp,
+        permalinkUrl: `https://instagram.com/p/${m.id}`,
+        reactions: m.like_count || 0,
+        comments: m.comments_count || 0,
+        shares: 0,
+      }))
+    } catch {
+      return []
+    }
   }
 }

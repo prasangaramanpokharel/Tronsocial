@@ -50,3 +50,6 @@ nul
 AGENTS.md
 
 testing
+
+# test and debug files - specific directories only
+app/test/

@@ -91,8 +91,6 @@ async function scheduleImmediate(
       })
     })
     
-    console.log(`✅ QStash immediate schedule: Post ${postId} scheduled for immediate execution`)
-    
     return {
       messageId: response.messageId,
       scheduledAt,
@@ -100,7 +98,6 @@ async function scheduleImmediate(
       success: true
     }
   } catch (error) {
-    console.error("❌ QStash immediate scheduling failed:", error)
     throw error
   }
 }
@@ -138,8 +135,6 @@ async function scheduleWithDelay(
       })
     })
     
-    console.log(`✅ QStash delay schedule: Post ${postId} scheduled for ${delaySec}s delay (${scheduledAt.toISOString()})`)
-    
     return {
       messageId: response.messageId,
       scheduledAt,
@@ -147,7 +142,6 @@ async function scheduleWithDelay(
       success: true
     }
   } catch (error) {
-    console.error("❌ QStash delay scheduling failed:", error)
     throw error
   }
 }
@@ -190,8 +184,6 @@ async function scheduleWithCron(
       })
     })
     
-    console.log(`✅ QStash cron schedule: Post ${postId} scheduled with cron "${cronExpression}" for ${scheduledAt.toISOString()}`)
-    
     return {
       messageId: response.messageId,
       scheduledAt,
@@ -199,7 +191,6 @@ async function scheduleWithCron(
       success: true
     }
   } catch (error) {
-    console.error("❌ QStash cron scheduling failed:", error)
     throw error
   }
 }
@@ -213,8 +204,6 @@ export async function scheduleUpcomingPostsWithQStash(): Promise<{
   failed: number
   results: QStashScheduleResult[]
 }> {
-  console.log("🔍 QStash: Checking for posts needing precise scheduling...")
-  
   try {
     // Find posts scheduled within next 2 hours that need precise timing
     const upcomingPosts = await query<{
@@ -234,11 +223,8 @@ export async function scheduleUpcomingPostsWithQStash(): Promise<{
     `)
     
     if (upcomingPosts.length === 0) {
-      console.log("✅ QStash: No posts need precise scheduling")
       return { scheduled: 0, failed: 0, results: [] }
     }
-    
-    console.log(`📅 QStash: Found ${upcomingPosts.length} posts for precise scheduling`)
     
     const results: QStashScheduleResult[] = []
     let scheduled = 0
@@ -262,22 +248,16 @@ export async function scheduleUpcomingPostsWithQStash(): Promise<{
         `, [result.messageId, post.id])
         
         results.push(result)
-        scheduled++
-        
-        console.log(`✅ QStash scheduled: ${post.id} (${result.method}) -> ${result.messageId}`)
-        
-      } catch (error) {
-        console.error(`❌ QStash failed for post ${post.id}:`, error)
-        failed++
+         scheduled++
+         
+       } catch (error) {
+         failed++
       }
     }
-    
-    console.log(`📊 QStash Summary: ${scheduled} scheduled, ${failed} failed`)
     
     return { scheduled, failed, results }
     
   } catch (error) {
-    console.error("❌ QStash batch scheduling failed:", error)
     return { scheduled: 0, failed: 1, results: [] }
   }
 }
@@ -298,14 +278,11 @@ export async function cancelQStashSchedule(messageId: string): Promise<boolean> 
     })
     
     if (response.ok) {
-      console.log(`✅ QStash: Cancelled scheduled message ${messageId}`)
-      return true
-    } else {
-      console.error(`❌ QStash: Failed to cancel message ${messageId}:`, response.status)
-      return false
+       return true
+     } else {
+       return false
     }
   } catch (error) {
-    console.error("❌ QStash cancel failed:", error)
     return false
   }
 }
@@ -322,13 +299,11 @@ export async function listQStashSchedules(): Promise<any[]> {
     })
     
     if (response.ok) {
-      return await response.json()
-    } else {
-      console.error("❌ Failed to list QStash schedules:", response.status)
-      return []
+       return await response.json()
+     } else {
+       return []
     }
   } catch (error) {
-    console.error("❌ QStash list schedules failed:", error)
     return []
   }
 }

@@ -73,6 +73,7 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
       displayName: user?.display_name || user?.open_id || this.accountId,
       avatarUrl: user?.avatar_url || undefined,
       followersCount: user?.follower_count || 0,
+      mediaCount: user?.video_count,
       isConnected: true,
       accessToken: this.accessToken,
     }
@@ -135,12 +136,10 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
     ]
     
     if (isVideoUrl(url) && !supportedVideoTypes.includes(mimeType)) {
-      console.warn(`TikTok: Potentially unsupported video format: ${mimeType}, converting to video/mp4`)
       // Force MP4 for better compatibility
       mimeType = "video/mp4"
     }
     
-    console.log(`TikTok: Successfully fetched video - size: ${buffer.length}, contentType: ${contentType}, mimeType: ${mimeType}`)
     
     return { buffer, mimeType, size: buffer.byteLength }
   }
@@ -227,16 +226,13 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
   }
 
   private async scheduleVideoPost(post: PostData, videoUrl: string): Promise<PostResponse> {
-    console.log(`TikTok: Starting video post - URL: ${videoUrl}`)
     
     // First, try the PULL_FROM_URL method (recommended)
     try {
-      return await this.scheduleVideoPostPullFromUrl(post, videoUrl)
-    } catch (pullError) {
-      console.warn(`TikTok: PULL_FROM_URL failed, falling back to chunked upload:`, pullError)
-      
-      // Fallback to chunked upload method
-      return await this.scheduleVideoPostChunkedUpload(post, videoUrl)
+       return await this.scheduleVideoPostPullFromUrl(post, videoUrl)
+     } catch (pullError) {
+       // Fallback to chunked upload method
+       return await this.scheduleVideoPostChunkedUpload(post, videoUrl)
     }
   }
 
@@ -276,7 +272,6 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
       throw new Error("TikTok did not return publish_id for PULL_FROM_URL")
     }
 
-    console.log(`TikTok: PULL_FROM_URL method succeeded with publish_id: ${publishId}`)
 
     return {
       id: publishId,
@@ -358,12 +353,10 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
       throw new Error("TikTok did not return publish_id or upload_url")
     }
 
-    console.log(`TikTok upload starting: size=${size}, chunks=${totalChunkCount}, mimeType=${mimeType}`)
     
     try {
       await this.uploadChunked(uploadUrl, buffer, mimeType, chunkSize, totalChunkCount)
     } catch (error) {
-      console.error("TikTok upload failed:", error)
       throw new Error(`TikTok upload failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
     }
 
@@ -553,6 +546,7 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
         shares:      v.share_count   || 0,
         impressions: v.view_count    || 0,
         reach:       v.view_count    || 0,
+        views:       v.view_count    || 0,
       }))
     } catch {
       return []

@@ -50,6 +50,8 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
       displayName: snippet.title!,
       avatarUrl: snippet.thumbnails?.default?.url ?? undefined,
       followersCount: parseInt(statistics.subscriberCount ?? "0", 10),
+      mediaCount: parseInt(statistics.videoCount ?? "0", 10),
+      website: snippet.customUrl ? `https://youtube.com/${snippet.customUrl}` : undefined,
       isConnected: true,
       accessToken: this.accessToken,
     }
@@ -254,6 +256,7 @@ export class YouTubeAdapter implements ISocialPlatformAdapter {
         shares: 0,
         impressions: parseInt(stats.viewCount ?? "0", 10),
         reach: parseInt(stats.viewCount ?? "0", 10),
+        views: parseInt(stats.viewCount ?? "0", 10),
       })
     }
 

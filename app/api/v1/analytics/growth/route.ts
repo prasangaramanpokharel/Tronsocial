@@ -11,21 +11,30 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const range = searchParams.get("range") ?? "30d"
   const rawPlatform = searchParams.get("platform") ?? "all"
+  const accountId = searchParams.get("account_id") ?? null
   const platformFilter = ["facebook", "instagram", "tiktok", "youtube"].includes(rawPlatform)
     ? rawPlatform
     : "all"
-  const days = range === "1d" ? 1 : range === "7d" ? 7 : range === "90d" ? 90 : 30
-  const cacheKey = `analytics:growth:${payload.sub}:${range}:${platformFilter}`
+  const days = range === "1d" ? 1 : range === "7d" ? 7 : range === "14d" ? 14 : range === "28d" ? 28 : range === "90d" ? 90 : 30
+  const cacheKey = `analytics:growth:${payload.sub}:${range}:${platformFilter}:${accountId ?? "all"}`
 
   const result = await redisCache.cache(cacheKey, days <= 1 ? 30 : 300, async () => {
     const accounts = await query<{ account_id: string; platform: string }>(
-      `SELECT account_id, platform FROM social_accounts WHERE user_id = $1 AND connection_status = 'connected'${platformFilter !== "all" ? " AND platform = $2" : ""}`,
-      platformFilter !== "all" ? [payload.sub, platformFilter] : [payload.sub]
+      `SELECT account_id, platform FROM social_accounts WHERE user_id = $1 AND connection_status = 'connected'${platformFilter !== "all" ? " AND platform = $2" : ""}${accountId ? " AND account_id = $3" : ""}`,
+      platformFilter !== "all" && accountId ? [payload.sub, platformFilter, accountId] : 
+      platformFilter !== "all" ? [payload.sub, platformFilter] :
+      accountId ? [payload.sub, accountId] :
+      [payload.sub]
     )
 
     if (accounts.length === 0) return { growth: [], platforms: [] }
 
     const accountIds = accounts.map((a) => a.account_id)
+    
+    // Calculate date range on JavaScript side
+    const startDate = new Date()
+    startDate.setDate(startDate.getDate() - days)
+    const startDateStr = startDate.toISOString().split('T')[0]
 
     const rows = await query<{ date: string; platform: string; followers: number }>(
       `SELECT
@@ -34,11 +43,11 @@ export async function GET(request: NextRequest) {
          SUM(aa.followers_count) AS followers
        FROM account_analytics aa
        JOIN social_accounts sa ON sa.account_id = aa.account_id
-       WHERE aa.account_id = ANY($1::text[])
-         AND aa.date >= CURRENT_DATE - ($2 || ' days')::INTERVAL
+       WHERE aa.account_id = ANY($1)
+         AND aa.date >= $2::date
        GROUP BY aa.date, sa.platform
        ORDER BY aa.date ASC`,
-      [accountIds, days.toString()]
+      [accountIds, startDateStr]
     )
 
     const dateMap: Record<string, Record<string, number>> = {}

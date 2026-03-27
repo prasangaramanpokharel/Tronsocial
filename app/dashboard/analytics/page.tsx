@@ -25,6 +25,7 @@ import { useAccounts } from "@/contexts/accountsContext"
 interface AnalyticsMetrics {
   likes: number; comments: number; shares: number
   reach: number; impressions: number; followers: number; views: number
+  engagementRate: number
   likesChange: number; commentsChange: number; sharesChange: number; followersChange: number
 }
 
@@ -35,7 +36,7 @@ interface PlatformStat {
 interface TopPost {
   id: string; content: string; platform: string; publishedAt: string
   mediaUrls: string[]; likes: number; comments: number; shares: number
-  reach: number; impressions: number
+  reach: number; impressions: number; saved?: number; totalInteractions?: number
 }
 
 interface TrendPoint {
@@ -75,12 +76,13 @@ const HOUR_LABELS = Array.from({ length: 24 }, (_, h) =>
 )
 
 function exportPostsCSV(posts: TopPost[]) {
-  const header = ["id","platform","published_at","content","likes","comments","shares","reach","impressions"]
+  const header = ["id","platform","published_at","content","likes","comments","shares","reach","impressions","saved","total_interactions"]
   const rows = posts.map((p) => [
     p.id, p.platform,
     p.publishedAt ? new Date(p.publishedAt).toISOString() : "",
     `"${p.content.replace(/"/g, '""')}"`,
     p.likes, p.comments, p.shares, p.reach, p.impressions,
+    p.saved ?? 0, p.totalInteractions ?? 0,
   ])
   const csv = [header.join(","), ...rows.map((r) => r.join(","))].join("\n")
   const blob = new Blob([csv], { type: "text/csv" })
@@ -94,8 +96,9 @@ function exportPostsCSV(posts: TopPost[]) {
 }
 
 export default function AnalyticsPage() {
-  const [timeRange, setTimeRange] = useState<"1d" | "7d" | "30d" | "90d">("7d")
+  const [timeRange, setTimeRange] = useState<"1d" | "7d" | "14d" | "28d" | "30d" | "90d">("7d")
   const [platformFilter, setPlatformFilter] = useState<string>("all")
+  const [accountFilter, setAccountFilter] = useState<string>("all")
   const [chartMetric, setChartMetric] = useState<ChartMetric>("engagement")
   const [isSyncing, setIsSyncing] = useState(false)
   const [syncMessage, setSyncMessage] = useState<string | null>(null)
@@ -103,6 +106,11 @@ export default function AnalyticsPage() {
 
   const { accounts, isLoading: accountsLoading } = useAccounts()
   const connectedPlatforms = Array.from(new Set(accounts.map((a) => a.platform)))
+  
+  // Filter accounts by selected platform
+  const accountsForPlatform = platformFilter === "all" 
+    ? accounts 
+    : accounts.filter((a) => a.platform === platformFilter)
 
   const {
     data,
@@ -116,7 +124,7 @@ export default function AnalyticsPage() {
     bestTimesLoading,
     contentTypes,
     contentTypesLoading,
-  } = useAnalytics(timeRange, platformFilter)
+  } = useAnalytics(timeRange, platformFilter, accountFilter !== "all" ? accountFilter : undefined)
 
   // Show skeletons both on first load and when re-fetching due to range/platform change
   const metricsLoading = isLoading || isValidating
@@ -161,9 +169,10 @@ export default function AnalyticsPage() {
     { name: "Reach",       value: data.metrics.reach,       change: 0,                            icon: Eye,          color: "text-orange-500", bg: "bg-orange-500/10" },
     { name: "Impressions", value: data.metrics.impressions, change: 0,                            icon: BarChart2,    color: "text-cyan-500",   bg: "bg-cyan-500/10" },
     { name: "Views",       value: data.metrics.views,       change: 0,                            icon: Film,         color: "text-red-500",    bg: "bg-red-500/10" },
+    { name: "Engagement Rate", value: data.metrics.engagementRate, change: 0, icon: TrendingUp, color: "text-indigo-500", bg: "bg-indigo-500/10", isPercentage: true },
   ] : []
 
-  const rangeLabel = timeRange === "1d" ? "today" : timeRange === "7d" ? "7 days" : timeRange === "30d" ? "30 days" : "90 days"
+  const rangeLabel = timeRange === "1d" ? "today" : timeRange === "7d" ? "7 days" : timeRange === "14d" ? "14 days" : timeRange === "28d" ? "28 days" : timeRange === "30d" ? "30 days" : "90 days"
 
   const chartTrends = useMemo((): TrendPoint[] => {
     if (chartMetric === "engagement" && (data?.trends?.length ?? 0) > 0) return data?.trends ?? []
@@ -215,73 +224,123 @@ export default function AnalyticsPage() {
     ? Array.from(new Set(growthData.flatMap((row) => Object.keys(row).filter((k) => k !== "date"))))
     : connectedPlatforms
 
+  // Get selected account details for display
+  const selectedAccount = accountFilter !== "all" 
+    ? accounts.find((a) => a.accountId === accountFilter)
+    : null
+
   return (
     <div className="p-6">
       <div className="max-w-6xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Analytics</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Track performance across your connected accounts</p>
-        </div>
+        {/* Header Section */}
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight">Analytics</h1>
+              {selectedAccount ? (
+                <p className="text-sm text-muted-foreground mt-0.5">
+                  <span className="flex items-center gap-2">
+                    {selectedAccount.platform && <PlatformIcon platform={selectedAccount.platform} size={16} />}
+                    <span>{selectedAccount.displayName}</span>
+                  </span>
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground mt-0.5">Track performance across your connected accounts</p>
+              )}
+            </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {data?.allPosts && data.allPosts.length > 0 && (
-            <>
-              <Button variant="outline" size="sm" onClick={() => exportPostsCSV(data.allPosts)}>
-                <Download className="mr-1.5 h-3.5 w-3.5" />
-                Export CSV
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => typeof window !== "undefined" && window.print()}>
-                <Printer className="mr-1.5 h-3.5 w-3.5" />
-                Print
-              </Button>
-            </>
-          )}
+            <div className="flex flex-wrap items-center gap-2">
+              {data?.allPosts && data.allPosts.length > 0 && (
+              <>
+                <Button variant="outline" size="sm" onClick={() => exportPostsCSV(data.allPosts)}>
+                  <Download className="mr-1.5 h-3.5 w-3.5" />
+                  Export CSV
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => typeof window !== "undefined" && window.print()}>
+                  <Printer className="mr-1.5 h-3.5 w-3.5" />
+                  Print
+                </Button>
+              </>
+            )}
 
-          <Button variant="outline" size="sm" onClick={handleRefresh} disabled={metricsLoading || isSyncing}>
-            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isSyncing || metricsLoading ? "animate-spin" : ""}`} />
-            {isSyncing ? "Syncing…" : "Sync & Refresh"}
-          </Button>
+            <Button variant="outline" size="sm" onClick={handleRefresh} disabled={metricsLoading || isSyncing}>
+              <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isSyncing || metricsLoading ? "animate-spin" : ""}`} />
+              {isSyncing ? "Syncing…" : "Sync & Refresh"}
+            </Button>
+            </div>
+          </div>
 
-          <div className="flex items-center gap-1 rounded-lg border bg-card p-1">
-            <button
-              onClick={() => setPlatformFilter("all")}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                platformFilter === "all" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-              }`}
-            >All</button>
-            {accountsLoading && connectedPlatforms.length === 0 ? (
-              <div className="flex items-center gap-1 px-2">
-                <div className="h-5 w-16 rounded bg-muted animate-pulse" />
-                <div className="h-5 w-16 rounded bg-muted animate-pulse" />
+          {/* Account/Page Selector - Prominent Display */}
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Select Page</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1 rounded-lg border bg-card p-1">
+                <button
+                  onClick={() => setPlatformFilter("all")}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    platformFilter === "all" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >All Platforms</button>
+                {accountsLoading && connectedPlatforms.length === 0 ? (
+                  <div className="flex items-center gap-1 px-2">
+                    <div className="h-5 w-16 rounded bg-muted animate-pulse" />
+                    <div className="h-5 w-16 rounded bg-muted animate-pulse" />
+                  </div>
+                ) : connectedPlatforms.map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => { setPlatformFilter(p); setAccountFilter("all") }}
+                    className={`flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors ${
+                      platformFilter === p ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <PlatformIcon platform={p} size={14} />
+                    <span>{platformDisplayNames[p] ?? p}</span>
+                  </button>
+                ))}
               </div>
-            ) : connectedPlatforms.map((p) => (
-              <button
-                key={p}
-                onClick={() => setPlatformFilter(p)}
-                className={`flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors ${
-                  platformFilter === p ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <PlatformIcon platform={p} size={14} />
-                <span>{platformDisplayNames[p] ?? p}</span>
-              </button>
-            ))}
+
+              {accountsForPlatform.length > 0 && (
+                <div className="flex items-center gap-1 rounded-lg border bg-card p-1">
+                  <button
+                    onClick={() => setAccountFilter("all")}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                      accountFilter === "all" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >All Accounts</button>
+                  {accountsForPlatform.map((account) => (
+                    <button
+                      key={account.id}
+                      onClick={() => setAccountFilter(account.accountId)}
+                      className={`flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors truncate max-w-[200px] ${
+                        accountFilter === account.accountId ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                      }`}
+                      title={account.displayName}
+                    >
+                      <span className="truncate">{account.displayName}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center gap-1 rounded-lg border bg-card p-1">
-            {(["1d","7d","30d","90d"] as const).map((r) => (
-              <button
-                key={r}
-                onClick={() => setTimeRange(r)}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                  timeRange === r ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-                }`}
-              >{r === "1d" ? "Today" : r === "7d" ? "7D" : r === "30d" ? "30D" : "90D"}</button>
-            ))}
-          </div>
+           {/* Time Range Selector */}
+           <div className="space-y-2">
+             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Time Range</p>
+             <div className="flex items-center gap-1 rounded-lg border bg-card p-1">
+               {(["1d","7d","14d","28d","30d","90d"] as const).map((r) => (
+                 <button
+                   key={r}
+                   onClick={() => setTimeRange(r)}
+                   className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                     timeRange === r ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                   }`}
+                 >{r === "1d" ? "Today" : r === "7d" ? "7D" : r === "14d" ? "14D" : r === "28d" ? "28D" : r === "30d" ? "30D" : "90D"}</button>
+               ))}
+             </div>
+           </div>
         </div>
-      </div>
 
       {syncMessage && (
         <div className="rounded-lg border border-green-500/50 bg-green-500/10 p-4 text-sm text-green-700 dark:text-green-400">
@@ -314,7 +373,11 @@ export default function AnalyticsPage() {
                       <metric.icon className={`h-3.5 w-3.5 ${metric.color}`} />
                     </div>
                   </div>
-                  <div className="text-xl font-bold">{formatCompactNumber(metric.value)}</div>
+                  <div className="text-xl font-bold">
+                    {(metric as any).isPercentage 
+                      ? `${metric.value.toFixed(1)}%` 
+                      : formatCompactNumber(metric.value)}
+                  </div>
                   {metric.change !== 0 && (
                     <div className="flex items-center gap-1 mt-1">
                       {metric.change >= 0

@@ -90,8 +90,34 @@ async function syncAccount(account: AccountRow): Promise<void> {
 
   if (followersCount > 0) {
     await query(
-      `UPDATE social_accounts SET followers_count = $1, last_synced_at = NOW() WHERE account_id = $2`,
-      [followersCount, account.account_id]
+      `UPDATE social_accounts SET 
+        followers_count = $1, 
+        website = $2,
+        category = $3,
+        verification_status = $4,
+        media_count = $5,
+        fan_count = $6,
+        phone = $7,
+        location_street = $8,
+        location_city = $9,
+        location_zip = $10,
+        location_country = $11,
+        last_synced_at = NOW() 
+      WHERE account_id = $12`,
+      [
+        followersCount,
+        profile.website || null,
+        profile.category || null,
+        profile.verificationStatus || null,
+        profile.mediaCount || null,
+        profile.fanCount || null,
+        profile.phone || null,
+        profile.locationStreet || null,
+        profile.locationCity || null,
+        profile.locationZip || null,
+        profile.locationCountry || null,
+        account.account_id,
+      ]
     )
   }
 }
@@ -123,11 +149,11 @@ async function handle(req: NextRequest): Promise<NextResponse> {
   await Promise.all(
     accounts.map(async (account) => {
       try {
-        await syncAccount(account)
-        synced++
-      } catch {
-        failed++
-      }
+         await syncAccount(account)
+         synced++
+       } catch (err) {
+         failed++
+       }
     })
   )
 

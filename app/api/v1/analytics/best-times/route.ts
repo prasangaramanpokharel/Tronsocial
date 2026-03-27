@@ -22,11 +22,12 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const range = searchParams.get("range") ?? "30d"
   const rawPlatform = searchParams.get("platform") ?? "all"
+  const accountId = searchParams.get("account_id") ?? null
   const platformFilter = ["facebook", "instagram", "tiktok", "youtube"].includes(rawPlatform)
     ? rawPlatform
     : "all"
-  const days = range === "1d" ? 1 : range === "7d" ? 7 : range === "90d" ? 90 : 30
-  const cacheKey = `analytics:best-times:${payload.sub}:${range}:${platformFilter}`
+  const days = range === "1d" ? 1 : range === "7d" ? 7 : range === "14d" ? 14 : range === "28d" ? 28 : range === "90d" ? 90 : 30
+  const cacheKey = `analytics:best-times:${payload.sub}:${range}:${platformFilter}:${accountId ?? "all"}`
 
   const result = await redisCache.cache(cacheKey, days <= 1 ? 30 : 300, async () => {
     const platformParam: (string | number)[] = platformFilter !== "all"
@@ -39,22 +40,26 @@ export async function GET(request: NextRequest) {
       total_engagement: number
       avg_engagement: number
     }>(
-      `SELECT
-         EXTRACT(DOW FROM p.published_at AT TIME ZONE 'UTC')::int AS dow,
-         EXTRACT(HOUR FROM p.published_at AT TIME ZONE 'UTC')::int AS hour,
-         COUNT(p.id)::int AS post_count,
-         COALESCE(SUM(ps.likes + ps.comments + ps.shares), 0)::int AS total_engagement,
-         COALESCE(AVG(ps.likes + ps.comments + ps.shares), 0)::float AS avg_engagement
-       FROM posts p
-       LEFT JOIN post_stats ps ON ps.post_id = p.id
-       WHERE p.user_id = $1
-         AND p.status = 'published'
-         AND p.published_at IS NOT NULL
-         AND p.published_at >= NOW() - ($2 || ' days')::INTERVAL
-         ${platformFilter !== "all" ? "AND p.platform = $3" : ""}
-       GROUP BY dow, hour
-       ORDER BY avg_engagement DESC`,
-      platformParam
+     `SELECT
+           EXTRACT(DOW FROM p.published_at AT TIME ZONE 'UTC')::int AS dow,
+           EXTRACT(HOUR FROM p.published_at AT TIME ZONE 'UTC')::int AS hour,
+           COUNT(p.id)::int AS post_count,
+           COALESCE(SUM(ps.likes + ps.comments + ps.shares), 0)::int AS total_engagement,
+           COALESCE(AVG(ps.likes + ps.comments + ps.shares), 0)::float AS avg_engagement
+         FROM posts p
+         LEFT JOIN post_stats ps ON ps.post_id = p.id
+         WHERE p.user_id = $1
+           AND p.status = 'published'
+           AND p.published_at IS NOT NULL
+           AND p.published_at >= NOW() - ($2 || ' days')::INTERVAL
+           ${platformFilter !== "all" ? "AND p.platform = $3" : ""}
+           ${accountId ? `AND $${platformFilter !== "all" ? "4" : "3"} = ANY(p.account_ids)` : ""}
+         GROUP BY dow, hour
+         ORDER BY avg_engagement DESC`,
+      platformFilter !== "all" && accountId ? [payload.sub, days.toString(), platformFilter, accountId] :
+      platformFilter !== "all" ? [payload.sub, days.toString(), platformFilter] :
+      accountId ? [payload.sub, days.toString(), accountId] :
+      [payload.sub, days.toString()]
     )
 
     const hasRealEngagement = rows.some((r) => r.avg_engagement > 0)
@@ -100,8 +105,11 @@ export async function GET(request: NextRequest) {
     }>(
       `SELECT account_id, platform, access_token, page_id
        FROM social_accounts
-       WHERE user_id = $1 AND connection_status = 'connected'${platformFilter !== "all" ? " AND platform = $2" : ""}`,
-      platformFilter !== "all" ? [payload.sub, platformFilter] : [payload.sub]
+       WHERE user_id = $1 AND connection_status = 'connected'${platformFilter !== "all" ? " AND platform = $2" : ""}${accountId ? ` AND account_id = $${platformFilter !== "all" ? "3" : "2"}` : ""}`,
+      platformFilter !== "all" && accountId ? [payload.sub, platformFilter, accountId] :
+      platformFilter !== "all" ? [payload.sub, platformFilter] :
+      accountId ? [payload.sub, accountId] :
+      [payload.sub]
     )
 
     interface LivePost {

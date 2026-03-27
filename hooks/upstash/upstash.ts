@@ -10,6 +10,7 @@ const fetcher = (url: string) =>
 interface AnalyticsMetrics {
   likes: number; comments: number; shares: number
   reach: number; impressions: number; followers: number; views: number
+  engagementRate: number
   likesChange: number; commentsChange: number; sharesChange: number; followersChange: number
 }
 
@@ -85,9 +86,9 @@ const SWR_LAZY: SWRConfiguration = {
   keepPreviousData: true,
 }
 
-export function useAnalytics(range: string, platform: string) {
+export function useAnalytics(range: string, platform: string, accountId?: string) {
   const main = useSWR<AnalyticsData>(
-    `/api/v1/analytics?range=${range}&platform=${platform}`,
+    `/api/v1/analytics?range=${range}&platform=${platform}${accountId ? `&account_id=${accountId}` : ""}`,
     fetcher,
     SWR_OPTIONS
   )
@@ -96,19 +97,19 @@ export function useAnalytics(range: string, platform: string) {
   const secondaryEnabled = !main.isLoading
 
   const growth = useSWR<GrowthData>(
-    secondaryEnabled ? `/api/v1/analytics/growth?range=${range}&platform=${platform}` : null,
+    secondaryEnabled ? `/api/v1/analytics/growth?range=${range}&platform=${platform}${accountId ? `&account_id=${accountId}` : ""}` : null,
     fetcher,
     SWR_LAZY
   )
 
   const bestTimes = useSWR<BestTimesData>(
-    secondaryEnabled ? `/api/v1/analytics/best-times?range=${range}&platform=${platform}` : null,
+    secondaryEnabled ? `/api/v1/analytics/best-times?range=${range}&platform=${platform}${accountId ? `&account_id=${accountId}` : ""}` : null,
     fetcher,
     SWR_LAZY
   )
 
   const contentTypes = useSWR<ContentTypesData>(
-    secondaryEnabled ? `/api/v1/analytics/content-types?range=${range}&platform=${platform}` : null,
+    secondaryEnabled ? `/api/v1/analytics/content-types?range=${range}&platform=${platform}${accountId ? `&account_id=${accountId}` : ""}` : null,
     fetcher,
     SWR_LAZY
   )

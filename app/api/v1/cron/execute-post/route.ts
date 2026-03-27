@@ -12,7 +12,6 @@ async function handler(req: NextRequest) {
   // Simple authentication check
   const isAuthorized = await verifyAuth(req)
   if (!isAuthorized) {
-    console.error("❌ Unauthorized QStash request")
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
@@ -24,17 +23,7 @@ async function handler(req: NextRequest) {
       return NextResponse.json({ error: "postId required" }, { status: 400 })
     }
     
-    console.log(`🚀 QStash executing post: ${postId} (source: ${source}, scheduled: ${scheduledAt})`)
-    
-    // Execute the individual post
     const result = await executePost(postId)
-    
-    // Log execution result
-    if (result.status === "published") {
-      console.log(`✅ QStash success: Post ${postId} published (external ID: ${result.externalId})`)
-    } else {
-      console.error(`❌ QStash failed: Post ${postId} - ${result.error || "Unknown error"}`)
-    }
     
     return NextResponse.json({
       ok: true,
@@ -47,7 +36,6 @@ async function handler(req: NextRequest) {
     
   } catch (error) {
     const message = error instanceof Error ? error.message : "Internal error"
-    console.error("❌ QStash execution error:", message)
     return NextResponse.json({ 
       error: message,
       qstashExecution: true 
@@ -79,7 +67,6 @@ async function verifyAuth(req: NextRequest): Promise<boolean> {
     
     return false
   } catch (error) {
-    console.error("Auth verification error:", error)
     return false
   }
 }

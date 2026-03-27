@@ -9,14 +9,19 @@ export async function GET(request: NextRequest) {
   const payload = token ? await verifyToken(token) : null
   if (!payload) return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
 
+  const { searchParams } = new URL(request.url)
+  const accountId = searchParams.get("account_id") || null
+
   const accounts = await query<{
     account_id: string
     platform: string
     access_token: string
     page_id: string | null
   }>(
-    "SELECT account_id, platform, access_token, page_id FROM social_accounts WHERE user_id = $1 AND connection_status = 'connected'",
-    [payload.sub]
+    `SELECT account_id, platform, access_token, page_id FROM social_accounts 
+     WHERE user_id = $1 AND connection_status = 'connected'
+     ${accountId ? `AND account_id = $2` : ""}`,
+    accountId ? [payload.sub, accountId] : [payload.sub]
   )
 
   const publishedPosts = await query<{ 

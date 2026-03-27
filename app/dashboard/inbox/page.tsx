@@ -10,6 +10,7 @@ import { MessageSquare, Send, Check, CheckCheck, RefreshCw, AlertCircle } from "
 import { formatRelativeTime } from "@/utils/formatting"
 import { Comment } from "@/types/social"
 import { PlatformIcon } from "@/components/icons/platform-icons"
+import { useAccounts } from "@/contexts/accountsContext"
 
 const platformColors: Record<string, string> = {
   facebook: "bg-blue-500",
@@ -31,13 +32,17 @@ export default function InboxPage() {
   const [error, setError] = useState<string | null>(null)
   const [replyError, setReplyError] = useState<string | null>(null)
   const [replySuccess, setReplySuccess] = useState(false)
+  const [accountFilter, setAccountFilter] = useState<string>("all")
+  const [allComments, setAllComments] = useState<Comment[]>([])
+
+  const { accounts, isLoading: accountsLoading } = useAccounts()
 
   const fetchInbox = useCallback(async () => {
     setIsLoading(true)
     setError(null)
     try {
       const [inboxRes, readRes] = await Promise.all([
-        fetch("/api/v1/inbox", { credentials: "include" }),
+        fetch(`/api/v1/inbox${accountFilter !== "all" ? `?account_id=${accountFilter}` : ""}`, { credentials: "include" }),
         fetch("/api/v1/inbox/mark-read", { credentials: "include" }),
       ])
       if (!inboxRes.ok) {
@@ -47,15 +52,15 @@ export default function InboxPage() {
       const data: InboxData = await inboxRes.json()
       const readIds: string[] = readRes.ok ? (await readRes.json().catch(() => [])) : []
       const readSet = new Set(readIds)
-      setComments(
-        (data.comments ?? []).map((c) => ({ ...c, timestamp: new Date(c.timestamp), isRead: readSet.has(c.id) }))
-      )
+      const commentsData = (data.comments ?? []).map((c) => ({ ...c, timestamp: new Date(c.timestamp), isRead: readSet.has(c.id) }))
+      setAllComments(commentsData)
+      setComments(commentsData)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to load inbox")
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [accountFilter])
 
   useEffect(() => {
     fetchInbox()
@@ -135,6 +140,30 @@ export default function InboxPage() {
           Refresh
         </Button>
       </div>
+
+      {accounts.length > 0 && (
+        <div className="flex items-center gap-1 rounded-lg border bg-card p-1 overflow-x-auto">
+          <button
+            onClick={() => setAccountFilter("all")}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors shrink-0 ${
+              accountFilter === "all" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+            }`}
+          >All</button>
+          {accounts.map((account) => (
+            <button
+              key={account.id}
+              onClick={() => setAccountFilter(account.accountId)}
+              className={`flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors truncate shrink-0 max-w-[150px] ${
+                accountFilter === account.accountId ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+              }`}
+              title={account.displayName}
+            >
+              <PlatformIcon platform={account.platform} size={14} />
+              {account.displayName}
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && (
         <div className="flex items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
@@ -240,6 +269,11 @@ export default function InboxPage() {
                                 {item.platform}
                               </Badge>
                             </div>
+                            {item.likeCount !== undefined && item.likeCount > 0 && (
+                              <Badge variant="secondary" className="text-xs h-5">
+                                ❤️ {item.likeCount}
+                              </Badge>
+                            )}
                           </div>
                         </div>
 
@@ -268,25 +302,30 @@ export default function InboxPage() {
             <CardContent>
               {selectedItem ? (
                 <div className="space-y-4">
-                  <div className="p-3 rounded-lg bg-muted">
-                    <div className="flex items-center gap-2 mb-2">
-                      <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center overflow-hidden">
-                        {selectedItem.authorAvatar ? (
-                          <Image src={selectedItem.authorAvatar} alt="avatar" width={32} height={32} unoptimized className="h-full w-full object-cover" />
-                        ) : (
-                          <MessageSquare className="h-4 w-4 text-muted-foreground" />
+                    <div className="p-3 rounded-lg bg-muted">
+                     <div className="flex items-center gap-2 mb-2">
+                        <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center overflow-hidden">
+                          {selectedItem.authorAvatar ? (
+                            <Image src={selectedItem.authorAvatar} alt="avatar" width={32} height={32} unoptimized className="h-full w-full object-cover" />
+                          ) : (
+                            <MessageSquare className="h-4 w-4 text-muted-foreground" />
+                          )}
+                        </div>
+                        <div className="flex-1">
+                          <p className="text-sm font-medium">{selectedItem.author}</p>
+                          <div className="flex items-center gap-1">
+                            <PlatformIcon platform={selectedItem.platform} size={12} />
+                            <p className="text-xs text-muted-foreground capitalize">
+                              {selectedItem.platform} · {formatRelativeTime(selectedItem.timestamp)}
+                            </p>
+                          </div>
+                        </div>
+                        {selectedItem.likeCount !== undefined && selectedItem.likeCount > 0 && (
+                          <Badge variant="secondary" className="text-xs h-5 shrink-0">
+                            ❤️ {selectedItem.likeCount}
+                          </Badge>
                         )}
                       </div>
-                      <div>
-                        <p className="text-sm font-medium">{selectedItem.author}</p>
-                        <div className="flex items-center gap-1">
-                          <PlatformIcon platform={selectedItem.platform} size={12} />
-                          <p className="text-xs text-muted-foreground capitalize">
-                            {selectedItem.platform} · {formatRelativeTime(selectedItem.timestamp)}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
                     <p className="text-sm mb-2">{selectedItem.content}</p>
                     {selectedItem.postContent && (
                       <div className="p-2 bg-background rounded text-xs">

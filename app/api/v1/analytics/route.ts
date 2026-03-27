@@ -27,6 +27,8 @@ async function refreshYouTubeToken(refreshToken: string): Promise<string | null>
 const RANGE_DAYS_MAP: Record<string, number> = {
   "1d":  1,
   "7d":  7,
+  "14d": 14,
+  "28d": 28,
   "30d": 30,
   "90d": 90,
 }
@@ -46,29 +48,46 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const range = searchParams.get("range") || "7d"
   const rawPlatform = searchParams.get("platform") || "all"
+  const accountId = searchParams.get("account_id") || null
   const platformFilter: PlatformFilter = (VALID_PLATFORMS as readonly string[]).includes(rawPlatform)
     ? (rawPlatform as PlatformFilter)
     : "all"
   const days = rangeToDays(range)
   // Shorter TTL for tighter ranges so live data stays accurate; 1d gets 30s for near-real-time
   const cacheTtl = days <= 1 ? 30 : days <= 7 ? 60 : days <= 30 ? 120 : 300
-  const cacheKey = `analytics:${payload.sub}:${range}:${platformFilter}`
+  const cacheKey = `analytics:${payload.sub}:${range}:${platformFilter}:${accountId || "all"}`
 
   const result = await redisCache.cache(cacheKey, cacheTtl, async () => {
   const platformClause = platformFilter !== "all" ? `AND sa.platform = $2` : ""
+  const accountClause = accountId ? `AND sa.account_id = $${platformFilter !== "all" ? 3 : 2}` : ""
   const platformParam = platformFilter !== "all" ? [payload.sub, platformFilter] : [payload.sub]
+  const accountParam = accountId ? [payload.sub, platformFilter !== "all" ? platformFilter : null, accountId].filter((x) => x !== null) : platformParam
   // Parameterised day counts — avoids INTERVAL string interpolation in queries
-  // Platform filter uses $2, so days starts at $3 when filtered, $2 otherwise
-  const daysParam = platformFilter !== "all" ? [payload.sub, platformFilter, days] : [payload.sub, days]
-  const daysPlaceholder = platformFilter !== "all" ? "$3" : "$2"
+  // Platform filter uses $2, account filter uses $3, so days starts at $3 or $4 depending on filters
+  const baseParamCount = 1
+  let paramIndex = baseParamCount + 1
+  const platformParamIndex = platformFilter !== "all" ? paramIndex : null
+  if (platformFilter !== "all") paramIndex++
+  const accountParamIndex = accountId ? paramIndex : null
+  if (accountId) paramIndex++
+  const daysParamIndex = paramIndex
+  
+  const daysParam = accountId 
+    ? [payload.sub, ...(platformFilter !== "all" ? [platformFilter] : []), accountId, days]
+    : (platformFilter !== "all" ? [payload.sub, platformFilter, days] : [payload.sub, days])
+  const daysPlaceholder = `$${daysParamIndex}`
+  
   // Previous period needs two day values: days*2 (far boundary) and days (near boundary)
-  const prevDaysParam = platformFilter !== "all"
-    ? [payload.sub, platformFilter, days * 2, days]
-    : [payload.sub, days * 2, days]
-  const prevDaysPlaceholderFar  = platformFilter !== "all" ? "$3" : "$2"
-  const prevDaysPlaceholderNear = platformFilter !== "all" ? "$4" : "$3"
-  const trendsDaysParam = platformFilter !== "all" ? [payload.sub, platformFilter, days] : [payload.sub, days]
-  const trendsDaysPlaceholder = platformFilter !== "all" ? "$3" : "$2"
+  const prevDaysParam = accountId
+    ? [payload.sub, ...(platformFilter !== "all" ? [platformFilter] : []), accountId, days * 2, days]
+    : (platformFilter !== "all" ? [payload.sub, platformFilter, days * 2, days] : [payload.sub, days * 2, days])
+  const prevDaysPlaceholderFar  = `$${daysParamIndex}`
+  const prevDaysPlaceholderNear = `$${daysParamIndex + 1}`
+  
+  const trendsDaysParam = accountId
+    ? [payload.sub, ...(platformFilter !== "all" ? [platformFilter] : []), accountId, days]
+    : (platformFilter !== "all" ? [payload.sub, platformFilter, days] : [payload.sub, days])
+  const trendsDaysPlaceholder = `$${daysParamIndex}`
 
 
   const aggRows = await query<{
@@ -97,6 +116,7 @@ export async function GET(request: NextRequest) {
          SELECT sa.account_id FROM social_accounts sa
          WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
          ${platformClause}
+         ${accountClause}
        )
        AND date >= CURRENT_DATE - (${daysPlaceholder}::int * INTERVAL '1 day')
        ORDER BY account_id, date DESC
@@ -112,8 +132,11 @@ export async function GET(request: NextRequest) {
       `SELECT COALESCE(SUM(followers_count), 0) AS followers_count
        FROM social_accounts
        WHERE user_id = $1 AND connection_status = 'connected'
-       ${platformFilter !== "all" ? `AND platform = $2` : ""}`,
-      platformParam
+       ${platformFilter !== "all" ? `AND platform = $2` : ""}
+       ${accountId ? `AND account_id = $${platformFilter !== "all" ? 3 : 2}` : ""}`,
+      accountId
+        ? [payload.sub, ...(platformFilter !== "all" ? [platformFilter] : []), accountId]
+        : (platformFilter !== "all" ? [payload.sub, platformFilter] : [payload.sub])
     )
     totalFollowers = parseInt(fallback[0]?.followers_count ?? "0", 10)
   }
@@ -144,6 +167,7 @@ export async function GET(request: NextRequest) {
          SELECT sa.account_id FROM social_accounts sa
          WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
          ${platformClause}
+         ${accountClause}
        )
        AND date >= CURRENT_DATE - (${prevDaysPlaceholderFar}::int * INTERVAL '1 day')
        AND date < CURRENT_DATE - (${prevDaysPlaceholderNear}::int * INTERVAL '1 day')
@@ -171,6 +195,10 @@ export async function GET(request: NextRequest) {
     impressions: parseInt(agg?.total_impressions ?? "0", 10),
     followers: totalFollowers,
     views: parseInt(agg?.total_views ?? "0", 10),
+    // Engagement rate per docs section 6: (likes + comments + shares) / followers × 100
+    engagementRate: totalFollowers > 0 
+      ? Math.round(((currLikes + currComments + currShares) / totalFollowers) * 100 * 10) / 10 
+      : 0,
     likesChange: changePct(currLikes, parseInt(prevAgg?.total_likes ?? "0", 10)),
     commentsChange: changePct(currComments, parseInt(prevAgg?.total_comments ?? "0", 10)),
     sharesChange: changePct(currShares, parseInt(prevAgg?.total_shares ?? "0", 10)),
@@ -208,6 +236,7 @@ export async function GET(request: NextRequest) {
       ) latest ON true
       WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
       ${platformFilter !== "all" ? `AND sa.platform = $2` : ""}
+      ${accountId ? `AND sa.account_id = $${platformFilter !== "all" ? 3 : 2}` : ""}
       GROUP BY sa.platform`,
     daysParam
   )
@@ -224,67 +253,80 @@ export async function GET(request: NextRequest) {
     return { platform: row.platform, followers, engagement, reach, views }
   })
 
-  const allPostsRows = await query<{
-    id: string
-    content: string
-    platform: string
-    external_id: string | null
-    published_at: string | null
-    created_at: string
-    media_urls: string[]
-    likes: string
-    comments: string
-    shares: string
-    reach: string
-    impressions: string
-  }>(
-    `SELECT p.id, p.content, p.platform, p.external_id,
-       p.published_at, p.created_at, p.media_urls,
-       COALESCE(SUM(ps.likes), 0)       AS likes,
-       COALESCE(SUM(ps.comments), 0)    AS comments,
-       COALESCE(SUM(ps.shares), 0)      AS shares,
-       COALESCE(SUM(ps.reach), 0)       AS reach,
-       COALESCE(SUM(ps.impressions), 0) AS impressions
-     FROM posts p
-     LEFT JOIN post_stats ps ON ps.post_id = p.id
-     WHERE p.user_id = $1
-       AND p.status = 'published'
-       AND p.published_at >= CURRENT_DATE - (${daysPlaceholder}::int * INTERVAL '1 day')
-       AND p.platform IN (
-         SELECT DISTINCT sa.platform FROM social_accounts sa
-         WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
-       )
-       ${platformFilter !== "all" ? `AND p.platform = $2` : ""}
-     GROUP BY p.id
-     ORDER BY p.published_at DESC NULLS LAST, p.created_at DESC`,
-    daysParam
-  )
+     const allPostsRows = await query<{
+        id: string
+        content: string
+        platform: string
+        external_id: string | null
+        published_at: string | null
+        created_at: string
+        media_urls: string[]
+        likes: string
+        comments: string
+        shares: string
+        reach: string
+        impressions: string
+        views: string
+        saved: string
+        total_interactions: string
+      }>(
+        `SELECT p.id, p.content, p.platform, p.external_id,
+           p.published_at, p.created_at, p.media_urls,
+           COALESCE(SUM(ps.likes), 0)               AS likes,
+           COALESCE(SUM(ps.comments), 0)            AS comments,
+           COALESCE(SUM(ps.shares), 0)              AS shares,
+           COALESCE(SUM(ps.reach), 0)               AS reach,
+           COALESCE(SUM(ps.impressions), 0)         AS impressions,
+           COALESCE(SUM(ps.views), 0)               AS views,
+           COALESCE(SUM(ps.saved), 0)               AS saved,
+           COALESCE(SUM(ps.total_interactions), 0)  AS total_interactions
+         FROM posts p
+         LEFT JOIN post_stats ps ON ps.post_id = p.id
+         WHERE p.user_id = $1
+           AND p.status = 'published'
+           AND p.published_at >= CURRENT_DATE - (${daysPlaceholder}::int * INTERVAL '1 day')
+           ${accountId ? `AND $${platformFilter !== "all" ? 3 : 2} = ANY(p.account_ids)` : `AND p.platform IN (
+             SELECT DISTINCT sa.platform FROM social_accounts sa
+             WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
+             ${platformFilter !== "all" ? `AND sa.platform = $2` : ""}
+           )`}
+           ${platformFilter !== "all" && !accountId ? `AND p.platform = $2` : ""}
+         GROUP BY p.id
+         ORDER BY p.published_at DESC NULLS LAST, p.created_at DESC`,
+      daysParam
+    )
 
-  interface PostItem {
-    id: string
-    content: string
-    platform: string
-    publishedAt: string
-    mediaUrls: string[]
-    likes: number
-    comments: number
-    shares: number
-    reach: number
-    impressions: number
-  }
+    interface PostItem {
+      id: string
+      content: string
+      platform: string
+      publishedAt: string
+      mediaUrls: string[]
+      likes: number
+      comments: number
+      shares: number
+      reach: number
+      impressions: number
+      views: number
+      saved: number
+      totalInteractions: number
+    }
 
-  const allPosts: PostItem[] = allPostsRows.map((row) => ({
-    id: row.id,
-    content: row.content,
-    platform: row.platform,
-    publishedAt: row.published_at ?? row.created_at,
-    mediaUrls: row.media_urls ?? [],
-    likes: parseInt(row.likes, 10),
-    comments: parseInt(row.comments, 10),
-    shares: parseInt(row.shares, 10),
-    reach: parseInt(row.reach, 10),
-    impressions: parseInt(row.impressions, 10),
-  }))
+    const allPosts: PostItem[] = allPostsRows.map((row) => ({
+      id: row.id,
+      content: row.content,
+      platform: row.platform,
+      publishedAt: row.published_at ?? row.created_at,
+      mediaUrls: row.media_urls ?? [],
+      likes: parseInt(row.likes, 10),
+      comments: parseInt(row.comments, 10),
+      shares: parseInt(row.shares, 10),
+      reach: parseInt(row.reach, 10),
+      impressions: parseInt(row.impressions, 10),
+      views: parseInt(row.views, 10),
+      saved: parseInt(row.saved, 10),
+      totalInteractions: parseInt(row.total_interactions, 10),
+    }))
 
   const connectedAccounts = await query<{
     account_id: string
@@ -296,8 +338,11 @@ export async function GET(request: NextRequest) {
     `SELECT account_id, platform, access_token, refresh_token, page_id
      FROM social_accounts
      WHERE user_id = $1 AND connection_status = 'connected'
-     ${platformFilter !== "all" ? `AND platform = $2` : ""}`,
-    platformParam
+     ${platformFilter !== "all" ? `AND platform = $2` : ""}
+     ${accountId ? `AND account_id = $${platformFilter !== "all" ? 3 : 2}` : ""}`,
+    accountId
+      ? [payload.sub, ...(platformFilter !== "all" ? [platformFilter] : []), accountId]
+      : (platformFilter !== "all" ? [payload.sub, platformFilter] : [payload.sub])
   )
 
   const livePostsByExternalId = new Map<string, {
@@ -307,7 +352,7 @@ export async function GET(request: NextRequest) {
   }>()
 
   // Page-level analytics (reach/impressions) collected per platform for fallback patching
-  const livePageAnalyticsByPlatform: Record<string, { reach: number; impressions: number }> = {}
+  const livePageAnalyticsByPlatform: Record<string, { reach: number; impressions: number; views: number; mediaViews: number; mediaViewsUnique: number; followers: number }> = {}
 
   for (const account of connectedAccounts) {
     try {
@@ -340,45 +385,23 @@ export async function GET(request: NextRequest) {
         account.page_id ?? undefined
       )
 
-      // For Facebook: fetch page-level insights directly to get reach/impressions
-      // without triggering a full _fetchPagePostsRaw() (which fetchPagePosts also calls below).
-      // This avoids double-fetching all posts from the Graph API.
-      if (account.platform === "facebook" && account.page_id) {
-        try {
-          const rangeEnd = new Date()
-          const rangeStart = new Date()
-          rangeStart.setDate(rangeStart.getDate() - days)
-          const since = Math.floor(rangeStart.getTime() / 1000)
-          const until = Math.floor(rangeEnd.getTime() / 1000)
-          const fbAppSecret = process.env.FACEBOOK_APP_SECRET || ""
-          const proof = fbAppSecret
-            ? createHmac("sha256", fbAppSecret).update(effectiveToken).digest("hex")
-            : ""
-          const authStr = `access_token=${effectiveToken}${proof ? `&appsecret_proof=${proof}` : ""}`
-          const insightsUrl =
-            `https://graph.facebook.com/v18.0/${account.page_id}/insights` +
-            `?metric=page_impressions_unique,page_impressions&period=day&since=${since}&until=${until}` +
-            `&${authStr}`
-          const insightsRes = await fetch(insightsUrl)
-          const insightsData = await insightsRes.json()
-          if (!insightsData.error) {
-            let pageReach = 0
-            let pageImpressions = 0
-            for (const insight of (insightsData.data || []) as { name: string; values?: { value: number }[] }[]) {
-              const total = (insight.values ?? []).reduce((s: number, v) => s + (Number(v.value) || 0), 0)
-              if (insight.name === "page_impressions_unique") pageReach = total
-              if (insight.name === "page_impressions") pageImpressions = total
-            }
-            if (pageReach > 0 || pageImpressions > 0) {
-              if (!livePageAnalyticsByPlatform[account.platform]) {
-                livePageAnalyticsByPlatform[account.platform] = { reach: 0, impressions: 0 }
-              }
-              livePageAnalyticsByPlatform[account.platform].reach += pageReach
-              livePageAnalyticsByPlatform[account.platform].impressions += pageImpressions
-            }
-          }
-        } catch {}
-      }
+       // For Facebook: use new fetchPageInsights method that batches all metrics (docs section 2 & 11)
+       if (account.platform === "facebook" && typeof (adapter as any).fetchPageInsights === "function") {
+         try {
+           const insights = await (adapter as any).fetchPageInsights(days)
+           if (insights.reach > 0 || insights.impressions > 0 || insights.views > 0 || insights.mediaViews > 0) {
+             if (!livePageAnalyticsByPlatform[account.platform]) {
+               livePageAnalyticsByPlatform[account.platform] = { reach: 0, impressions: 0, views: 0, mediaViews: 0, mediaViewsUnique: 0, followers: 0 }
+             }
+             livePageAnalyticsByPlatform[account.platform].reach += insights.reach
+             livePageAnalyticsByPlatform[account.platform].impressions += insights.impressions
+             livePageAnalyticsByPlatform[account.platform].views += insights.views
+             livePageAnalyticsByPlatform[account.platform].mediaViews += insights.mediaViews
+             livePageAnalyticsByPlatform[account.platform].mediaViewsUnique += insights.mediaViewsUnique
+             livePageAnalyticsByPlatform[account.platform].followers += insights.followers
+           }
+         } catch {}
+       }
 
       if (typeof adapter.fetchPagePosts !== "function") continue
       const livePosts = await adapter.fetchPagePosts()
@@ -396,43 +419,46 @@ export async function GET(request: NextRequest) {
         })
       }
 
-      // For Facebook: if per-post reach is all zero (no pages_read_engagement permission),
-      // the page-level getAnalytics() call already ran above and its totals are in
-      // livePageAnalyticsByPlatform. No need to re-sum here.
-      // For other platforms: sum post-level reach as the page-level fallback.
-      if (account.platform !== "facebook" && livePosts.length > 0) {
-        const sumReach = livePosts.reduce((s, p) => s + p.reach, 0)
-        const sumImpressions = livePosts.reduce((s, p) => s + p.impressions, 0)
-        if (sumReach > 0 || sumImpressions > 0) {
-          if (!livePageAnalyticsByPlatform[account.platform]) {
-            livePageAnalyticsByPlatform[account.platform] = { reach: 0, impressions: 0 }
-          }
-          livePageAnalyticsByPlatform[account.platform].reach += sumReach
-          livePageAnalyticsByPlatform[account.platform].impressions += sumImpressions
-        }
-      }
+       // For Facebook: if per-post reach is all zero (no pages_read_engagement permission),
+       // the page-level getAnalytics() call already ran above and its totals are in
+       // livePageAnalyticsByPlatform. No need to re-sum here.
+       // For other platforms: sum post-level reach as the page-level fallback.
+       if (account.platform !== "facebook" && livePosts.length > 0) {
+         const sumReach = livePosts.reduce((s, p) => s + p.reach, 0)
+         const sumImpressions = livePosts.reduce((s, p) => s + p.impressions, 0)
+         if (sumReach > 0 || sumImpressions > 0) {
+           if (!livePageAnalyticsByPlatform[account.platform]) {
+             livePageAnalyticsByPlatform[account.platform] = { reach: 0, impressions: 0, views: 0, mediaViews: 0, mediaViewsUnique: 0, followers: 0 }
+           }
+           livePageAnalyticsByPlatform[account.platform].reach += sumReach
+           livePageAnalyticsByPlatform[account.platform].impressions += sumImpressions
+         }
+       }
     } catch {}
   }
 
   if (allPosts.length === 0) {
     const cutoff = new Date()
     cutoff.setDate(cutoff.getDate() - days)
-    for (const [externalId, lp] of livePostsByExternalId) {
-      const postDate = lp.createdTime ? new Date(lp.createdTime) : null
-      if (postDate && postDate < cutoff) continue
-      allPosts.push({
-        id: externalId,
-        content: lp.message,
-        platform: lp.platform,
-        publishedAt: lp.createdTime,
-        mediaUrls: lp.fullPicture ? [lp.fullPicture] : [],
-        likes: lp.reactions,
-        comments: lp.comments,
-        shares: lp.shares,
-        reach: lp.reach,
-        impressions: lp.impressions,
-      })
-    }
+     for (const [externalId, lp] of livePostsByExternalId) {
+       const postDate = lp.createdTime ? new Date(lp.createdTime) : null
+       if (postDate && postDate < cutoff) continue
+        allPosts.push({
+          id: externalId,
+          content: lp.message,
+          platform: lp.platform,
+          publishedAt: lp.createdTime,
+          mediaUrls: lp.fullPicture ? [lp.fullPicture] : [],
+          likes: lp.reactions,
+          comments: lp.comments,
+          shares: lp.shares,
+          reach: lp.reach,
+          impressions: lp.impressions,
+          views: 0,
+          saved: 0,
+          totalInteractions: 0,
+        })
+     }
     allPosts.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
   } else {
     for (const post of allPosts) {
@@ -480,47 +506,67 @@ export async function GET(request: NextRequest) {
       // Enforce date range on live-only posts injected into existing DB results
       const cutoff = new Date()
       cutoff.setDate(cutoff.getDate() - days)
-      const postDate = lp.createdTime ? new Date(lp.createdTime) : null
-      if (postDate && postDate < cutoff) continue
-      allPosts.push({
-        id: externalId,
-        content: lp.message,
-        platform: lp.platform,
-        publishedAt: lp.createdTime,
-        mediaUrls: lp.fullPicture ? [lp.fullPicture] : [],
-        likes: lp.reactions,
-        comments: lp.comments,
-        shares: lp.shares,
-        reach: lp.reach,
-        impressions: lp.impressions,
-      })
-    }
-    allPosts.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
+       const postDate = lp.createdTime ? new Date(lp.createdTime) : null
+       if (postDate && postDate < cutoff) continue
+        allPosts.push({
+          id: externalId,
+          content: lp.message,
+          platform: lp.platform,
+          publishedAt: lp.createdTime,
+          mediaUrls: lp.fullPicture ? [lp.fullPicture] : [],
+          likes: lp.reactions,
+          comments: lp.comments,
+          shares: lp.shares,
+          reach: lp.reach,
+          impressions: lp.impressions,
+          views: 0,
+          saved: 0,
+          totalInteractions: 0,
+        })
+     }
+     allPosts.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
   }
 
   const metricsAreEmpty =
     metrics.likes === 0 && metrics.comments === 0 && metrics.shares === 0 &&
     metrics.reach === 0 && metrics.impressions === 0
 
-  if (metricsAreEmpty && allPosts.length > 0) {
+  // ALWAYS calculate metrics from live posts first, then fall back to DB cache if no live data
+  // This ensures we always get the most current data from Facebook
+  if (allPosts.length > 0) {
+    let liveMetrics = { likes: 0, comments: 0, shares: 0, reach: 0, impressions: 0, views: 0 }
     for (const post of allPosts) {
-      metrics.likes += post.likes
-      metrics.comments += post.comments
-      metrics.shares += post.shares
-      metrics.reach += post.reach
+      liveMetrics.likes += post.likes
+      liveMetrics.comments += post.comments
+      liveMetrics.shares += post.shares
+      liveMetrics.reach += post.reach
       if (post.platform === "youtube") {
-        metrics.views += post.impressions
+        liveMetrics.views += post.impressions
       } else {
-        metrics.impressions += post.impressions
+        liveMetrics.impressions += post.impressions
       }
+    }
+    
+    // Use live metrics if they have data, otherwise use DB cache
+    if (liveMetrics.likes > 0 || liveMetrics.comments > 0 || liveMetrics.shares > 0) {
+      metrics.likes = liveMetrics.likes
+      metrics.comments = liveMetrics.comments
+      metrics.shares = liveMetrics.shares
+    }
+    
+    // For reach/impressions, always prefer live data (DB cache is often stale)
+    if (liveMetrics.reach > 0 || liveMetrics.impressions > 0 || liveMetrics.views > 0) {
+      metrics.reach = liveMetrics.reach
+      metrics.impressions = liveMetrics.impressions
+      metrics.views = liveMetrics.views
     }
   }
 
   // If reach/impressions are still 0 after post-level aggregation, use page-level analytics fallback
-  if (metrics.reach === 0) {
+  if (metrics.reach === 0 || metrics.impressions === 0) {
     for (const [, pageLive] of Object.entries(livePageAnalyticsByPlatform)) {
-      metrics.reach += pageLive.reach
-      metrics.impressions += pageLive.impressions
+      if (metrics.reach === 0) metrics.reach += pageLive.reach
+      if (metrics.impressions === 0) metrics.impressions += pageLive.impressions
     }
   }
 
@@ -581,6 +627,7 @@ export async function GET(request: NextRequest) {
        AND sa.connection_status = 'connected'
        AND aa.date >= CURRENT_DATE - (${trendsDaysPlaceholder}::int * INTERVAL '1 day')
        ${platformFilter !== "all" ? `AND sa.platform = $2` : ""}
+       ${accountId ? `AND sa.account_id = $${platformFilter !== "all" ? 3 : 2}` : ""}
      GROUP BY aa.date, sa.platform
      ORDER BY aa.date ASC`,
     trendsDaysParam

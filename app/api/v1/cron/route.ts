@@ -17,15 +17,7 @@ async function handleCronExecution(req: NextRequest) {
   }
 
   try {
-    // Log QStash execution for testing
     const body = req.method === "POST" ? await req.json().catch(() => ({})) : {}
-    if (body.test || body.source?.includes("qstash")) {
-      console.log("🔔 QStash triggered cron execution:", {
-        timestamp: new Date().toISOString(),
-        source: body.source || "unknown",
-        test: body.test || false
-      })
-    }
 
     const [scheduled, recurring, evergreen] = await Promise.all([
       runScheduler(),

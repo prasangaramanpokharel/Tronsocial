@@ -13,7 +13,7 @@ interface PublishedPost {
 }
 
 async function syncFacebookPostStats(post: PublishedPost): Promise<void> {
-  const fields = "likes.summary(true),comments.summary(true),shares"
+  const fields = "likes.summary(true),comments.summary(true),shares,media_url,picture"
   const res = await fetch(
     `${GRAPH_API_BASE}/${post.external_id}?fields=${fields}&access_token=${post.access_token}`
   )
@@ -23,72 +23,102 @@ async function syncFacebookPostStats(post: PublishedPost): Promise<void> {
   const likes: number = data.likes?.summary?.total_count ?? 0
   const comments: number = data.comments?.summary?.total_count ?? 0
   const shares: number = data.shares?.count ?? 0
+  const mediaUrl: string | null = data.media_url || data.picture || null
+  let thumbnailUrl: string | null = null
 
+  // Get detailed insights for post-level metrics
   const insightsRes = await fetch(
-    `${GRAPH_API_BASE}/${post.external_id}/insights?metric=post_impressions,post_reach&access_token=${post.access_token}`
+    `${GRAPH_API_BASE}/${post.external_id}/insights?metric=post_impressions,post_impressions_unique,post_video_views,reach,saved,total_interactions&access_token=${post.access_token}`
   )
   const insightsData = await insightsRes.json()
   let impressions = 0
   let reach = 0
+  let views = 0
+  let saved = 0
+  let totalInteractions = 0
 
   if (!insightsData.error) {
     for (const item of insightsData.data || []) {
-      const value: number = item.values?.[item.values.length - 1]?.value ?? 0
+      const value: number = item.values?.[item.values.length - 1]?.value ?? item.value ?? 0
       if (item.name === "post_impressions") impressions = value
-      if (item.name === "post_reach") reach = value
+      if (item.name === "post_impressions_unique") reach = value
+      if (item.name === "post_video_views") views = value
+      if (item.name === "reach") reach = Math.max(reach, value)
+      if (item.name === "saved") saved = value
+      if (item.name === "total_interactions") totalInteractions = value
     }
   }
 
   await query(
-    `INSERT INTO post_stats (post_id, account_id, platform, likes, comments, shares, reach, impressions, fetched_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+    `INSERT INTO post_stats (post_id, account_id, platform, likes, comments, shares, reach, impressions, views, saved, total_interactions, media_url, thumbnail_url, external_id, fetched_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, NOW())
      ON CONFLICT (post_id, account_id) DO UPDATE
-       SET likes       = EXCLUDED.likes,
-           comments    = EXCLUDED.comments,
-           shares      = EXCLUDED.shares,
-           reach       = EXCLUDED.reach,
-           impressions = EXCLUDED.impressions,
-           fetched_at  = NOW()`,
-    [post.id, post.account_id, post.platform, likes, comments, shares, reach, impressions]
+       SET likes              = EXCLUDED.likes,
+           comments           = EXCLUDED.comments,
+           shares             = EXCLUDED.shares,
+           reach              = EXCLUDED.reach,
+           impressions        = EXCLUDED.impressions,
+           views              = EXCLUDED.views,
+           saved              = EXCLUDED.saved,
+           total_interactions = EXCLUDED.total_interactions,
+           media_url          = EXCLUDED.media_url,
+           thumbnail_url      = EXCLUDED.thumbnail_url,
+           external_id        = EXCLUDED.external_id,
+           fetched_at         = NOW()`,
+    [post.id, post.account_id, post.platform, likes, comments, shares, reach, impressions, views, saved, totalInteractions, mediaUrl, thumbnailUrl, post.external_id]
   )
 }
 
 async function syncInstagramPostStats(post: PublishedPost): Promise<void> {
   const res = await fetch(
-    `${GRAPH_API_BASE}/${post.external_id}?fields=like_count,comments_count&access_token=${post.access_token}`
+    `${GRAPH_API_BASE}/${post.external_id}?fields=like_count,comments_count,media_url,thumbnail_url&access_token=${post.access_token}`
   )
   const data = await res.json()
   if (data.error) throw new Error(data.error.message)
 
   const likes: number = data.like_count ?? 0
   const comments: number = data.comments_count ?? 0
+  const mediaUrl: string | null = data.media_url || null
+  const thumbnailUrl: string | null = data.thumbnail_url || null
 
   const insightsRes = await fetch(
-    `${GRAPH_API_BASE}/${post.external_id}/insights?metric=impressions,reach&access_token=${post.access_token}`
+    `${GRAPH_API_BASE}/${post.external_id}/insights?metric=impressions,reach,video_views,saved,total_interactions&access_token=${post.access_token}`
   )
   const insightsData = await insightsRes.json()
   let impressions = 0
   let reach = 0
+  let views = 0
+  let saved = 0
+  let totalInteractions = 0
 
   if (!insightsData.error) {
     for (const item of insightsData.data || []) {
       const value: number = item.values?.[item.values.length - 1]?.value ?? item.value ?? 0
       if (item.name === "impressions") impressions = value
       if (item.name === "reach") reach = value
+      if (item.name === "video_views") views = value
+      if (item.name === "saved") saved = value
+      if (item.name === "total_interactions") totalInteractions = value
     }
   }
 
   await query(
-    `INSERT INTO post_stats (post_id, account_id, platform, likes, comments, shares, reach, impressions, fetched_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+    `INSERT INTO post_stats (post_id, account_id, platform, likes, comments, shares, reach, impressions, views, saved, total_interactions, media_url, thumbnail_url, external_id, fetched_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, NOW())
      ON CONFLICT (post_id, account_id) DO UPDATE
-       SET likes       = EXCLUDED.likes,
-           comments    = EXCLUDED.comments,
-           shares      = EXCLUDED.shares,
-           reach       = EXCLUDED.reach,
-           impressions = EXCLUDED.impressions,
-           fetched_at  = NOW()`,
-    [post.id, post.account_id, post.platform, likes, comments, 0, reach, impressions]
+       SET likes              = EXCLUDED.likes,
+           comments           = EXCLUDED.comments,
+           shares             = EXCLUDED.shares,
+           reach              = EXCLUDED.reach,
+           impressions        = EXCLUDED.impressions,
+           views              = EXCLUDED.views,
+           saved              = EXCLUDED.saved,
+           total_interactions = EXCLUDED.total_interactions,
+           media_url          = EXCLUDED.media_url,
+           thumbnail_url      = EXCLUDED.thumbnail_url,
+           external_id        = EXCLUDED.external_id,
+           fetched_at         = NOW()`,
+    [post.id, post.account_id, post.platform, likes, comments, 0, reach, impressions, views, saved, totalInteractions, mediaUrl, thumbnailUrl, post.external_id]
   )
 }
 
@@ -118,19 +148,25 @@ async function syncTikTokPostStats(post: PublishedPost): Promise<void> {
   const likes = video.like_count ?? 0
   const comments = video.comment_count ?? 0
   const shares = video.share_count ?? 0
-  const reach = video.view_count ?? 0
+  const views = video.view_count ?? 0
 
   await query(
-    `INSERT INTO post_stats (post_id, account_id, platform, likes, comments, shares, reach, impressions, fetched_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+    `INSERT INTO post_stats (post_id, account_id, platform, likes, comments, shares, reach, impressions, views, saved, total_interactions, media_url, thumbnail_url, external_id, fetched_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, NOW())
      ON CONFLICT (post_id, account_id) DO UPDATE
-       SET likes       = EXCLUDED.likes,
-           comments    = EXCLUDED.comments,
-           shares      = EXCLUDED.shares,
-           reach       = EXCLUDED.reach,
-           impressions = EXCLUDED.impressions,
-           fetched_at  = NOW()`,
-    [post.id, post.account_id, post.platform, likes, comments, shares, reach, reach]
+       SET likes              = EXCLUDED.likes,
+           comments           = EXCLUDED.comments,
+           shares             = EXCLUDED.shares,
+           reach              = EXCLUDED.reach,
+           impressions        = EXCLUDED.impressions,
+           views              = EXCLUDED.views,
+           saved              = EXCLUDED.saved,
+           total_interactions = EXCLUDED.total_interactions,
+           media_url          = EXCLUDED.media_url,
+           thumbnail_url      = EXCLUDED.thumbnail_url,
+           external_id        = EXCLUDED.external_id,
+           fetched_at         = NOW()`,
+    [post.id, post.account_id, post.platform, likes, comments, shares, views, views, views, 0, 0, null, null, post.external_id]
   )
 }
 

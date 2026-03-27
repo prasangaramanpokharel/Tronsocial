@@ -21,6 +21,16 @@ export interface SocialAccount {
   tokenExpiresAt?: Date
   connectedAt: Date
   lastSyncedAt?: Date
+  website?: string
+  category?: string
+  verificationStatus?: string
+  mediaCount?: number
+  fanCount?: number
+  phone?: string
+  locationStreet?: string
+  locationCity?: string
+  locationZip?: string
+  locationCountry?: string
 }
 
 export interface ConnectionCredentials {
@@ -42,6 +52,16 @@ export interface Profile {
   followersCount: number
   isConnected: boolean
   accessToken?: string
+  website?: string
+  category?: string
+  verificationStatus?: string
+  mediaCount?: number
+  fanCount?: number
+  phone?: string
+  locationStreet?: string
+  locationCity?: string
+  locationZip?: string
+  locationCountry?: string
 }
 
 export interface PostData {
@@ -110,6 +130,7 @@ export interface Comment {
   isRead: boolean
   postContent?: string
   postDbId?: string | null
+  likeCount?: number
 }
 
 export interface MessageReaction {

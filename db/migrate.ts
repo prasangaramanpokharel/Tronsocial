@@ -7,6 +7,9 @@ import { up as subscriptionsUp } from "./migrations/subscriptions"
 import { up as ticketsUp } from "./migrations/tickets"
 import { up as listeningUp } from "./migrations/listening"
 import { up as paymentsUp } from "./migrations/payments"
+import { up as addViewsToPostStatsUp } from "./migrations/add_views_to_post_stats"
+import { up as addPageMetadataUp } from "./migrations/add_page_metadata"
+import { up as addPostInsightsFieldsUp } from "./migrations/add_post_insights_fields"
 
 const migrations = [
   { name: "users", up: usersUp },
@@ -17,6 +20,9 @@ const migrations = [
   { name: "tickets", up: ticketsUp },
   { name: "listening", up: listeningUp },
   { name: "payments", up: paymentsUp },
+  { name: "add_views_to_post_stats", up: addViewsToPostStatsUp },
+  { name: "add_page_metadata", up: addPageMetadataUp },
+  { name: "add_post_insights_fields", up: addPostInsightsFieldsUp },
 ]
 
 const dropOrder = [

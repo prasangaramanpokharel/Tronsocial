@@ -13,6 +13,19 @@ interface TypeBucket {
   reach: number; impressions: number
 }
 
+interface PostData {
+  id: string
+  external_id: string | null
+  media_urls: string[]
+  likes: number
+  comments: number
+  shares: number
+  reach: number
+  impressions: number
+  published_at: string
+  platform: string
+}
+
 function buildContentTypes(buckets: Record<string, TypeBucket>) {
   return Object.entries(buckets).map(([type, d]) => ({
     type,
@@ -26,6 +39,19 @@ function buildContentTypes(buckets: Record<string, TypeBucket>) {
   }))
 }
 
+function getContentType(mediaUrls: string[], platform?: string, fbType?: string): string {
+  // Handle Facebook type field (video, photo, status, link, etc.)
+  if (fbType === "video") return "video"
+  if (fbType === "photo") return "image"
+  
+  if (platform === "tiktok" || platform === "youtube") return "video"
+  if (Array.isArray(mediaUrls) && mediaUrls.length > 0) {
+    if (mediaUrls.some((u) => VIDEO_EXT.test(u))) return "video"
+    if (mediaUrls.some((u) => IMAGE_EXT.test(u))) return "image"
+  }
+  return "text"
+}
+
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)
   const payload = token ? await verifyToken(token) : null
@@ -34,40 +60,39 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const range = searchParams.get("range") ?? "30d"
   const rawPlatform = searchParams.get("platform") ?? "all"
+  const accountId = searchParams.get("account_id") ?? null
   const platformFilter = ["facebook", "instagram", "tiktok", "youtube"].includes(rawPlatform)
     ? rawPlatform
     : "all"
-  const days = range === "1d" ? 1 : range === "7d" ? 7 : range === "90d" ? 90 : 30
-  const cacheKey = `analytics:content-types:${payload.sub}:${range}:${platformFilter}`
+  const days = range === "1d" ? 1 : range === "7d" ? 7 : range === "14d" ? 14 : range === "28d" ? 28 : range === "90d" ? 90 : 30
+  const cacheKey = `analytics:content-types:${payload.sub}:${range}:${platformFilter}:${accountId ?? "all"}`
 
   const result = await redisCache.cache(cacheKey, days <= 1 ? 30 : 300, async () => {
-    const dbQueryParams: (string | number)[] = platformFilter !== "all"
-      ? [payload.sub, days.toString(), platformFilter]
-      : [payload.sub, days.toString()]
-    const dbPosts = await query<{
-      id: string; media_urls: string[]
-      likes: number; comments: number; shares: number; reach: number; impressions: number
-    }>(
+    // Fetch DB posts with external_id for live data matching
+    const dbQueryParams: (string | number)[] = platformFilter !== "all" && accountId
+      ? [payload.sub, days, platformFilter, accountId]
+      : platformFilter !== "all" ? [payload.sub, days, platformFilter]
+      : accountId ? [payload.sub, days, accountId]
+      : [payload.sub, days]
+    
+    const dbPosts = await query<PostData>(
       `SELECT
-         p.id, p.media_urls,
-         COALESCE(SUM(ps.likes), 0)::int       AS likes,
-         COALESCE(SUM(ps.comments), 0)::int    AS comments,
-         COALESCE(SUM(ps.shares), 0)::int      AS shares,
-         COALESCE(SUM(ps.reach), 0)::int       AS reach,
-         COALESCE(SUM(ps.impressions), 0)::int AS impressions
-       FROM posts p
-       LEFT JOIN post_stats ps ON ps.post_id = p.id
-       WHERE p.user_id = $1
-         AND p.status = 'published'
-         AND p.published_at IS NOT NULL
-         AND p.published_at >= NOW() - ($2 || ' days')::INTERVAL
-         ${platformFilter !== "all" ? "AND p.platform = $3" : ""}
-       GROUP BY p.id, p.media_urls`,
+          p.id, p.external_id, p.media_urls, p.published_at, p.platform,
+          COALESCE(SUM(ps.likes), 0)::int       AS likes,
+          COALESCE(SUM(ps.comments), 0)::int    AS comments,
+          COALESCE(SUM(ps.shares), 0)::int      AS shares,
+          COALESCE(SUM(ps.reach), 0)::int       AS reach,
+          COALESCE(SUM(ps.impressions), 0)::int AS impressions
+        FROM posts p
+        LEFT JOIN post_stats ps ON ps.post_id = p.id
+        WHERE p.user_id = $1
+          AND p.status = 'published'
+          AND p.published_at IS NOT NULL
+          AND p.published_at >= CURRENT_DATE - ($2::int * INTERVAL '1 day')
+          ${platformFilter !== "all" ? "AND p.platform = $3" : ""}
+          ${accountId ? `AND $${platformFilter !== "all" ? "4" : "3"} = ANY(p.account_ids)` : ""}
+        GROUP BY p.id, p.external_id, p.media_urls, p.published_at, p.platform`,
       dbQueryParams
-    )
-
-    const hasRealStats = dbPosts.some(
-      (p) => p.likes > 0 || p.comments > 0 || p.shares > 0
     )
 
     const typeMap: Record<string, TypeBucket> = {
@@ -76,34 +101,26 @@ export async function GET(request: NextRequest) {
       text:  { count: 0, likes: 0, comments: 0, shares: 0, reach: 0, impressions: 0 },
     }
 
-    if (dbPosts.length > 0 && hasRealStats) {
-      for (const p of dbPosts) {
-        const urls: string[] = Array.isArray(p.media_urls) ? p.media_urls : []
-        let type = "text"
-        if (urls.some((u) => VIDEO_EXT.test(u))) type = "video"
-        else if (urls.length > 0) type = "image"
-        const t = typeMap[type]
-        t.count++
-        t.likes      += p.likes
-        t.comments   += p.comments
-        t.shares     += p.shares
-        t.reach      += p.reach
-        t.impressions += p.impressions
-      }
-      return { contentTypes: buildContentTypes(typeMap) }
-    }
-
+    // Fetch connected accounts for live data
     const accounts = await query<{
       account_id: string; platform: string; access_token: string; page_id: string | null
     }>(
       `SELECT account_id, platform, access_token, page_id
        FROM social_accounts
-       WHERE user_id = $1 AND connection_status = 'connected'${platformFilter !== "all" ? " AND platform = $2" : ""}`,
-      platformFilter !== "all" ? [payload.sub, platformFilter] : [payload.sub]
+       WHERE user_id = $1 AND connection_status = 'connected'${platformFilter !== "all" ? " AND platform = $2" : ""}${accountId ? ` AND account_id = $${platformFilter !== "all" ? "3" : "2"}` : ""}`,
+      platformFilter !== "all" && accountId ? [payload.sub, platformFilter, accountId] :
+      platformFilter !== "all" ? [payload.sub, platformFilter] :
+      accountId ? [payload.sub, accountId] :
+      [payload.sub]
     )
 
     const cutoff = Date.now() - days * 24 * 60 * 60 * 1000
+    const livePostsByExternalId = new Map<string, {
+      reactions: number; comments: number; shares: number; reach: number
+      impressions: number; message: string; createdTime: string; fullPicture?: string; platform: string; type?: string
+    }>()
 
+    // Fetch live posts from all connected accounts
     await Promise.all(accounts.map(async (acc) => {
       try {
         const adapter = AdapterFactory.getAdapter(
@@ -116,21 +133,66 @@ export async function GET(request: NextRequest) {
         const posts = await adapter.fetchPagePosts()
         for (const p of posts) {
           if (new Date(p.createdTime).getTime() < cutoff) continue
-          const urls: string[] = p.fullPicture ? [p.fullPicture] : []
-          let type = "text"
-          if (acc.platform === "tiktok" || acc.platform === "youtube") type = "video"
-          else if (urls.some((u) => VIDEO_EXT.test(u))) type = "video"
-          else if (urls.some((u) => IMAGE_EXT.test(u))) type = "image"
-          const t = typeMap[type]
-          t.count++
-          t.likes      += p.reactions
-          t.comments   += p.comments
-          t.shares     += p.shares
-          t.reach      += p.reach
-          t.impressions += p.impressions
+          livePostsByExternalId.set(p.externalId, {
+            reactions: p.reactions,
+            comments: p.comments,
+            shares: p.shares,
+            reach: p.reach,
+            impressions: p.impressions,
+            message: p.message,
+            createdTime: p.createdTime,
+            fullPicture: p.fullPicture,
+            type: p.type,
+            platform: acc.platform,
+          })
         }
       } catch {}
     }))
+
+    // Process DB posts and enrich with live data
+    const processedPostIds = new Set<string>()
+    for (const p of dbPosts) {
+      processedPostIds.add(p.id)
+      let likes = p.likes
+      let comments = p.comments
+      let shares = p.shares
+      let reach = p.reach
+      let impressions = p.impressions
+
+      // Enrich with live data if DB stats are missing
+      if (p.external_id && livePostsByExternalId.has(p.external_id)) {
+        const liveData = livePostsByExternalId.get(p.external_id)!
+        if (likes === 0 && liveData.reactions > 0) likes = liveData.reactions
+        if (comments === 0 && liveData.comments > 0) comments = liveData.comments
+        if (shares === 0 && liveData.shares > 0) shares = liveData.shares
+        if (reach === 0 && liveData.reach > 0) reach = liveData.reach
+        if (impressions === 0 && liveData.impressions > 0) impressions = liveData.impressions
+      }
+
+      const type = getContentType(p.media_urls || [], p.platform)
+      const t = typeMap[type]
+      t.count++
+      t.likes      += likes
+      t.comments   += comments
+      t.shares     += shares
+      t.reach      += reach
+      t.impressions += impressions
+    }
+
+    // Add any live-only posts that aren't in DB
+    for (const [externalId, livePost] of livePostsByExternalId) {
+      const alreadyProcessed = dbPosts.some((p) => p.external_id === externalId)
+      if (alreadyProcessed) continue
+
+      const type = getContentType(livePost.fullPicture ? [livePost.fullPicture] : [], livePost.platform, livePost.type)
+      const t = typeMap[type]
+      t.count++
+      t.likes      += livePost.reactions
+      t.comments   += livePost.comments
+      t.shares     += livePost.shares
+      t.reach      += livePost.reach
+      t.impressions += livePost.impressions
+    }
 
     return { contentTypes: buildContentTypes(typeMap) }
   })

@@ -5,10 +5,10 @@ import { existsSync } from "fs"
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { filename: string } }
+  { params }: { params: Promise<{ filename: string }> }
 ) {
   try {
-    const filename = params.filename
+    const { filename } = await params
     
     if (!filename) {
       return NextResponse.json({ error: "Filename is required" }, { status: 400 })
@@ -60,7 +60,6 @@ export async function GET(
     return response
     
   } catch (error) {
-    console.error("Error serving file:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }

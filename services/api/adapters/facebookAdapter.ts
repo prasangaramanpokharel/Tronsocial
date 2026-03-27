@@ -12,11 +12,13 @@ export interface FacebookPagePost {
   message: string
   createdTime: string
   fullPicture?: string
+  type?: string // 'status' | 'link' | 'photo' | 'video' | 'reel' etc.
   reactions: number
   comments: number
   shares: number
   impressions: number
   reach: number
+  views: number
 }
 
 export class FacebookAdapter implements ISocialPlatformAdapter {
@@ -43,7 +45,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
   }
 
   async fetchProfile(): Promise<Profile> {
-    const fields = "id,name,picture,followers_count"
+    const fields = "id,name,picture,followers_count,fan_count,website,category,verification_status,media_count,phone,location,link"
     const endpoint = this.pageId
       ? `${GRAPH_API_BASE}/${this.pageId}?fields=${fields}&${this.authParams()}`
       : `${GRAPH_API_BASE}/me?fields=${fields}&${this.authParams()}`
@@ -59,7 +61,17 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       username: `@${data.name.toLowerCase().replace(/\s+/g, "")}`,
       displayName: data.name,
       avatarUrl: data.picture?.data?.url,
-      followersCount: data.followers_count || 0,
+      followersCount: data.followers_count || data.fan_count || 0,
+      fanCount: data.fan_count || 0,
+      website: data.website,
+      category: data.category,
+      verificationStatus: data.verification_status,
+      mediaCount: data.media_count,
+      phone: data.phone,
+      locationStreet: data.location?.street,
+      locationCity: data.location?.city,
+      locationZip: data.location?.zip,
+      locationCountry: data.location?.country,
       isConnected: true,
       accessToken: this.accessToken,
     }
@@ -215,6 +227,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       "page_impressions_unique",
       "page_engaged_users",
       "page_post_engagements",
+      "page_video_views",
     ]
 
     const insightsUrl =
@@ -243,6 +256,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     const totalShares      = posts.reduce((s, p) => s + p.shares, 0)
     const totalImpressions = posts.reduce((s, p) => s + p.impressions, 0)
     const totalReach       = posts.reduce((s, p) => s + p.reach, 0)
+    const totalViews       = posts.reduce((s, p) => s + p.views, 0)
 
     return {
       platform: "facebook",
@@ -254,7 +268,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         reach:       totalReach       || metricsData.page_impressions_unique || 0,
         impressions: totalImpressions || metricsData.page_impressions        || 0,
         engagement:  metricsData.page_post_engagements || 0,
-        views:       0,
+        views:       totalViews       || metricsData.page_video_views        || 0,
       },
       trends: [],
     }
@@ -263,110 +277,163 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
   private async _fetchPagePostsRaw(): Promise<FacebookPagePost[]> {
     if (!this.pageId) return []
 
-    const feedFields = [
-      "id", "message", "story", "created_time", "full_picture",
-      "reactions.summary(true)", "comments.summary(true)", "shares",
-    ].join(",")
-
     const allPosts: FacebookPagePost[] = []
 
-    type RawFbPost = {
-      id: string; message?: string; story?: string; created_time: string
-      full_picture?: string
-      reactions?: { summary?: { total_count?: number } }
-      comments?: { summary?: { total_count?: number } }
-      shares?: { count?: number }
-    }
+    // Fetch posts with embedded insights to avoid rate limits
+    // Using /{page_id}/posts endpoint as per Facebook docs section 3
+    const since = Math.floor((Date.now() - 90 * 24 * 60 * 60 * 1000) / 1000)
+    const until = Math.floor(Date.now() / 1000)
+
+    const postFields = [
+      "id",
+      "message",
+      "created_time",
+      "full_picture",
+      "likes.summary(true)",
+      "comments.summary(true)",
+      "shares",
+      // Fetch insights directly in post request to reduce API calls
+      // Note: post_impressions is not available, only post_impressions_unique (reach)
+      "insights.metric(post_impressions_unique,post_video_views){values}",
+    ].join(",")
 
     let url: string | null =
-      `${GRAPH_API_BASE}/${this.pageId}/feed?fields=${feedFields}&limit=100&${this.authParams()}`
-    while (url) {
-      const res = await fetch(url)
-      const data: { data?: RawFbPost[]; error?: unknown; paging?: { next?: string } } = await res.json()
-      if (data.error) break
-      for (const post of (data.data ?? [])) {
-        allPosts.push({
-          externalId:  post.id,
-          message:     post.message || post.story || "",
-          createdTime: post.created_time,
-          fullPicture: post.full_picture,
-          reactions:   post.reactions?.summary?.total_count ?? 0,
-          comments:    post.comments?.summary?.total_count ?? 0,
-          shares:      post.shares?.count ?? 0,
-          impressions: 0,
-          reach:       0,
-        })
-      }
-      url = data.paging?.next ?? null
+      `${GRAPH_API_BASE}/${this.pageId}/posts?fields=${postFields}&limit=100&since=${since}&until=${until}&${this.authParams()}`
+
+    type RawFbPost = {
+      id: string
+      message?: string
+      created_time: string
+      full_picture?: string
+      likes?: { summary?: { total_count?: number } }
+      comments?: { summary?: { total_count?: number } }
+      shares?: { count?: number }
+      insights?: { data?: Array<{ id?: string; values?: Array<{ value: number }> }> }
     }
 
-    try {
-      type RawVideo = {
-        id: string; description?: string; title?: string; created_time: string
-        picture?: string
-        likes?: { summary?: { total_count?: number } }
-        comments?: { summary?: { total_count?: number } }
-        shares?: { count?: number }
-        video_insights?: { data?: { name: string; values?: { value: number }[] }[] }
-      }
-      const videoFields = [
-        "id", "description", "title", "created_time", "picture",
-        "likes.summary(true)", "comments.summary(true)", "shares",
-        "video_insights.fields(name,values)",
-      ].join(",")
-      let videoUrl: string | null =
-        `${GRAPH_API_BASE}/${this.pageId}/videos?fields=${videoFields}&limit=50&${this.authParams()}`
-      while (videoUrl) {
-        const res = await fetch(videoUrl)
-        const data: { data?: RawVideo[]; error?: unknown; paging?: { next?: string } } = await res.json()
-        if (data.error) break
-        for (const v of (data.data ?? [])) {
-          const alreadyIn = allPosts.some((p) => p.externalId === v.id)
-          if (alreadyIn) continue
-          let views = 0
-          let reach = 0
-          for (const insight of (v.video_insights?.data ?? [])) {
-            const val = insight.values?.[0]?.value ?? 0
-            if (insight.name === "post_video_views") views = Number(val)
-            if (insight.name === "post_video_views_unique") reach = Number(val)
-          }
-          allPosts.push({
-            externalId:  v.id,
-            message:     v.description || v.title || "",
-            createdTime: v.created_time,
-            fullPicture: v.picture,
-            reactions:   v.likes?.summary?.total_count ?? 0,
-            comments:    v.comments?.summary?.total_count ?? 0,
-            shares:      v.shares?.count ?? 0,
-            impressions: views,
-            reach:       reach,
-          })
+    while (url) {
+      try {
+        const res = await fetch(url)
+        const data: {
+          data?: RawFbPost[]
+          error?: unknown
+          paging?: { next?: string }
+        } = await res.json()
+        if (data.error) {
+          break
         }
-        videoUrl = data.paging?.next ?? null
-      }
-    } catch {}
 
-    if (allPosts.length > 0) {
-      await Promise.all(
-        allPosts.map(async (post) => {
-          if (post.impressions > 0 || post.reach > 0) return
-          try {
-            const insightsUrl =
-              `${GRAPH_API_BASE}/${post.externalId}/insights` +
-              `?metric=post_impressions,post_impressions_unique` +
-              `&${this.authParams()}`
-            const res = await fetch(insightsUrl)
-            const data = await res.json()
-            if (!data.error) {
-              for (const insight of (data.data ?? []) as { name: string; values?: { value: number }[] }[]) {
+         for (const post of data.data ?? []) {
+            let impressions = 0
+            let reach = 0
+            let views = 0
+
+            // Extract insights embedded in post response
+            // Note: insights return metric name in the id field like: "post_id/insights/post_impressions_unique/lifetime"
+            if (post.insights?.data) {
+              for (const insight of post.insights.data) {
                 const val = insight.values?.[0]?.value ?? 0
-                if (insight.name === "post_impressions") post.impressions = Number(val)
-                if (insight.name === "post_impressions_unique") post.reach = Number(val)
+                // Parse metric name from id field
+                const metricMatch = insight.id?.match(/\/insights\/([^\/]+)/);
+                const metricName = metricMatch?.[1];
+                if (metricName === "post_impressions_unique") reach = Number(val)
+                if (metricName === "post_video_views" && !insight.id?.includes("/day")) views = Number(val)
               }
             }
-          } catch {}
-        })
-      )
+
+           allPosts.push({
+              externalId: post.id,
+              message: post.message || "",
+              createdTime: post.created_time,
+              fullPicture: post.full_picture,
+              reactions: post.likes?.summary?.total_count ?? 0,
+              comments: post.comments?.summary?.total_count ?? 0,
+              shares: post.shares?.count ?? 0,
+              impressions,
+              reach,
+              views,
+            })
+        }
+
+        url = data.paging?.next ?? null
+      } catch (err) {
+        break
+      }
+    }
+
+    // Fetch reels from dedicated /video_reels endpoint (per Facebook docs section 4)
+    // Reels use different metrics (blue_reels_play_count, post_video_views)
+    try {
+      const reelFields = [
+        "id",
+        "title",
+        "description",
+        "created_time",
+        "picture",
+        // Get reel-specific insights per docs
+        "insights.metric(blue_reels_play_count,post_impressions_unique,post_engaged_users){values}",
+      ].join(",")
+
+      let reelUrl: string | null =
+        `${GRAPH_API_BASE}/${this.pageId}/video_reels?fields=${reelFields}&limit=50&since=${since}&until=${until}&${this.authParams()}`
+
+      type RawReel = {
+        id: string
+        title?: string
+        description?: string
+        created_time: string
+        picture?: string
+        insights?: { data?: Array<{ id?: string; values?: Array<{ value: number }> }> }
+      }
+
+      while (reelUrl) {
+        const res = await fetch(reelUrl)
+        const data: {
+          data?: RawReel[]
+          error?: unknown
+          paging?: { next?: string }
+        } = await res.json()
+        if (data.error) {
+          break
+        }
+
+        for (const reel of data.data ?? []) {
+          // Skip if already in posts (can happen if endpoint returns duplicates)
+          if (allPosts.some((p) => p.externalId === reel.id)) continue
+
+          let views = 0
+          let reach = 0
+
+          if (reel.insights?.data) {
+            for (const insight of reel.insights.data) {
+              const val = insight.values?.[0]?.value ?? 0
+              // Parse metric name from id field
+              const metricMatch = insight.id?.match(/\/insights\/([^\/]+)/);
+              const metricName = metricMatch?.[1];
+              // blue_reels_play_count is the primary reel views metric per docs
+              if (metricName === "blue_reels_play_count") views = Number(val)
+              if (metricName === "post_impressions_unique") reach = Number(val)
+            }
+          }
+
+          allPosts.push({
+            externalId: reel.id,
+            message: reel.description || reel.title || "",
+            createdTime: reel.created_time,
+            fullPicture: reel.picture,
+            type: "video",
+            reactions: 0, // Reels don't expose reaction counts via API
+            comments: 0,
+            shares: 0,
+            impressions: views,
+            reach,
+            views,
+          })
+        }
+
+        reelUrl = data.paging?.next ?? null
+      }
+    } catch (err) {
     }
 
     return allPosts
@@ -376,14 +443,227 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     return this._fetchPagePostsRaw()
   }
 
+  /**
+   * Fetch post-level insights (reach, saved, likes, comments, shares, views, total_interactions)
+   * Per docs: GET /{media_id}/insights with lifetime period
+   */
+  async fetchPostInsights(postId: string): Promise<{
+    reach: number
+    saved: number
+    likes: number
+    comments: number
+    shares: number
+    views: number
+    totalInteractions: number
+  }> {
+    const metrics = ["reach", "saved", "likes", "comments", "shares", "views", "total_interactions"].join(",")
+    const url = `${GRAPH_API_BASE}/${postId}/insights?metric=${metrics}&${this.authParams()}`
+
+    try {
+      const res = await fetch(url)
+      const data: {
+        data?: Array<{ name: string; values?: Array<{ value: number }> }>
+        error?: { message?: string }
+      } = await res.json()
+
+      if (data.error) {
+        return { reach: 0, saved: 0, likes: 0, comments: 0, shares: 0, views: 0, totalInteractions: 0 }
+      }
+
+      const result = { reach: 0, saved: 0, likes: 0, comments: 0, shares: 0, views: 0, totalInteractions: 0 }
+
+      for (const insight of data.data || []) {
+        const value = insight.values?.[0]?.value ?? 0
+
+        switch (insight.name) {
+          case "reach":
+            result.reach = Number(value)
+            break
+          case "saved":
+            result.saved = Number(value)
+            break
+          case "likes":
+            result.likes = Number(value)
+            break
+          case "comments":
+            result.comments = Number(value)
+            break
+          case "shares":
+            result.shares = Number(value)
+            break
+          case "views":
+            result.views = Number(value)
+            break
+          case "total_interactions":
+            result.totalInteractions = Number(value)
+            break
+        }
+      }
+
+      return result
+    } catch {
+      return { reach: 0, saved: 0, likes: 0, comments: 0, shares: 0, views: 0, totalInteractions: 0 }
+    }
+  }
+
+  /**
+   * Fetch page-level insights (reach, impressions, views, fan adds)
+   * Per docs section 2 & 11: Batch all metrics in one call
+   * Returns { reach, impressions, views, fanAdds, fanRemoves, engagedUsers }
+   */
+  async fetchPageInsights(days: number = 7): Promise<{
+    reach: number
+    impressions: number
+    views: number
+    engagedUsers: number
+    fanAdds: number
+    fanRemoves: number
+    mediaViews: number
+    mediaViewsUnique: number
+    followers: number
+  }> {
+    if (!this.pageId) {
+      return { reach: 0, impressions: 0, views: 0, engagedUsers: 0, fanAdds: 0, fanRemoves: 0, mediaViews: 0, mediaViewsUnique: 0, followers: 0 }
+    }
+
+    const since = Math.floor((Date.now() - days * 24 * 60 * 60 * 1000) / 1000)
+    const until = Math.floor(Date.now() / 1000)
+
+    // Batch all metrics per docs section 11
+    const metrics = [
+      "page_impressions_unique",
+      "page_impressions",
+      "page_video_views",
+      "page_video_views_unique",
+      "page_engaged_users",
+      "page_fan_adds",
+      "page_fan_removes",
+      "page_media_view",
+      "page_total_media_view_unique",
+      "page_follows",
+    ].join(",")
+
+    const url =
+      `${GRAPH_API_BASE}/${this.pageId}/insights` +
+      `?metric=${metrics}` +
+      `&period=day` +
+      `&since=${since}` +
+      `&until=${until}` +
+      `&${this.authParams()}`
+
+    try {
+      const res = await fetch(url)
+      const data: {
+        data?: Array<{ name: string; values?: Array<{ value: number }> }>
+        error?: { message?: string }
+      } = await res.json()
+
+      if (data.error) {
+        return { reach: 0, impressions: 0, views: 0, engagedUsers: 0, fanAdds: 0, fanRemoves: 0, mediaViews: 0, mediaViewsUnique: 0, followers: 0 }
+      }
+
+      const result = { reach: 0, impressions: 0, views: 0, engagedUsers: 0, fanAdds: 0, fanRemoves: 0, mediaViews: 0, mediaViewsUnique: 0, followers: 0 }
+
+      for (const insight of data.data || []) {
+        const total = (insight.values || []).reduce((sum, v) => sum + (Number(v.value) || 0), 0)
+
+        switch (insight.name) {
+          case "page_impressions_unique":
+            result.reach = total
+            break
+          case "page_impressions":
+            result.impressions = total
+            break
+          case "page_video_views":
+            result.views = total
+            break
+          case "page_video_views_unique":
+            // If video views unique is higher, use that as reach for videos
+            if (total > result.reach) result.reach = total
+            break
+          case "page_engaged_users":
+            result.engagedUsers = total
+            break
+          case "page_fan_adds":
+            result.fanAdds = total
+            break
+          case "page_fan_removes":
+            result.fanRemoves = total
+            break
+          case "page_media_view":
+            result.mediaViews = total
+            break
+          case "page_total_media_view_unique":
+            result.mediaViewsUnique = total
+            break
+          case "page_follows":
+            result.followers = total
+            break
+        }
+      }
+
+      return result
+    } catch (err) {
+      return { reach: 0, impressions: 0, views: 0, engagedUsers: 0, fanAdds: 0, fanRemoves: 0, mediaViews: 0, mediaViewsUnique: 0, followers: 0 }
+    }
+  }
+
+  /**
+   * Fetch follower growth over time (page_fans metric per docs section 5)
+   */
+  async fetchFollowerGrowth(days: number = 7): Promise<Array<{ date: string; followers: number }>> {
+    if (!this.pageId) return []
+
+    const since = Math.floor((Date.now() - days * 24 * 60 * 60 * 1000) / 1000)
+    const until = Math.floor(Date.now() / 1000)
+
+    const url =
+      `${GRAPH_API_BASE}/${this.pageId}/insights` +
+      `?metric=page_fans` +
+      `&period=day` +
+      `&since=${since}` +
+      `&until=${until}` +
+      `&${this.authParams()}`
+
+    try {
+      const res = await fetch(url)
+      const data: {
+        data?: Array<{
+          name: string
+          values?: Array<{ value: number; end_time: string }>
+        }>
+        error?: { message?: string }
+      } = await res.json()
+
+      if (data.error) {
+        return []
+      }
+
+      const growth: Array<{ date: string; followers: number }> = []
+
+      for (const insight of data.data || []) {
+        if (insight.name === "page_fans") {
+          for (const point of insight.values || []) {
+            const date = new Date(point.end_time).toISOString().split("T")[0]
+            growth.push({ date, followers: Number(point.value) })
+          }
+        }
+      }
+
+      return growth
+    } catch (err) {
+      return []
+    }
+  }
+
   async fetchComments(postId?: string): Promise<Comment[]> {
     if (!postId) throw new Error("Post ID required to fetch comments")
 
-    const endpoint = `${GRAPH_API_BASE}/${postId}/comments?fields=id,from,message,created_time&${this.authParams()}`
+    const endpoint = `${GRAPH_API_BASE}/${postId}/comments?fields=id,from,message,created_time,like_count&${this.authParams()}`
     const response = await fetch(endpoint)
     const data = await response.json()
 
-    const comments = (data.data || []) as { id: string; from: { id: string; name: string }; message: string; created_time: string }[]
+    const comments = (data.data || []) as { id: string; from: { id: string; name: string }; message: string; created_time: string; like_count?: number }[]
     
     // Collect all unique user IDs to resolve avatars
     const userIds = new Set<string>()
@@ -409,6 +689,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       content: comment.message,
       timestamp: new Date(comment.created_time),
       isRead: false,
+      likeCount: comment.like_count,
     }))
   }
 
@@ -603,5 +884,100 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
 
   async disconnect(): Promise<void> {
     this.accessToken = ""
+  }
+
+  async fetchPagePhotos(
+    limit: number = 10,
+    since?: number,
+    until?: number
+  ): Promise<Array<{ id: string; createdTime: string; link: string; picture: string; name?: string }>> {
+    if (!this.pageId) return []
+
+    try {
+      let url = `${GRAPH_API_BASE}/${this.pageId}/photos?fields=id,created_time,link,picture,name&limit=${limit}&${this.authParams()}`
+      if (since) url += `&since=${since}`
+      if (until) url += `&until=${until}`
+
+      const res = await fetch(url)
+      const data: { data?: Array<{ id: string; created_time: string; link: string; picture: string; name?: string }> } = await res.json()
+
+      return (data.data || []).map((p) => ({
+        id: p.id,
+        createdTime: p.created_time,
+        link: p.link,
+        picture: p.picture,
+        name: p.name,
+      }))
+    } catch {
+      return []
+    }
+  }
+
+  async fetchPageVideos(
+    limit: number = 10,
+    since?: number,
+    until?: number
+  ): Promise<Array<{ id: string; title?: string; description?: string; createdTime: string; length: number; views: number; permalinkUrl: string }>> {
+    if (!this.pageId) return []
+
+    try {
+      let url = `${GRAPH_API_BASE}/${this.pageId}/videos?fields=id,title,description,created_time,length,views,permalink_url&limit=${limit}&${this.authParams()}`
+      if (since) url += `&since=${since}`
+      if (until) url += `&until=${until}`
+
+      const res = await fetch(url)
+      const data: { data?: Array<{ id: string; title?: string; description?: string; created_time: string; length: number; views: number; permalink_url: string }> } = await res.json()
+
+      return (data.data || []).map((v) => ({
+        id: v.id,
+        title: v.title,
+        description: v.description,
+        createdTime: v.created_time,
+        length: v.length,
+        views: v.views,
+        permalinkUrl: v.permalink_url,
+      }))
+    } catch {
+      return []
+    }
+  }
+
+  async fetchPageFeed(
+    limit: number = 10,
+    since?: number,
+    until?: number
+  ): Promise<Array<{ id: string; message: string; createdTime: string; permalinkUrl: string; reactions: number; comments: number; shares: number }>> {
+    if (!this.pageId) return []
+
+    try {
+      let url = `${GRAPH_API_BASE}/${this.pageId}/feed?fields=id,message,created_time,permalink_url,reactions.summary(true),comments.summary(true),shares&limit=${limit}&${this.authParams()}`
+      if (since) url += `&since=${since}`
+      if (until) url += `&until=${until}`
+
+      const res = await fetch(url)
+      const data: {
+        data?: Array<{
+          id: string
+          message: string
+          created_time: string
+          permalink_url: string
+          reactions?: { summary?: { total_count: number } }
+          comments?: { summary?: { total_count: number } }
+          shares?: number
+        }>
+      } = await res.json()
+
+      return (data.data || []).map((p) => ({
+        id: p.id,
+        message: p.message,
+        createdTime: p.created_time,
+        permalinkUrl: p.permalink_url,
+        reactions: p.reactions?.summary?.total_count || 0,
+        comments: p.comments?.summary?.total_count || 0,
+        shares: p.shares || 0,
+      }))
+    } catch {
+      return []
+    }
   }
 }
