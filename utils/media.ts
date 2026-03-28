@@ -88,3 +88,25 @@ export function getMimeTypeFromUrl(url: string): string {
   
   return mimeTypes[ext || ''] || 'application/octet-stream'
 }
+
+/**
+ * Check if file is a video based on file type and extension
+ */
+export function isVideo(file: File): boolean {
+  return file.type.startsWith("video/") || /\.(mp4|mov|avi|webm|mkv|mpeg|3gp)$/i.test(file.name)
+}
+
+/**
+ * Check if file is an image based on file type and extension
+ */
+export function isImage(file: File): boolean {
+  return file.type.startsWith("image/") || /\.(jpg|jpeg|png|gif|webp)$/i.test(file.name)
+}
+
+/**
+ * Format bytes to human-readable string (KB or MB)
+ */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
