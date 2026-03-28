@@ -53,30 +53,6 @@ export async function sendLoginNotificationEmail(to: string, name: string): Prom
   })
 }
 
-export async function sendSubscriptionEmail(
-  to: string,
-  name: string,
-  plan: string
-): Promise<void> {
-  await send({
-    to,
-    subject: `Your SMMAssistant ${plan} plan is active`,
-    html: loadTemplate("subscription", { name, plan }),
-  })
-}
-
-export async function sendSubscriptionExpiredEmail(
-  to: string,
-  name: string,
-  plan: string
-): Promise<void> {
-  await send({
-    to,
-    subject: "Your SMMAssistant subscription has expired",
-    html: loadTemplate("expired", { name, plan }),
-  })
-}
-
 export async function sendPasswordResetEmail(to: string, resetUrl: string): Promise<void> {
   await send({
     to,
