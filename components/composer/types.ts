@@ -1,24 +1,16 @@
-export const PLATFORM_CHAR_LIMITS: Record<string, number> = {
-  facebook: 63206,
-  instagram: 2200,
-  tiktok: 2200,
-  youtube: 5000,
-}
+import { PLATFORM_CHAR_LIMITS, MAX_FILE_SIZE_BYTES, MAX_IMAGE_SIZE_BYTES, ALLOWED_MIME_TYPES } from "@/lib/constants"
 
-export const ACCEPTED_TYPES = [
-  "image/jpeg", "image/png", "image/gif", "image/webp",
-  "video/mp4", "video/quicktime", "video/x-msvideo", "video/webm",
-  "video/x-matroska", "video/mpeg", "video/3gpp",
-]
+// Re-export constants for backward compatibility
+export { PLATFORM_CHAR_LIMITS, MAX_FILE_SIZE_BYTES, MAX_IMAGE_SIZE_BYTES }
+
+export const ACCEPTED_TYPES = ALLOWED_MIME_TYPES
 
 export const ACCEPTED_ATTR =
   "image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/x-msvideo,video/webm,video/x-matroska,video/mpeg,video/3gpp,.jpg,.jpeg,.png,.gif,.webp,.mp4,.mov,.avi,.webm,.mkv,.mpeg,.3gp"
 
-// File size limits (Vercel has 4.5MB function payload limit)
-export const MAX_FILE_SIZE_MB = 25 // 25MB for video files
-export const MAX_IMAGE_SIZE_MB = 10 // 10MB for image files
-export const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
-export const MAX_IMAGE_SIZE_BYTES = MAX_IMAGE_SIZE_MB * 1024 * 1024
+// Legacy exports for backward compatibility
+export const MAX_FILE_SIZE_MB = 25
+export const MAX_IMAGE_SIZE_MB = 10
 
 export const EMOJIS = [
   "😀","😂","😍","🔥","👍","🎉","💯","✨","🙌","❤️",

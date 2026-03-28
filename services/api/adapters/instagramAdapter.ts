@@ -1,12 +1,10 @@
 import { ISocialPlatformAdapter } from "./socialPlatformAdapter"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message } from "@/types/social"
-import { createHmac } from "crypto"
 import { readFile } from "fs/promises"
 import { join } from "path"
 import type { FacebookPagePost } from "./facebookAdapter"
-
-const GRAPH_API_VERSION = "v18.0"
-const GRAPH_API_BASE = `https://graph.facebook.com/${GRAPH_API_VERSION}`
+import { generateAppSecretProof } from "@/lib/auth"
+import { GRAPH_API_BASE } from "@/lib/constants"
 
 export class InstagramAdapter implements ISocialPlatformAdapter {
   private accessToken: string
@@ -27,7 +25,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
 
   private appSecretProof(): string {
     if (!this.appSecret) return ""
-    return createHmac("sha256", this.appSecret).update(this.accessToken).digest("hex")
+    return generateAppSecretProof(this.accessToken, this.appSecret)
   }
 
   private authParams(): string {

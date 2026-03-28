@@ -146,7 +146,7 @@ export default function ComposerPage() {
   const addFiles = (incoming: File[]) => {
     const valid = incoming.filter((f) => {
       // Check file type
-      const typeOk = ACCEPTED_TYPES.includes(f.type) || isVideo(f) || isImage(f)
+      const typeOk = (ACCEPTED_TYPES as readonly string[]).includes(f.type) || isVideo(f) || isImage(f)
       if (!typeOk) {
         showNotification("error", `"${f.name}" is not a supported file type`)
         return false

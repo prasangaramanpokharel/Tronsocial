@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { query } from "@/lib/db"
-
-const GRAPH_API_BASE = "https://graph.facebook.com/v18.0"
+import { GRAPH_API_BASE } from "@/lib/constants"
 
 interface PublishedPost {
   id: string

@@ -1,14 +1,10 @@
 import { NextRequest, NextResponse } from "next/server"
-import { verifyToken, getTokenFromRequest } from "@/lib/auth"
+import { verifyToken, getTokenFromRequest, generateAppSecretProof } from "@/lib/auth"
 import { query } from "@/lib/db"
 import { exchangeFacebookCode } from "@/lib/oauth/facebook"
-import { createHmac } from "crypto"
 import { redisCache } from "@/lib/upstash/upstash"
 import { checkAccountLimit } from "@/lib/featureGate"
-
-function appSecretProof(token: string, secret: string): string {
-  return createHmac("sha256", secret).update(token).digest("hex")
-}
+import { GRAPH_API_BASE } from "@/lib/constants"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
@@ -60,9 +56,9 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const proof = appSecretProof(userAccessToken, appSecret)
+    const proof = generateAppSecretProof(userAccessToken, appSecret)
     const pagesRes = await fetch(
-      `https://graph.facebook.com/v18.0/me/accounts?fields=id,name,access_token,instagram_business_account&access_token=${userAccessToken}&appsecret_proof=${proof}`
+      `${GRAPH_API_BASE}/me/accounts?fields=id,name,access_token,instagram_business_account&access_token=${userAccessToken}&appsecret_proof=${proof}`
     )
     const pagesData = await pagesRes.json()
     if (pagesData.error) throw new Error(pagesData.error.message)
@@ -96,9 +92,9 @@ export async function GET(request: NextRequest) {
     }
 
     for (const igAccount of igAccounts) {
-      const pageProof = appSecretProof(igAccount.pageAccessToken, appSecret)
+      const pageProof = generateAppSecretProof(igAccount.pageAccessToken, appSecret)
       const igProfileRes = await fetch(
-        `https://graph.facebook.com/v18.0/${igAccount.igUserId}?fields=id,name,username,profile_picture_url,followers_count&access_token=${igAccount.pageAccessToken}&appsecret_proof=${pageProof}`
+        `${GRAPH_API_BASE}/${igAccount.igUserId}?fields=id,name,username,profile_picture_url,followers_count&access_token=${igAccount.pageAccessToken}&appsecret_proof=${pageProof}`
       )
       const igProfile = await igProfileRes.json()
       if (igProfile.error) continue

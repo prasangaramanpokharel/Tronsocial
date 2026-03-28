@@ -1,4 +1,5 @@
-import { createHmac } from "crypto"
+import { generateAppSecretProof } from "@/lib/auth"
+import { GRAPH_API_BASE } from "@/lib/constants"
 
 export interface FacebookProfile {
   id: string
@@ -32,7 +33,7 @@ export async function exchangeFacebookCode(
     throw new Error("Facebook app credentials not configured")
   }
 
-  const tokenUrl = new URL("https://graph.facebook.com/v18.0/oauth/access_token")
+  const tokenUrl = new URL(`${GRAPH_API_BASE}/oauth/access_token`)
   tokenUrl.searchParams.set("client_id", clientId)
   tokenUrl.searchParams.set("client_secret", clientSecret)
   tokenUrl.searchParams.set("redirect_uri", redirectUri)
@@ -49,9 +50,9 @@ export async function exchangeFacebookCode(
   const accessToken: string = tokenData.access_token
   if (!accessToken) throw new Error("No access_token in Facebook response")
 
-  const appsecretProof = createHmac("sha256", clientSecret).update(accessToken).digest("hex")
+  const appsecretProof = generateAppSecretProof(accessToken, clientSecret)
 
-  const profileUrl = new URL("https://graph.facebook.com/v18.0/me")
+  const profileUrl = new URL(`${GRAPH_API_BASE}/me`)
   profileUrl.searchParams.set("fields", "id,name,email,picture.type(large)")
   profileUrl.searchParams.set("access_token", accessToken)
   profileUrl.searchParams.set("appsecret_proof", appsecretProof)
@@ -80,9 +81,9 @@ export async function getFacebookPages(accessToken: string): Promise<FacebookPag
   const appSecret = process.env.FACEBOOK_APP_SECRET
   if (!appSecret) throw new Error("FACEBOOK_APP_SECRET not configured")
 
-  const appsecretProof = createHmac("sha256", appSecret).update(accessToken).digest("hex")
+  const appsecretProof = generateAppSecretProof(accessToken, appSecret)
 
-  const url = new URL("https://graph.facebook.com/v18.0/me/accounts")
+  const url = new URL(`${GRAPH_API_BASE}/me/accounts`)
   url.searchParams.set("fields", "id,name,access_token,followers_count,picture.type(large)")
   url.searchParams.set("access_token", accessToken)
   url.searchParams.set("appsecret_proof", appsecretProof)

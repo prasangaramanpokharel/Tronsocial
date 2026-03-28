@@ -4,16 +4,11 @@ import {
   StorageSharedKeyCredential,
   BlobDownloadResponseParsed,
 } from "@azure/storage-blob"
+import { ALLOWED_MIME_TYPES as ALLOWED_MIME_TYPES_DEFAULT, MAX_FILE_SIZE_BYTES as MAX_FILE_SIZE_BYTES_DEFAULT } from "@/lib/constants"
 
-export const ALLOWED_MIME_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/gif",
-  "image/webp",
-  "video/mp4",
-  "video/quicktime",
-]
-export const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024
+// Re-export constants from lib/constants
+export const ALLOWED_MIME_TYPES = ALLOWED_MIME_TYPES_DEFAULT
+export const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_BYTES_DEFAULT
 
 export function sanitiseSegment(segment: string): string {
   return segment

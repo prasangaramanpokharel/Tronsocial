@@ -1,6 +1,6 @@
 import { randomBytes } from "crypto"
 import { NextRequest } from "next/server"
-import { verifyToken } from "@/lib/auth"
+import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { queryOne, query } from "@/lib/db"
 import { extractUserIdFromPath } from "@/services/storage/azure"
 
@@ -16,13 +16,6 @@ export interface StorageAuthError {
 }
 
 export type StorageAuthOutcome = StorageAuthResult | StorageAuthError
-
-function getTokenFromRequest(request: NextRequest): string | null {
-  const cookieHeader = request.headers.get("cookie")
-  if (!cookieHeader) return null
-  const match = cookieHeader.match(/(?:^|;\s*)auth_token=([^;]+)/)
-  return match ? match[1] : null
-}
 
 function getStorageKey(request: NextRequest): string | null {
   return (

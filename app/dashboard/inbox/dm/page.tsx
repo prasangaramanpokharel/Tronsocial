@@ -171,7 +171,6 @@ export default function DMPage() {
   }, [accountsLoading, connectedAccounts, selectedAccount])
 
   useEffect(() => {
-    console.log('DM: selectedMessage changed:', selectedMessage?.id || 'null')
     if (selectedMessage) fetchThread(selectedMessage)
   }, [selectedMessage, fetchThread])
 
@@ -629,11 +628,9 @@ export default function DMPage() {
                       <div
                         key={msg.id}
                         onClick={() => {
-                          console.log('DM: Clicking message', msg.id, 'bulk mode:', bulkMode)
                           if (bulkMode) {
                             toggleSelect(msg.id)
                           } else {
-                            console.log('DM: Setting selected message to', msg.id)
                             setSelectedMessage(msg)
                             setReplyError(null)
                             setReplySuccess(false)

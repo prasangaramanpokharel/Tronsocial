@@ -1,8 +1,8 @@
 import { ISocialPlatformAdapter } from "./socialPlatformAdapter"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message, ThreadMessage } from "@/types/social"
-import { createHmac } from "crypto"
 import { fetchMediaBuffer, getFilenameFromUrl, isVideoUrl, getPublicMediaUrl } from "@/utils/media"
 import { GRAPH_API_BASE } from "@/lib/constants"
+import { generateAppSecretProof } from "@/lib/auth"
 
 export interface FacebookPagePost {
   externalId: string
@@ -33,7 +33,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
 
   private get appSecretProof(): string {
     if (!this.appSecret) return ""
-    return createHmac("sha256", this.appSecret).update(this.accessToken).digest("hex")
+    return generateAppSecretProof(this.accessToken, this.appSecret)
   }
 
   private authParams(extra = ""): string {

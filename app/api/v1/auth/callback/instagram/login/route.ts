@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createHmac } from "crypto"
 import { query, queryOne } from "@/lib/db"
-import { hashPassword, signToken } from "@/lib/auth"
+import { hashPassword, signToken, generateAppSecretProof } from "@/lib/auth"
 import { persistUserToken, ensureStorageKey } from "@/lib/storage/auth"
 import { exchangeFacebookCode } from "@/lib/oauth/facebook"
+import { GRAPH_API_BASE } from "@/lib/constants"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
@@ -63,9 +63,9 @@ export async function GET(request: NextRequest) {
         new URL("/login?error=ig_not_configured&message=Facebook+App+credentials+not+set", appUrl)
       )
     }
-    const appsecretProof = createHmac("sha256", appSecret).update(userAccessToken).digest("hex")
+    const appsecretProof = generateAppSecretProof(userAccessToken, appSecret)
     const pagesRes = await fetch(
-      `https://graph.facebook.com/v18.0/me/accounts?fields=id,name,access_token,instagram_business_account&access_token=${userAccessToken}&appsecret_proof=${appsecretProof}`
+      `${GRAPH_API_BASE}/me/accounts?fields=id,name,access_token,instagram_business_account&access_token=${userAccessToken}&appsecret_proof=${appsecretProof}`
     )
     const pagesData = await pagesRes.json()
     if (pagesData.error) throw new Error(pagesData.error.message)
@@ -82,7 +82,7 @@ export async function GET(request: NextRequest) {
 
       const igUserId = page.instagram_business_account.id
       const igProfileRes = await fetch(
-        `https://graph.facebook.com/v18.0/${igUserId}?fields=id,name,username,profile_picture_url,followers_count&access_token=${page.access_token}`
+        `${GRAPH_API_BASE}/${igUserId}?fields=id,name,username,profile_picture_url,followers_count&access_token=${page.access_token}`
       )
       const igProfile = await igProfileRes.json()
       if (igProfile.error) continue

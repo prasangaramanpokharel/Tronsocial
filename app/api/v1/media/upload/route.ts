@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
 
     // Validate file type
     const allowedExts = /\.(jpg|jpeg|png|gif|webp|avif|mp4|mov|avi|webm|mkv|mpeg|3gp)$/i
-    const typeOk = ALLOWED_MIME_TYPES.includes(file.type) || allowedExts.test(file.name)
+    const typeOk = (ALLOWED_MIME_TYPES as readonly string[]).includes(file.type) || allowedExts.test(file.name)
     if (!typeOk) {
       return NextResponse.json(
         { 
