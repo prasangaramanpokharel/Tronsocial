@@ -1,0 +1,117 @@
+{
+  "projectName": "Social Media Manager",
+  "projectDescription": "Next.js 15 social media posting and analytics platform with multi-platform support",
+  "instructions": {
+    "globalInstructions": "./AGENTS.md",
+    "skills": {
+      "testing": "./.opencode/skills/test-api.md",
+      "implementation": "./.opencode/skills/implementation.md",
+      "refactoring": "./.opencode/skills/refactoring.md",
+      "database": "./.opencode/skills/database.md"
+    }
+  },
+  "stack": {
+    "framework": "Next.js 15 App Router",
+    "language": "TypeScript (strict mode)",
+    "database": "PostgreSQL",
+    "styling": "Tailwind CSS",
+    "componentLibrary": "shadcn/ui",
+    "authentication": "NextAuth.js",
+    "caching": "Upstash Redis",
+    "email": "SMTP"
+  },
+  "keyDirectories": {
+    "appRoutes": "app/",
+    "apiRoutes": "app/api/v1/",
+    "components": "components/",
+    "hooks": "hooks/",
+    "lib": "lib/",
+    "services": "services/",
+    "types": "types/",
+    "utils": "utils/",
+    "database": "db/",
+    "tests": "testing/",
+    "migrations": "db/migrations/"
+  },
+  "testingSetup": {
+    "apiTests": "npm run test:api",
+    "emailTests": "npm run test:email",
+    "testDirectory": "testing/prasanga/",
+    "devServer": "npm run dev (http://127.0.0.1:3000)",
+    "testCredentials": {
+      "email": "prasangaramanpokharel@gmail.com",
+      "password": "R@man741"
+    }
+  },
+  "developmentCommands": {
+    "dev": "npm run dev",
+    "build": "npm run build",
+    "lint": "npm run lint",
+    "migrate": "npm run migrate",
+    "migrateClean": "npm run migrate:clean",
+    "migrateStatus": "npm run migrate:status",
+    "seed": "npm run seed",
+    "testApi": "npm run test:api",
+    "testEmail": "npm run test:email"
+  },
+  "conventions": {
+    "fileNaming": {
+      "typescript": "camelCase",
+      "components": "PascalCase",
+      "migrations": "camelCase (e.g., users.ts, socialAccounts.ts)",
+      "types": "camelCase (e.g., types/social.ts)"
+    },
+    "folderStructure": {
+      "pattern": "Domain-first organization",
+      "examples": "hooks/auth/auth.ts, services/api/adapters/, lib/upstash/upstash.ts"
+    },
+    "noUsage": [
+      "No console.log statements",
+      "No hardcoded values (use constants or env vars)",
+      "No `any` type (use `unknown` and narrow)",
+      "No kebab-case for source files",
+      "No flat hook files (always use domain subfolders)",
+      "No imports of `pg` outside lib/db.ts"
+    ]
+  },
+  "criticalUtilities": {
+    "auth": "lib/auth.ts - generateAppSecretProof()",
+    "constants": "lib/constants.ts - GRAPH_API_VERSION, PLATFORM_CHAR_LIMITS, etc.",
+    "database": "lib/db.ts - PostgreSQL connection singleton",
+    "cache": "lib/upstash/upstash.ts - redisCache.cache()",
+    "media": "utils/media.ts - isVideo(), isImage(), formatBytes()"
+  },
+  "apiDocumentation": {
+    "facebookGraphApi": "https://developers.facebook.com/docs/graph-api",
+    "instagramGraphApi": "https://developers.instagram.com/docs/instagram-basic-display-api",
+    "tiktokApi": "https://developer.tiktok.com/doc",
+    "youtubeApi": "https://developers.google.com/youtube/v3",
+    "nextjs": "https://nextjs.org/docs",
+    "postgresql": "https://www.postgresql.org/docs/"
+  },
+  "testCoverageStatus": {
+    "totalTests": 20,
+    "passingTests": 20,
+    "failingTests": 0,
+    "passRate": "100%",
+    "suites": {
+      "authentication": {
+        "file": "testing/prasanga/auth.test.ts",
+        "tests": 5,
+        "status": "passing"
+      },
+      "analytics": {
+        "file": "testing/prasanga/analytics.test.ts",
+        "tests": 9,
+        "status": "passing"
+      },
+      "socialAccounts": {
+        "file": "testing/prasanga/social.test.ts",
+        "tests": 6,
+        "status": "passing"
+      }
+    }
+  },
+  "projectStatus": "✅ Phase 1-3 Complete - Production Ready",
+  "lastUpdated": "2026-03-28"
+}
