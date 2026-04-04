@@ -2,14 +2,8 @@
  * Application constants - centralized configuration values
  */
 
-// Graph API Configuration
-// Updated to v25.0 (latest stable as of Feb 2026)
-// v25.0 provides:
-// - Better async error debugging for automation
-// - Automation-first ad system (Advantage+)
-// - New metrics system (reach/impressions → views)
-// - Future-proof for 2026+ deprecations
-export const GRAPH_API_VERSION = "v25.0"
+// Graph API Configuration - version loaded from environment
+const GRAPH_API_VERSION = process.env.GRAPH_API_VERSION || "v25.0"
 export const GRAPH_API_BASE = `https://graph.facebook.com/${GRAPH_API_VERSION}`
 
 // File upload limits (in bytes)
