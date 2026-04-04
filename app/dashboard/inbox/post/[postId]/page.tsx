@@ -54,10 +54,10 @@ export default function PostCommentsPage() {
         throw new Error(errorData.error || `Request failed (${res.status})`)
       }
       
-      const responseData = await res.json()
+      const responseData = await res.json() as PostCommentsData
       setData({
         ...responseData,
-        comments: responseData.comments.map((c: any) => ({
+        comments: responseData.comments.map((c) => ({
           ...c,
           timestamp: new Date(c.timestamp)
         }))

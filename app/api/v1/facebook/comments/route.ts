@@ -89,8 +89,8 @@ export async function GET(request: NextRequest) {
     const stats = {
       total: comments.length,
       unread: comments.filter(c => !c.isRead).length,
-      hidden: comments.filter(c => (c as any).isHidden).length,
-      withReplies: comments.filter(c => (c as any).replies && (c as any).replies.length > 0).length
+      hidden: comments.filter(c => c.isHidden).length,
+      withReplies: comments.filter(c => c.replies && c.replies.length > 0).length
     }
 
     return NextResponse.json({

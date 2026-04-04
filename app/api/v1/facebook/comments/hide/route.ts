@@ -45,7 +45,11 @@ export async function POST(request: NextRequest) {
     )
 
     // Facebook adapter method for hiding/showing comments
-    await (adapter as any).hideComment(commentId, hide)
+    if ("hideComment" in adapter && typeof adapter.hideComment === "function") {
+      await adapter.hideComment(commentId, hide)
+    } else {
+      throw new Error("hideComment method not available on this adapter")
+    }
 
     return NextResponse.json({ 
       success: true,

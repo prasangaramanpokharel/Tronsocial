@@ -104,51 +104,55 @@ export function InstagramComments({ accountId, postId }: InstagramCommentsProps)
     }
   }
 
-  const handleLikeComment = async (comment: InstagramComment) => {
-    try {
-      const response = await fetch("/api/v1/instagram/comments/like", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          accountId,
-          commentId: comment.id
-        })
-      })
+   const handleLikeComment = async (comment: InstagramComment) => {
+     try {
+       const response = await fetch("/api/v1/instagram/comments/like", {
+         method: "POST",
+         headers: { "Content-Type": "application/json" },
+         credentials: "include",
+         body: JSON.stringify({
+           accountId,
+           commentId: comment.id
+         })
+       })
 
-      if (response.ok) {
-        // Update comment likes count
-        setComments(prev => prev.map(c => 
-          c.id === comment.id 
-            ? { ...c, likes: (c.likes || 0) + 1 }
-            : c
-        ))
-      }
-    } catch (err) {
-      console.error("Failed to like comment:", err)
-    }
-  }
+       if (response.ok) {
+         // Update comment likes count
+         setComments(prev => prev.map(c => 
+           c.id === comment.id 
+             ? { ...c, likes: (c.likes || 0) + 1 }
+             : c
+         ))
+       } else {
+         setError("Failed to like comment")
+       }
+     } catch (err) {
+       setError(err instanceof Error ? err.message : "Failed to like comment")
+     }
+   }
 
-  const handleHideComment = async (comment: InstagramComment) => {
-    try {
-      const response = await fetch("/api/v1/instagram/comments/hide", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          accountId,
-          commentId: comment.id
-        })
-      })
+   const handleHideComment = async (comment: InstagramComment) => {
+     try {
+       const response = await fetch("/api/v1/instagram/comments/hide", {
+         method: "POST",
+         headers: { "Content-Type": "application/json" },
+         credentials: "include",
+         body: JSON.stringify({
+           accountId,
+           commentId: comment.id
+         })
+       })
 
-      if (response.ok) {
-        // Remove hidden comment from list
-        setComments(prev => prev.filter(c => c.id !== comment.id))
-      }
-    } catch (err) {
-      console.error("Failed to hide comment:", err)
-    }
-  }
+       if (response.ok) {
+         // Remove hidden comment from list
+         setComments(prev => prev.filter(c => c.id !== comment.id))
+       } else {
+         setError("Failed to hide comment")
+       }
+     } catch (err) {
+       setError(err instanceof Error ? err.message : "Failed to hide comment")
+     }
+   }
 
   const filteredComments = comments.filter(comment => {
     // Apply search filter
