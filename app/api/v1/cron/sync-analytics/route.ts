@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { query } from "@/lib/db"
 import { AdapterFactory } from "@/services/api/adapters"
 import type { Platform } from "@/types/social"
+import { config } from "@/lib/config"
 
 interface AccountRow {
   account_id: string
@@ -13,8 +14,8 @@ interface AccountRow {
 async function resolveToken(account: AccountRow): Promise<string> {
   if (account.platform !== "youtube") return account.access_token
 
-  const clientId = process.env.YOUTUBE_CLIENT_ID || process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
-  const clientSecret = process.env.YOUTUBE_CLIENT_SECRET
+  const clientId = config.youtube.clientId
+  const clientSecret = config.youtube.clientSecret
   if (!clientId || !clientSecret) throw new Error("YouTube credentials not configured")
 
   const res = await fetch("https://oauth2.googleapis.com/token", {
@@ -123,7 +124,7 @@ async function syncAccount(account: AccountRow): Promise<void> {
 }
 
 function isAuthorized(req: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET
+  const secret = config.cron.secret
   if (!secret) return false
   const auth = req.headers.get("authorization")
   if (auth === `Bearer ${secret}`) return true

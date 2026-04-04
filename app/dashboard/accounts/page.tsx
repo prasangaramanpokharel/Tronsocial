@@ -51,12 +51,15 @@ function AccountsContent() {
     if (oauthProcessedRef.current) return
     oauthProcessedRef.current = true
 
-    if (success === "true") {
-      refreshAccounts().then(() => {
-        revalidateAccounts()
-        setNotification({ type: "success", message: "Account connected successfully!" })
-        setTimeout(() => setNotification(null), 5000)
-      }).catch(() => {})
+     if (success === "true") {
+       (async () => {
+         try {
+           await refreshAccounts()
+           revalidateAccounts()
+           setNotification({ type: "success", message: "Account connected successfully!" })
+           setTimeout(() => setNotification(null), 5000)
+         } catch {}
+       })()
     } else if (error) {
       if (error === "account_limit" && planName) {
         // Special handling for account limit errors

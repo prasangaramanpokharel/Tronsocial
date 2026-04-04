@@ -3,13 +3,14 @@ import { query } from "@/lib/db"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { redisCache } from "@/lib/upstash/upstash"
 import { checkAccountLimit } from "@/lib/featureGate"
+import { config, getCallbackUrl } from "@/lib/config"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const errorDescription = searchParams.get("error_description")
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL!
+  const appUrl = config.app.url
 
   const authToken = getTokenFromRequest(request)
   if (!authToken) {
@@ -40,14 +41,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/dashboard/accounts?error=no_code", appUrl))
   }
 
-  const clientKey = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_KEY
-  const clientSecret = process.env.TIKTOK_CLIENT_SECRET
+  const clientKey = config.tiktok.clientKey
+  const clientSecret = config.tiktok.clientSecret
   if (!clientKey || !clientSecret) {
     return NextResponse.redirect(new URL("/dashboard/accounts?error=tiktok_not_configured", appUrl))
   }
 
   try {
-    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/tiktok`
+    const redirectUri = getCallbackUrl("tiktok")
 
     // Check account limit before proceeding
     const accountLimitCheck = await checkAccountLimit(userId)

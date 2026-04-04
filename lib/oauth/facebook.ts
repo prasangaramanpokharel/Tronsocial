@@ -1,5 +1,5 @@
 import { generateAppSecretProof } from "@/lib/auth"
-import { GRAPH_API_BASE } from "@/lib/constants"
+import { config } from "@/lib/config"
 
 export interface FacebookProfile {
   id: string
@@ -26,14 +26,14 @@ export async function exchangeFacebookCode(
   code: string,
   redirectUri: string
 ): Promise<FacebookAuthResult> {
-  const clientId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID
-  const clientSecret = process.env.FACEBOOK_APP_SECRET
+  const clientId = config.facebook.appId
+  const clientSecret = config.facebook.appSecret
 
   if (!clientId || !clientSecret) {
     throw new Error("Facebook app credentials not configured")
   }
 
-  const tokenUrl = new URL(`${GRAPH_API_BASE}/oauth/access_token`)
+  const tokenUrl = new URL(`${config.graphApi.baseUrl}/oauth/access_token`)
   tokenUrl.searchParams.set("client_id", clientId)
   tokenUrl.searchParams.set("client_secret", clientSecret)
   tokenUrl.searchParams.set("redirect_uri", redirectUri)
@@ -52,7 +52,7 @@ export async function exchangeFacebookCode(
 
   const appsecretProof = generateAppSecretProof(accessToken, clientSecret)
 
-  const profileUrl = new URL(`${GRAPH_API_BASE}/me`)
+  const profileUrl = new URL(`${config.graphApi.baseUrl}/me`)
   profileUrl.searchParams.set("fields", "id,name,email,picture.type(large)")
   profileUrl.searchParams.set("access_token", accessToken)
   profileUrl.searchParams.set("appsecret_proof", appsecretProof)
@@ -78,12 +78,12 @@ export async function exchangeFacebookCode(
 }
 
 export async function getFacebookPages(accessToken: string): Promise<FacebookPage[]> {
-  const appSecret = process.env.FACEBOOK_APP_SECRET
+  const appSecret = config.facebook.appSecret
   if (!appSecret) throw new Error("FACEBOOK_APP_SECRET not configured")
 
   const appsecretProof = generateAppSecretProof(accessToken, appSecret)
 
-  const url = new URL(`${GRAPH_API_BASE}/me/accounts`)
+  const url = new URL(`${config.graphApi.baseUrl}/me/accounts`)
   url.searchParams.set("fields", "id,name,access_token,followers_count,picture.type(large)")
   url.searchParams.set("access_token", accessToken)
   url.searchParams.set("appsecret_proof", appsecretProof)

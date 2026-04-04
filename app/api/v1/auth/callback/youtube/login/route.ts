@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server"
 import { query, queryOne } from "@/lib/db"
 import { hashPassword, signToken } from "@/lib/auth"
 import { persistUserToken, ensureStorageKey } from "@/lib/storage/auth"
+import { config, getCallbackUrl } from "@/lib/config"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const errorDescription = searchParams.get("error_description")
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL!
+  const appUrl = config.app.url
 
   if (error) {
     return NextResponse.redirect(
@@ -23,8 +24,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/login?error=no_code", appUrl))
   }
 
-  const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
-  const clientSecret = process.env.YOUTUBE_CLIENT_SECRET
+  const clientId = config.youtube.clientId
+  const clientSecret = config.youtube.clientSecret
   if (!clientId || !clientSecret) {
     return NextResponse.redirect(
       new URL("/login?error=yt_not_configured&message=YouTube+OAuth+credentials+not+set", appUrl)
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/youtube/login`
+    const redirectUri = getCallbackUrl("youtube", true)
 
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
@@ -132,9 +133,9 @@ export async function GET(request: NextRequest) {
     ])
 
     const response = NextResponse.redirect(new URL("/dashboard", appUrl))
-    response.cookies.set("auth_token", jwtToken, {
+     response.cookies.set("auth_token", jwtToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: config.app.isProduction,
       sameSite: "lax",
       maxAge: 60 * 60 * 24 * 7,
       path: "/",

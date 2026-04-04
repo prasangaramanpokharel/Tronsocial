@@ -1,24 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query, queryOne } from "@/lib/db"
-
-interface RecurringPost {
-  id: string
-  user_id: string
-  platform: string
-  account_ids: string[]
-  content: string
-  tags: string[]
-  media_urls: string[]
-  media_source: string
-  frequency: string
-  interval_value: number
-  next_run_at: string | null
-  end_at: string | null
-  is_active: boolean
-  created_at: string
-  updated_at: string
-}
+import type { RecurringPost } from "@/types/posts"
 
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)

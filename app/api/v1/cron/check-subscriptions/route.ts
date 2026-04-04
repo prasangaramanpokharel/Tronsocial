@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 import { query, queryOne } from "@/lib/db"
+import { config } from "@/lib/config"
 
 export async function POST(req: NextRequest) {
-  const secret = process.env.CRON_SECRET
+  const secret = config.cron.secret
   const auth = req.headers.get("authorization")
   const cronSecret = req.headers.get("x-cron-secret")
   

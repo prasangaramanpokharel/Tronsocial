@@ -3,6 +3,7 @@ import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 import { AdapterFactory } from "@/services/api/adapters"
 import type { Comment, Platform } from "@/types/social"
+import { config } from "@/lib/config"
 
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)
@@ -118,6 +119,6 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({ 
     comments: allComments,
-    debug: process.env.NODE_ENV === 'development' ? debugInfo : undefined
+    debug: !config.app.isProduction ? debugInfo : undefined
   })
 }

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 import { runScheduler, runRecurringPosts, runEvergreenQueue } from "@/services/cron/scheduler"
+import { config } from "@/lib/config"
 
 async function handleCronExecution(req: NextRequest) {
-  const secret = process.env.CRON_SECRET
+  const secret = config.cron.secret
   const auth = req.headers.get("authorization")
   const cronSecret = req.headers.get("x-cron-secret")
   

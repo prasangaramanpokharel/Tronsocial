@@ -3,6 +3,7 @@ import { query, queryOne } from "@/lib/db"
 import { hashPassword, signToken, generateAppSecretProof } from "@/lib/auth"
 import { persistUserToken, ensureStorageKey } from "@/lib/storage/auth"
 import { exchangeFacebookCode } from "@/lib/oauth/facebook"
+import { config, getCallbackUrl } from "@/lib/config"
 import { GRAPH_API_BASE } from "@/lib/constants"
 
 export async function GET(request: NextRequest) {
@@ -10,7 +11,7 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const errorDescription = searchParams.get("error_description")
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL!
+  const appUrl = config.app.url
 
   if (error) {
     return NextResponse.redirect(
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/instagram/login`
+    const redirectUri = getCallbackUrl("instagram", true)
 
     const { accessToken: userAccessToken, profile } = await exchangeFacebookCode(code, redirectUri)
 
@@ -57,7 +58,7 @@ export async function GET(request: NextRequest) {
       user = rows[0]
     }
 
-    const appSecret = process.env.FACEBOOK_APP_SECRET
+    const appSecret = config.instagram.appSecret
     if (!appSecret) {
       return NextResponse.redirect(
         new URL("/login?error=ig_not_configured&message=Facebook+App+credentials+not+set", appUrl)
@@ -122,9 +123,9 @@ export async function GET(request: NextRequest) {
     ])
 
     const response = NextResponse.redirect(new URL("/dashboard", appUrl))
-    response.cookies.set("auth_token", jwtToken, {
+     response.cookies.set("auth_token", jwtToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: config.app.isProduction,
       sameSite: "lax",
       maxAge: 60 * 60 * 24 * 7,
       path: "/",

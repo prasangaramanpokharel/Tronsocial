@@ -4,7 +4,7 @@ import { readFile } from "fs/promises"
 import { join } from "path"
 import type { FacebookPagePost } from "./facebookAdapter"
 import { buildAuthParams, getAppSecretProof } from "@/lib/oauth/authParams"
-import { GRAPH_API_BASE } from "@/lib/constants"
+import { config } from "@/lib/config"
 
 export class InstagramAdapter implements ISocialPlatformAdapter {
   private accessToken: string
@@ -15,7 +15,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
   constructor(accessToken: string, accountId: string, igUserId?: string) {
     this.accessToken = accessToken
     this.accountId = accountId
-    this.appSecret = process.env.FACEBOOK_APP_SECRET || ""
+    this.appSecret = config.instagram.appSecret
     this.igUserId = igUserId || (
       accountId.startsWith("instagram_")
         ? accountId.replace("instagram_", "")
@@ -29,7 +29,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
 
   async fetchProfile(): Promise<Profile> {
     const res = await fetch(
-      `${GRAPH_API_BASE}/${this.igUserId}` +
+      `${config.graphApi.baseUrl}/${this.igUserId}` +
       `?fields=id,name,username,profile_picture_url,followers_count,biography,website,media_count,ig_id` +
       `&${this.authParams()}`
     )
@@ -52,7 +52,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
 
   private toPublicUrl(url: string): string {
     if (/^https?:\/\//i.test(url)) return url
-    const base = (process.env.NEXT_PUBLIC_APP_URL || "").replace(/\/$/, "")
+    const base = (config.app.url || "").replace(/\/$/, "")
     return `${base}${url.startsWith("/") ? "" : "/"}${url}`
   }
 
@@ -86,7 +86,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
             access_token: this.accessToken,
             ...(proof ? { appsecret_proof: proof } : {}),
           }
-          const res = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
+          const res = await fetch(`${config.graphApi.baseUrl}/${this.igUserId}/media`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(params),
@@ -110,7 +110,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
           : {}),
       }
 
-      const containerRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
+      const containerRes = await fetch(`${config.graphApi.baseUrl}/${this.igUserId}/media`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(carouselBody),
@@ -132,7 +132,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
           ? { published: "false", scheduled_publish_time: String(scheduledUnix) }
           : {}),
       }
-      const containerRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
+      const containerRes = await fetch(`${config.graphApi.baseUrl}/${this.igUserId}/media`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(imageParams),
@@ -164,7 +164,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
           : {}),
       }
 
-      const containerRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
+      const containerRes = await fetch(`${config.graphApi.baseUrl}/${this.igUserId}/media`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(containerParams),
@@ -186,7 +186,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
           : {}),
       }
 
-      const containerRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media`, {
+      const containerRes = await fetch(`${config.graphApi.baseUrl}/${this.igUserId}/media`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(containerParams),
@@ -208,7 +208,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       }
     }
 
-    const publishRes = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/media_publish`, {
+    const publishRes = await fetch(`${config.graphApi.baseUrl}/${this.igUserId}/media_publish`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -240,7 +240,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     while (Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, intervalMs))
       const res = await fetch(
-        `${GRAPH_API_BASE}/${creationId}?fields=status_code&${this.authParams()}`
+        `${config.graphApi.baseUrl}/${creationId}?fields=status_code&${this.authParams()}`
       )
       const data = await res.json()
       if (data.error) throw new Error(`Instagram container status error: ${data.error.message}`)
@@ -255,7 +255,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     const until = Math.floor(params.endDate.getTime() / 1000)
 
     const insightsRes = await fetch(
-      `${GRAPH_API_BASE}/${this.igUserId}/insights` +
+      `${config.graphApi.baseUrl}/${this.igUserId}/insights` +
       `?metric=impressions,reach,profile_views,follower_count&period=day&since=${since}&until=${until}` +
       `&${this.authParams()}`
     )
@@ -282,7 +282,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
 
     try {
       const mediaRes = await fetch(
-        `${GRAPH_API_BASE}/${this.igUserId}/media` +
+        `${config.graphApi.baseUrl}/${this.igUserId}/media` +
         `?fields=id,like_count,comments_count,timestamp&limit=100` +
         `&${this.authParams()}`
       )
@@ -334,7 +334,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
 
     const allPosts: FacebookPagePost[] = []
     let url: string | null =
-      `${GRAPH_API_BASE}/${this.igUserId}/media?fields=${fields}&limit=50&${this.authParams()}`
+      `${config.graphApi.baseUrl}/${this.igUserId}/media?fields=${fields}&limit=50&${this.authParams()}`
 
     type RawIgMedia = {
       id: string
@@ -369,7 +369,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
         mediaBatch.map(async (post) => {
           try {
             const iRes: Response = await fetch(
-              `${GRAPH_API_BASE}/${post.externalId}/insights` +
+              `${config.graphApi.baseUrl}/${post.externalId}/insights` +
               `?metric=impressions,reach,saved&${this.authParams()}`
             )
             const iData: { data?: { name: string; values?: { value: number }[] }[]; error?: unknown } = await iRes.json()
@@ -408,7 +408,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
      totalInteractions: number
    }> {
      const metrics = ["reach", "saved", "likes", "comments", "shares", "video_views", "total_interactions"].join(",")
-     const url = `${GRAPH_API_BASE}/${postId}/insights?metric=${metrics}&${this.authParams()}`
+     const url = `${config.graphApi.baseUrl}/${postId}/insights?metric=${metrics}&${this.authParams()}`
 
      try {
        const res = await fetch(url)
@@ -459,7 +459,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
 
   private async fetchRecentMediaIds(): Promise<string[]> {
     const res = await fetch(
-      `${GRAPH_API_BASE}/${this.igUserId}/media?fields=id&limit=25&${this.authParams()}`
+      `${config.graphApi.baseUrl}/${this.igUserId}/media?fields=id&limit=25&${this.authParams()}`
     )
     const data = await res.json()
     if (data.error) return []
@@ -485,7 +485,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     if (!postId) return []
 
     const res = await fetch(
-      `${GRAPH_API_BASE}/${postId}/comments` +
+      `${config.graphApi.baseUrl}/${postId}/comments` +
       `?fields=id,username,text,timestamp,like_count,replies{id,username,text,timestamp,like_count}` +
       `&${this.authParams()}`
     )
@@ -523,7 +523,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
 
   async fetchMessages(): Promise<Message[]> {
     const res = await fetch(
-      `${GRAPH_API_BASE}/${this.igUserId}/conversations` +
+      `${config.graphApi.baseUrl}/${this.igUserId}/conversations` +
       `?platform=instagram` +
       `&fields=id,participants,messages{id,message,from,created_time,attachments},updated_time` +
       `&limit=20` +
@@ -580,7 +580,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
 
   async fetchConversationThread(conversationId: string): Promise<import("@/types/social").ThreadMessage[]> {
     const res = await fetch(
-      `${GRAPH_API_BASE}/${conversationId}/messages` +
+      `${config.graphApi.baseUrl}/${conversationId}/messages` +
       `?fields=id,message,from,created_time,attachments` +
       `&limit=100&${this.authParams()}`
     )
@@ -621,7 +621,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
 
   async replyToComment(commentId: string, content: string): Promise<void> {
     const proof = getAppSecretProof(this.accessToken, this.appSecret)
-    const res = await fetch(`${GRAPH_API_BASE}/${commentId}/replies`, {
+    const res = await fetch(`${config.graphApi.baseUrl}/${commentId}/replies`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -642,7 +642,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       access_token: this.accessToken,
       ...(proof ? { appsecret_proof: proof } : {}),
     }
-    const res = await fetch(`${GRAPH_API_BASE}/${this.igUserId}/messages`, {
+    const res = await fetch(`${config.graphApi.baseUrl}/${this.igUserId}/messages`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -664,7 +664,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     until?: number
   ): Promise<Array<{ id: string; createdTime: string; link: string; picture: string; name?: string }>> {
     try {
-      let url = `${GRAPH_API_BASE}/${this.igUserId}/media?fields=id,media_type,timestamp&limit=${limit}&${this.authParams()}`
+      let url = `${config.graphApi.baseUrl}/${this.igUserId}/media?fields=id,media_type,timestamp&limit=${limit}&${this.authParams()}`
       if (since) url += `&since=${since}`
       if (until) url += `&until=${until}`
 
@@ -691,7 +691,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     until?: number
   ): Promise<Array<{ id: string; title?: string; description?: string; createdTime: string; length: number; views: number; permalinkUrl: string }>> {
     try {
-      let url = `${GRAPH_API_BASE}/${this.igUserId}/media?fields=id,media_type,timestamp,video_duration,play_count,caption&limit=${limit}&${this.authParams()}`
+      let url = `${config.graphApi.baseUrl}/${this.igUserId}/media?fields=id,media_type,timestamp,video_duration,play_count,caption&limit=${limit}&${this.authParams()}`
       if (since) url += `&since=${since}`
       if (until) url += `&until=${until}`
 
@@ -720,7 +720,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     until?: number
   ): Promise<Array<{ id: string; message: string; createdTime: string; permalinkUrl: string; reactions: number; comments: number; shares: number }>> {
     try {
-      let url = `${GRAPH_API_BASE}/${this.igUserId}/media?fields=id,caption,timestamp,like_count,comments_count&limit=${limit}&${this.authParams()}`
+      let url = `${config.graphApi.baseUrl}/${this.igUserId}/media?fields=id,caption,timestamp,like_count,comments_count&limit=${limit}&${this.authParams()}`
       if (since) url += `&since=${since}`
       if (until) url += `&until=${until}`
 

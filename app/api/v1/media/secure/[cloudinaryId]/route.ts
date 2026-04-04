@@ -5,6 +5,7 @@ import {
   validateUserAccess,
   getOptimizedUrl 
 } from "@/services/storage/cloudinary"
+import { config } from "@/lib/config"
 
 export async function GET(
   request: NextRequest,
@@ -80,7 +81,7 @@ export async function GET(
     return NextResponse.json(
       { 
         message: error instanceof Error ? error.message : "Failed to access media",
-        error: process.env.NODE_ENV === 'development' ? error : undefined
+        error: !config.app.isProduction ? error : undefined
       },
       { status: 500 }
     )

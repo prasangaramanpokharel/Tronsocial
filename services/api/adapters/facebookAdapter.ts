@@ -23,7 +23,7 @@
 import { ISocialPlatformAdapter } from "./socialPlatformAdapter"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message, ThreadMessage } from "@/types/social"
 import { fetchMediaBuffer, getFilenameFromUrl, isVideoUrl, getPublicMediaUrl } from "@/utils/media"
-import { GRAPH_API_BASE } from "@/lib/constants"
+import { config } from "@/lib/config"
 import { buildAuthParams, getAppSecretProof } from "@/lib/oauth/authParams"
 
 export interface FacebookPagePost {
@@ -50,7 +50,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     this.accessToken = accessToken
     this.accountId = accountId
     this.pageId = pageId
-    this.appSecret = process.env.FACEBOOK_APP_SECRET || ""
+    this.appSecret = config.facebook.appSecret
   }
 
   private authParams(extra = ""): string {
@@ -71,8 +71,8 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
   async fetchProfile(): Promise<Profile> {
     const fields = "id,name,picture,followers_count,fan_count,website,category,verification_status,media_count,phone,location,link"
     const endpoint = this.pageId
-      ? `${GRAPH_API_BASE}/${this.pageId}?fields=${fields}&${this.authParams()}`
-      : `${GRAPH_API_BASE}/me?fields=${fields}&${this.authParams()}`
+      ? `${config.graphApi.baseUrl}/${this.pageId}?fields=${fields}&${this.authParams()}`
+      : `${config.graphApi.baseUrl}/me?fields=${fields}&${this.authParams()}`
 
     const response = await fetch(endpoint)
     const data = await response.json()
@@ -168,7 +168,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
           form.append("scheduled_publish_time", this.validateAndGetScheduledTime(post.scheduledAt!).toString())
         }
 
-        const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/videos`, {
+        const res = await fetch(`${config.graphApi.baseUrl}/${this.pageId}/videos`, {
           method: "POST",
           body: form,
         })
@@ -193,7 +193,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
               form.append("appsecret_proof", getAppSecretProof(this.accessToken, this.appSecret))
             }
 
-            const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/photos`, {
+            const res = await fetch(`${config.graphApi.baseUrl}/${this.pageId}/photos`, {
               method: "POST",
               body: form,
             })
@@ -219,7 +219,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
           feedBody.scheduled_publish_time = this.validateAndGetScheduledTime(post.scheduledAt!)
         }
 
-        const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/feed`, {
+        const res = await fetch(`${config.graphApi.baseUrl}/${this.pageId}/feed`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(feedBody),
@@ -248,7 +248,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
           form.append("scheduled_publish_time", this.validateAndGetScheduledTime(post.scheduledAt!).toString())
         }
 
-        const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/photos`, {
+        const res = await fetch(`${config.graphApi.baseUrl}/${this.pageId}/photos`, {
           method: "POST",
           body: form,
         })
@@ -271,7 +271,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
           body.scheduled_publish_time = this.validateAndGetScheduledTime(post.scheduledAt!)
         }
 
-        const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/feed`, {
+        const res = await fetch(`${config.graphApi.baseUrl}/${this.pageId}/feed`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
@@ -304,7 +304,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     ]
 
     const insightsUrl =
-      `${GRAPH_API_BASE}/${this.pageId}/insights` +
+      `${config.graphApi.baseUrl}/${this.pageId}/insights` +
       `?metric=${DAY_METRICS.join(",")}&period=day&since=${since}&until=${until}` +
       `&${this.authParams()}`
 
@@ -371,7 +371,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     ].join(",")
 
     let url: string | null =
-      `${GRAPH_API_BASE}/${this.pageId}/posts?fields=${postFields}&limit=100&since=${since}&until=${until}&${this.authParams()}`
+      `${config.graphApi.baseUrl}/${this.pageId}/posts?fields=${postFields}&limit=100&since=${since}&until=${until}&${this.authParams()}`
 
     type RawFbPost = {
       id: string
@@ -448,7 +448,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       ].join(",")
 
       let reelUrl: string | null =
-        `${GRAPH_API_BASE}/${this.pageId}/video_reels?fields=${reelFields}&limit=50&since=${since}&until=${until}&${this.authParams()}`
+        `${config.graphApi.baseUrl}/${this.pageId}/video_reels?fields=${reelFields}&limit=50&since=${since}&until=${until}&${this.authParams()}`
 
       type RawReel = {
         id: string
@@ -530,7 +530,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     totalInteractions: number
   }> {
     const metrics = ["reach", "saved", "likes", "comments", "shares", "views", "total_interactions"].join(",")
-    const url = `${GRAPH_API_BASE}/${postId}/insights?metric=${metrics}&${this.authParams()}`
+    const url = `${config.graphApi.baseUrl}/${postId}/insights?metric=${metrics}&${this.authParams()}`
 
     try {
       const res = await fetch(url)
@@ -617,7 +617,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     ].join(",")
 
     const url =
-      `${GRAPH_API_BASE}/${this.pageId}/insights` +
+      `${config.graphApi.baseUrl}/${this.pageId}/insights` +
       `?metric=${metrics}` +
       `&period=day` +
       `&since=${since}` +
@@ -691,7 +691,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     const until = Math.floor(Date.now() / 1000)
 
     const url =
-      `${GRAPH_API_BASE}/${this.pageId}/insights` +
+      `${config.graphApi.baseUrl}/${this.pageId}/insights` +
       `?metric=page_fans` +
       `&period=day` +
       `&since=${since}` +
@@ -732,7 +732,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
   async fetchComments(postId?: string): Promise<Comment[]> {
     if (!postId) throw new Error("Post ID required to fetch comments")
 
-    const endpoint = `${GRAPH_API_BASE}/${postId}/comments?fields=id,from,message,created_time,like_count&${this.authParams()}`
+    const endpoint = `${config.graphApi.baseUrl}/${postId}/comments?fields=id,from,message,created_time,like_count&${this.authParams()}`
     const response = await fetch(endpoint)
     const data = await response.json()
 
@@ -768,7 +768,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
 
   private async resolveAvatarUrl(userId: string): Promise<string | undefined> {
     try {
-      const url = `${GRAPH_API_BASE}/${userId}/picture?type=square&redirect=false&${this.authParams()}`
+      const url = `${config.graphApi.baseUrl}/${userId}/picture?type=square&redirect=false&${this.authParams()}`
       const res = await fetch(url)
       const data = await res.json()
       return data?.data?.url || undefined
@@ -781,7 +781,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     if (!this.pageId) return []
 
     const endpoint =
-      `${GRAPH_API_BASE}/${this.pageId}/conversations` +
+      `${config.graphApi.baseUrl}/${this.pageId}/conversations` +
       `?fields=id,updated_time,participants,messages{id,message,from,created_time,attachments}` +
       `&limit=50&${this.authParams()}`
     const response = await fetch(endpoint)
@@ -858,7 +858,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     if (!this.pageId) return []
 
     const endpoint =
-      `${GRAPH_API_BASE}/${conversationId}/messages` +
+      `${config.graphApi.baseUrl}/${conversationId}/messages` +
       `?fields=id,message,from,created_time,attachments` +
       `&limit=100&${this.authParams()}`
   type RawThreadMsg = {
@@ -903,7 +903,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
   }
 
   async replyToComment(commentId: string, content: string): Promise<void> {
-    const endpoint = `${GRAPH_API_BASE}/${commentId}/comments`
+    const endpoint = `${config.graphApi.baseUrl}/${commentId}/comments`
 
     const response = await fetch(endpoint, {
       method: "POST",
@@ -922,7 +922,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
   async sendMessage(recipientId: string, content: string, attachmentId?: string): Promise<void> {
     if (!this.pageId) throw new Error("Page ID required to send messages")
 
-    const endpoint = `${GRAPH_API_BASE}/${this.pageId}/messages`
+    const endpoint = `${config.graphApi.baseUrl}/${this.pageId}/messages`
 
     if (attachmentId) {
       const attachRes = await fetch(endpoint, {
@@ -967,7 +967,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     if (!this.pageId) return []
 
     try {
-      let url = `${GRAPH_API_BASE}/${this.pageId}/photos?fields=id,created_time,link,picture,name&limit=${limit}&${this.authParams()}`
+      let url = `${config.graphApi.baseUrl}/${this.pageId}/photos?fields=id,created_time,link,picture,name&limit=${limit}&${this.authParams()}`
       if (since) url += `&since=${since}`
       if (until) url += `&until=${until}`
 
@@ -994,7 +994,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     if (!this.pageId) return []
 
     try {
-      let url = `${GRAPH_API_BASE}/${this.pageId}/videos?fields=id,title,description,created_time,length,views,permalink_url&limit=${limit}&${this.authParams()}`
+      let url = `${config.graphApi.baseUrl}/${this.pageId}/videos?fields=id,title,description,created_time,length,views,permalink_url&limit=${limit}&${this.authParams()}`
       if (since) url += `&since=${since}`
       if (until) url += `&until=${until}`
 
@@ -1023,7 +1023,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     if (!this.pageId) return []
 
     try {
-      let url = `${GRAPH_API_BASE}/${this.pageId}/feed?fields=id,message,created_time,permalink_url,reactions.summary(true),comments.summary(true),shares&limit=${limit}&${this.authParams()}`
+      let url = `${config.graphApi.baseUrl}/${this.pageId}/feed?fields=id,message,created_time,permalink_url,reactions.summary(true),comments.summary(true),shares&limit=${limit}&${this.authParams()}`
       if (since) url += `&since=${since}`
       if (until) url += `&until=${until}`
 

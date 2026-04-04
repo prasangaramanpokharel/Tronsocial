@@ -3,13 +3,14 @@ import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 import { redisCache } from "@/lib/upstash/upstash"
 import { checkAccountLimit } from "@/lib/featureGate"
+import { config, getCallbackUrl } from "@/lib/config"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const errorDescription = searchParams.get("error_description")
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL!
+  const appUrl = config.app.url
 
   if (error) {
     return NextResponse.redirect(
@@ -30,8 +31,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/login?error=session_expired", appUrl))
   }
 
-  const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
-  const clientSecret = process.env.YOUTUBE_CLIENT_SECRET
+  const clientId = config.youtube.clientId
+  const clientSecret = config.youtube.clientSecret
   if (!clientId || !clientSecret) {
     return NextResponse.redirect(
       new URL("/dashboard/accounts?error=yt_not_configured&message=YouTube+OAuth+credentials+not+set", appUrl)
@@ -39,7 +40,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/youtube`
+    const redirectUri = getCallbackUrl("youtube")
 
     // Check account limit before proceeding
     const accountLimitCheck = await checkAccountLimit(payload.sub)

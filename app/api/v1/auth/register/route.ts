@@ -4,6 +4,7 @@ import pool from "@/lib/db"
 import { hashPassword, signToken } from "@/lib/auth"
 import { sendWelcomeEmail } from "@/lib/email"
 import { persistUserToken, ensureStorageKey } from "@/lib/storage/auth"
+import { config } from "@/lib/config"
 
 export async function POST(request: NextRequest) {
   try {
@@ -76,7 +77,7 @@ export async function POST(request: NextRequest) {
 
     response.cookies.set("auth_token", token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: config.app.isProduction,
       sameSite: "lax",
       maxAge: 60 * 60 * 24 * 7,
       path: "/",

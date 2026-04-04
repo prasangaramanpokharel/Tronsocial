@@ -5,6 +5,7 @@ import {
   ALLOWED_MIME_TYPES, 
   MAX_FILE_SIZE_BYTES 
 } from "@/services/storage/cloudinary"
+import { config } from "@/lib/config"
 
 export async function POST(request: NextRequest) {
   // Authenticate user
@@ -95,7 +96,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       { 
         message: error instanceof Error ? error.message : "Failed to upload media",
-        error: process.env.NODE_ENV === 'development' ? error : undefined
+        error: !config.app.isProduction ? error : undefined
       },
       { status: 500 }
     )

@@ -3,13 +3,14 @@ import { query, queryOne } from "@/lib/db"
 import { hashPassword, signToken } from "@/lib/auth"
 import { persistUserToken, ensureStorageKey } from "@/lib/storage/auth"
 import { exchangeFacebookCode, getFacebookPages } from "@/lib/oauth/facebook"
+import { config, getCallbackUrl } from "@/lib/config"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const errorDescription = searchParams.get("error_description")
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL!
+  const appUrl = config.app.url
 
   if (error) {
     return NextResponse.redirect(
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/facebook/login`
+    const redirectUri = getCallbackUrl("facebook", true)
 
     const { accessToken, profile } = await exchangeFacebookCode(code, redirectUri)
 
@@ -102,7 +103,7 @@ export async function GET(request: NextRequest) {
     const response = NextResponse.redirect(new URL("/dashboard", appUrl))
     response.cookies.set("auth_token", jwtToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: config.app.isProduction,
       sameSite: "lax",
       maxAge: 60 * 60 * 24 * 7,
       path: "/",

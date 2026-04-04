@@ -3,12 +3,13 @@ import { PostData, PostResponse, Platform } from "@/types/social"
 import { AdapterFactory } from "@/services/api/adapters"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query, queryOne } from "@/lib/db"
+import { config } from "@/lib/config"
 
 async function refreshGoogleToken(
   refreshToken: string
 ): Promise<{ accessToken: string; expiresAt: string } | null> {
-  const clientId = process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
-  const clientSecret = process.env.YOUTUBE_CLIENT_SECRET
+  const clientId = config.youtube.clientId
+  const clientSecret = config.youtube.clientSecret
 
   if (!clientId || !clientSecret || !refreshToken) return null
 
@@ -153,9 +154,9 @@ export async function POST(request: NextRequest) {
             ]
           )
 
-          if (!isScheduled && process.env.CRON_SECRET) {
-            const appUrl = process.env.NEXT_PUBLIC_APP_URL!
-            const cronHeaders = { "x-cron-secret": process.env.CRON_SECRET }
+          if (!isScheduled && config.cron.secret) {
+            const appUrl = config.app.url
+            const cronHeaders = { "x-cron-secret": config.cron.secret }
             fetch(`${appUrl}/api/v1/cron/sync-stats`, { method: "POST", headers: cronHeaders })
               .then(() => fetch(`${appUrl}/api/v1/cron/sync-analytics`, { method: "POST", headers: cronHeaders }))
               .catch(() => undefined)

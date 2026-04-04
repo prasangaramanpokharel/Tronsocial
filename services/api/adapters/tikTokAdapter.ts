@@ -1,6 +1,7 @@
 import { ISocialPlatformAdapter } from "./socialPlatformAdapter"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message } from "@/types/social"
 import type { FacebookPagePost } from "./facebookAdapter"
+import { config } from "@/lib/config"
 
 const TIKTOK_API_BASE = "https://open.tiktokapis.com/v2"
 const MIN_CHUNK_SIZE = 5 * 1024 * 1024
@@ -25,7 +26,7 @@ interface TikTokPostStatus {
 }
 
 function resolveUrl(url: string): string {
-  return url.startsWith("/") ? `${process.env.NEXT_PUBLIC_APP_URL}${url}` : url
+  return url.startsWith("/") ? `${config.app.url}${url}` : url
 }
 
 function calcChunkPlan(totalSize: number): { chunkSize: number; totalChunkCount: number } {
@@ -578,8 +579,8 @@ export class TikTokAdapter implements ISocialPlatformAdapter {
   }
 
   async disconnect(): Promise<void> {
-    const clientKey = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_KEY
-    const clientSecret = process.env.TIKTOK_CLIENT_SECRET
+    const clientKey = config.tiktok.clientKey
+    const clientSecret = config.tiktok.clientSecret
     if (!clientKey || !clientSecret) throw new Error("TikTok credentials not configured")
     const res = await fetch(`${TIKTOK_API_BASE}/oauth/revoke/`, {
       method: "POST",

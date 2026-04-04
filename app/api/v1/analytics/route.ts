@@ -3,26 +3,12 @@ import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 import { AdapterFactory } from "@/services/api/adapters"
 import type { Platform } from "@/types/social"
+import type { PostItem } from "@/types/analytics"
 import { redisCache } from "@/lib/upstash/upstash"
+import { refreshGoogleToken, refreshTikTokToken } from "@/lib/oauth/refreshTokens"
 import { createHmac } from "crypto"
+import { config } from "@/lib/config"
 
-async function refreshYouTubeToken(refreshToken: string): Promise<string | null> {
-  const clientId = process.env.YOUTUBE_CLIENT_ID || process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
-  const clientSecret = process.env.YOUTUBE_CLIENT_SECRET
-  if (!clientId || !clientSecret) return null
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      refresh_token: refreshToken,
-      grant_type: "refresh_token",
-    }),
-  })
-  const data = await res.json()
-  return data.error ? null : (data.access_token as string)
-}
 
 const RANGE_DAYS_MAP: Record<string, number> = {
   "1d":  1,
@@ -301,22 +287,6 @@ export async function GET(request: NextRequest) {
        daysParam
      )
 
-    interface PostItem {
-      id: string
-      content: string
-      platform: string
-      publishedAt: string
-      mediaUrls: string[]
-      likes: number
-      comments: number
-      shares: number
-      reach: number
-      impressions: number
-      views: number
-      saved: number
-      totalInteractions: number
-    }
-
     const allPosts: PostItem[] = allPostsRows.map((row) => ({
       id: row.id,
       content: row.content,
@@ -356,30 +326,32 @@ export async function GET(request: NextRequest) {
      fullPicture?: string; platform: string
    }>()
 
-  for (const account of connectedAccounts) {
-    try {
-      let effectiveToken = account.access_token
-      if (account.platform === "youtube") {
-        const fresh = await refreshYouTubeToken(account.access_token)
-        if (fresh) effectiveToken = fresh
-      } else if (account.platform === "tiktok" && account.refresh_token) {
-        const clientKey = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_KEY
-        const clientSecret = process.env.TIKTOK_CLIENT_SECRET
-        if (clientKey && clientSecret) {
-          const res = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: new URLSearchParams({
-              client_key: clientKey,
-              client_secret: clientSecret,
-              grant_type: "refresh_token",
-              refresh_token: account.refresh_token,
-            }).toString(),
-          })
-          const data = await res.json()
-          if (!data.error && data.access_token) effectiveToken = data.access_token as string
-        }
-      }
+   for (const account of connectedAccounts) {
+     try {
+       let effectiveToken = account.access_token
+       if (account.platform === "youtube" && config.youtube.clientId && config.youtube.clientSecret) {
+         try {
+           const result = await refreshGoogleToken({
+             clientId: config.youtube.clientId,
+             clientSecret: config.youtube.clientSecret,
+             refreshToken: account.access_token,
+           })
+           effectiveToken = result.accessToken
+         } catch (err) {
+           // If token refresh fails, use the original token
+         }
+       } else if (account.platform === "tiktok" && account.refresh_token && config.tiktok.clientKey && config.tiktok.clientSecret) {
+         try {
+           const result = await refreshTikTokToken({
+             clientId: config.tiktok.clientKey,
+             clientSecret: config.tiktok.clientSecret,
+             refreshToken: account.refresh_token,
+           })
+           effectiveToken = result.accessToken
+         } catch (err) {
+           // If token refresh fails, use the original token
+         }
+       }
       const adapter = AdapterFactory.getAdapter(
         account.platform as Platform,
         effectiveToken,

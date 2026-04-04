@@ -1,19 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query, queryOne } from "@/lib/db"
-
-interface EvergreenEntry {
-  id: string
-  user_id: string
-  post_id: string
-  is_active: boolean
-  last_recycled_at: string | null
-  recycle_count: number
-  created_at: string
-  content?: string
-  platform?: string
-  published_at?: string
-}
+import type { EvergreenEntry } from "@/types/posts"
 
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)

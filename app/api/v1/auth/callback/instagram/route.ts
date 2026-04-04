@@ -4,6 +4,7 @@ import { query } from "@/lib/db"
 import { exchangeFacebookCode } from "@/lib/oauth/facebook"
 import { redisCache } from "@/lib/upstash/upstash"
 import { checkAccountLimit } from "@/lib/featureGate"
+import { config, getCallbackUrl } from "@/lib/config"
 import { GRAPH_API_BASE } from "@/lib/constants"
 
 export async function GET(request: NextRequest) {
@@ -11,7 +12,7 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const errorDescription = searchParams.get("error_description")
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL!
+  const appUrl = config.app.url
 
   if (error) {
     return NextResponse.redirect(
@@ -32,8 +33,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/login?error=session_expired", appUrl))
   }
 
-  const appId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID
-  const appSecret = process.env.FACEBOOK_APP_SECRET
+  const appId = config.instagram.appId
+  const appSecret = config.instagram.appSecret
   if (!appId || !appSecret) {
     return NextResponse.redirect(
       new URL("/dashboard/accounts?error=ig_not_configured&message=Facebook+App+credentials+not+set", appUrl)
@@ -41,7 +42,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/instagram`
+    const redirectUri = getCallbackUrl("instagram")
 
     const { accessToken: userAccessToken } = await exchangeFacebookCode(code, redirectUri)
 

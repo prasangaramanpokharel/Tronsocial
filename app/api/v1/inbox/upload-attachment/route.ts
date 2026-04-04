@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest, generateAppSecretProof } from "@/lib/auth"
 import { queryOne } from "@/lib/db"
 import { GRAPH_API_BASE } from "@/lib/constants"
+import { config } from "@/lib/config"
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const token = getTokenFromRequest(request)
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ message: "No page ID for this account" }, { status: 400 })
   }
 
-  const appSecret = process.env.FACEBOOK_APP_SECRET || ""
+  const appSecret = config.facebook.appSecret
   const proof = appSecret
     ? generateAppSecretProof(account.access_token, appSecret)
     : ""
