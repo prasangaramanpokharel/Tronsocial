@@ -1,3 +1,25 @@
+/**
+ * Facebook Graph API Adapter (v25.0)
+ * 
+ * Production-grade adapter for Facebook automation using the latest stable Graph API v25.0
+ * 
+ * Key Features:
+ * - Scheduled post publishing with 10-minute minimum validation
+ * - Real-time analytics and insights collection
+ * - Comment and message management
+ * - Multi-media support (images, videos, reels)
+ * - Proper error handling with specific error types
+ * - App secret proof for enhanced security
+ * 
+ * v25.0 Compatibility:
+ * - Uses new metrics system (reach/impressions/views)
+ * - Optimized for automation-first operations
+ * - Better async error debugging for pipelines
+ * - Future-proof for 2026+ platform changes
+ * 
+ * Official Docs: https://developers.facebook.com/docs/graph-api
+ */
+
 import { ISocialPlatformAdapter } from "./socialPlatformAdapter"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message, ThreadMessage } from "@/types/social"
 import { fetchMediaBuffer, getFilenameFromUrl, isVideoUrl, getPublicMediaUrl } from "@/utils/media"
