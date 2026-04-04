@@ -31,7 +31,6 @@ export async function GET(request: NextRequest) {
       userId: payload.sub
     })
   } catch (error) {
-    console.error('List media error:', error)
     return NextResponse.json(
       { 
         message: error instanceof Error ? error.message : "Failed to list media",
@@ -65,7 +64,6 @@ export async function DELETE(request: NextRequest) {
       cloudinaryId
     })
   } catch (error) {
-    console.error('Delete media error:', error)
     return NextResponse.json(
       { 
         message: error instanceof Error ? error.message : "Failed to delete media",

@@ -56,10 +56,9 @@ export async function POST(request: NextRequest) {
       if (validateUserAccess(user.id, cloudinaryId)) {
         await deleteFromCloudinary(cloudinaryId, user.id)
       }
-    } catch (error) {
-      // Continue with upload even if deletion fails
-      console.warn('Failed to delete old avatar:', error)
-    }
+     } catch (error) {
+       // Continue with upload even if deletion fails
+     }
   }
 
   try {

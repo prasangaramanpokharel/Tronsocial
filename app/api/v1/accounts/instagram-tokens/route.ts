@@ -69,7 +69,6 @@ export async function GET(request: NextRequest) {
     })
 
   } catch (error) {
-    console.error("Error fetching Instagram accounts:", error)
     return NextResponse.json({
       error: "Failed to fetch Instagram account details"
     }, { status: 500 })

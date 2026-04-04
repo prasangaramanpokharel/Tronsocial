@@ -77,7 +77,6 @@ export async function GET(
       })
     }
   } catch (error) {
-    console.error('Secure media access error:', error)
     return NextResponse.json(
       { 
         message: error instanceof Error ? error.message : "Failed to access media",
