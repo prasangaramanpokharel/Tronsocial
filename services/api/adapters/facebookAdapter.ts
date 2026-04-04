@@ -24,7 +24,7 @@ import { ISocialPlatformAdapter } from "./socialPlatformAdapter"
 import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Comment, Message, ThreadMessage } from "@/types/social"
 import { fetchMediaBuffer, getFilenameFromUrl, isVideoUrl, getPublicMediaUrl } from "@/utils/media"
 import { GRAPH_API_BASE } from "@/lib/constants"
-import { generateAppSecretProof } from "@/lib/auth"
+import { buildAuthParams, getAppSecretProof } from "@/lib/oauth/authParams"
 
 export interface FacebookPagePost {
   externalId: string
@@ -53,14 +53,8 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
     this.appSecret = process.env.FACEBOOK_APP_SECRET || ""
   }
 
-  private get appSecretProof(): string {
-    if (!this.appSecret) return ""
-    return generateAppSecretProof(this.accessToken, this.appSecret)
-  }
-
   private authParams(extra = ""): string {
-    const proof = this.appSecret ? this.appSecretProof : ""
-    return `access_token=${this.accessToken}${proof ? `&appsecret_proof=${proof}` : ""}${extra}`
+    return buildAuthParams(this.accessToken, this.appSecret, extra)
   }
 
   private validateAndGetScheduledTime(scheduledAt: Date | string): number {
@@ -166,7 +160,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         
         // Only add appsecret_proof if we have an app secret
         if (this.appSecret) {
-          form.append("appsecret_proof", this.appSecretProof)
+          form.append("appsecret_proof", getAppSecretProof(this.accessToken, this.appSecret))
         }
         
         if (isScheduledFuture) {
@@ -196,7 +190,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
             
             // Only add appsecret_proof if we have an app secret
             if (this.appSecret) {
-              form.append("appsecret_proof", this.appSecretProof)
+              form.append("appsecret_proof", getAppSecretProof(this.accessToken, this.appSecret))
             }
 
             const res = await fetch(`${GRAPH_API_BASE}/${this.pageId}/photos`, {
@@ -217,7 +211,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         
         // Only add appsecret_proof if we have an app secret
         if (this.appSecret) {
-          feedBody.appsecret_proof = this.appSecretProof
+          feedBody.appsecret_proof = getAppSecretProof(this.accessToken, this.appSecret)
         }
         
         if (isScheduledFuture) {
@@ -246,7 +240,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         
         // Only add appsecret_proof if we have an app secret
         if (this.appSecret) {
-          form.append("appsecret_proof", this.appSecretProof)
+          form.append("appsecret_proof", getAppSecretProof(this.accessToken, this.appSecret))
         }
         
         if (isScheduledFuture) {
@@ -269,7 +263,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
         
         // Only add appsecret_proof if we have an app secret
         if (this.appSecret) {
-          body.appsecret_proof = this.appSecretProof
+          body.appsecret_proof = getAppSecretProof(this.accessToken, this.appSecret)
         }
         
         if (isScheduledFuture) {
@@ -917,7 +911,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
       body: JSON.stringify({
         message: content,
         access_token: this.accessToken,
-        appsecret_proof: this.appSecretProof,
+        appsecret_proof: getAppSecretProof(this.accessToken, this.appSecret),
       }),
     })
 
@@ -938,7 +932,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
           recipient: { id: recipientId },
           message: { attachment: { type: "image", payload: { attachment_id: attachmentId } } },
           access_token: this.accessToken,
-          appsecret_proof: this.appSecretProof,
+          appsecret_proof: getAppSecretProof(this.accessToken, this.appSecret),
         }),
       })
       const attachData = await attachRes.json()
@@ -953,7 +947,7 @@ export class FacebookAdapter implements ISocialPlatformAdapter {
           recipient: { id: recipientId },
           message: { text: content },
           access_token: this.accessToken,
-          appsecret_proof: this.appSecretProof,
+          appsecret_proof: getAppSecretProof(this.accessToken, this.appSecret),
         }),
       })
       const textData = await textRes.json()

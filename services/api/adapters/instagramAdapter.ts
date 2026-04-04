@@ -3,7 +3,7 @@ import { Profile, PostData, PostResponse, AnalyticsParams, AnalyticsData, Commen
 import { readFile } from "fs/promises"
 import { join } from "path"
 import type { FacebookPagePost } from "./facebookAdapter"
-import { generateAppSecretProof } from "@/lib/auth"
+import { buildAuthParams, getAppSecretProof } from "@/lib/oauth/authParams"
 import { GRAPH_API_BASE } from "@/lib/constants"
 
 export class InstagramAdapter implements ISocialPlatformAdapter {
@@ -23,14 +23,8 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     )
   }
 
-  private appSecretProof(): string {
-    if (!this.appSecret) return ""
-    return generateAppSecretProof(this.accessToken, this.appSecret)
-  }
-
   private authParams(): string {
-    const proof = this.appSecretProof()
-    return `access_token=${this.accessToken}${proof ? `&appsecret_proof=${proof}` : ""}`
+    return buildAuthParams(this.accessToken, this.appSecret)
   }
 
   async fetchProfile(): Promise<Profile> {
@@ -78,7 +72,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       ? Math.floor(new Date(post.scheduledAt!).getTime() / 1000)
       : undefined
 
-    const proof = this.appSecretProof()
+    const proof = getAppSecretProof(this.accessToken, this.appSecret)
 
     let creationId: string
 
@@ -626,7 +620,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
   }
 
   async replyToComment(commentId: string, content: string): Promise<void> {
-    const proof = this.appSecretProof()
+    const proof = getAppSecretProof(this.accessToken, this.appSecret)
     const res = await fetch(`${GRAPH_API_BASE}/${commentId}/replies`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -641,7 +635,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
   }
 
   async sendMessage(recipientId: string, content: string): Promise<void> {
-    const proof = this.appSecretProof()
+    const proof = getAppSecretProof(this.accessToken, this.appSecret)
     const body: Record<string, unknown> = {
       recipient: { id: recipientId },
       message: { text: content },
