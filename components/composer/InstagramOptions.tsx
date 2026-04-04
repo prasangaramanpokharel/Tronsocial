@@ -40,6 +40,21 @@ export interface InstagramMention {
   userId?: string
 }
 
+export interface StoryOptions {
+  hideFromProfile: boolean
+  closeToFriends: boolean
+  allowReplies: boolean
+  allowSharing: boolean
+}
+
+export interface ReelsOptions {
+  shareToFeed: boolean
+  allowComments: boolean
+  allowLikes: boolean
+  allowSharing: boolean
+  allowRemix: boolean
+}
+
 interface InstagramOptionsProps {
   // Location tagging
   location?: InstagramLocation
@@ -61,24 +76,13 @@ interface InstagramOptionsProps {
   
   // Story options
   isStoryMode: boolean
-  storyOptions?: {
-    hideFromProfile: boolean
-    closeToFriends: boolean
-    allowReplies: boolean
-    allowSharing: boolean
-  }
-  onStoryOptionsChange?: (options: any) => void
+  storyOptions?: StoryOptions
+  onStoryOptionsChange?: (options: StoryOptions) => void
   
   // Reels options
   isReelsMode: boolean
-  reelsOptions?: {
-    shareToFeed: boolean
-    allowComments: boolean
-    allowLikes: boolean
-    allowSharing: boolean
-    allowRemix: boolean
-  }
-  onReelsOptionsChange?: (options: any) => void
+  reelsOptions?: ReelsOptions
+  onReelsOptionsChange?: (options: ReelsOptions) => void
 }
 
 export function InstagramOptions({
