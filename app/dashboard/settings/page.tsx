@@ -74,14 +74,15 @@ export default function SettingsPage() {
   }, [user])
 
   useEffect(() => {
-    fetch("/api/v1/plans")
-      .then((r) => r.json())
-      .then((plans: Array<{ id: string; name: string }>) => {
+    (async () => {
+      try {
+        const r = await fetch("/api/v1/plans")
+        const plans = await r.json() as Array<{ id: string; name: string }>
         const map: Record<string, string> = {}
         for (const p of plans) map[p.name] = p.id
         setPlanIds(map)
-      })
-      .catch(() => {})
+      } catch {}
+    })()
   }, [])
 
   const handleSaveProfile = async () => {

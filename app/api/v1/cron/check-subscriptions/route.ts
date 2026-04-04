@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 import { query, queryOne } from "@/lib/db"
+import { config } from "@/lib/config"
 
 export async function POST(req: NextRequest) {
-  const secret = process.env.CRON_SECRET
+  const secret = config.cron.secret
   const auth = req.headers.get("authorization")
   const cronSecret = req.headers.get("x-cron-secret")
   
@@ -38,19 +39,6 @@ export async function POST(req: NextRequest) {
          AND se.expires_at <= NOW()`
     )
 
-    console.log(`📅 Daily subscription expiration check completed:`, {
-      timestamp: new Date().toISOString(),
-      environment: process.env.NODE_ENV || 'development',
-      expired_subscriptions: expiredCount.length,
-      downgraded_users: downgraded.length,
-      users: downgraded.map(u => ({ userId: u.user_id, fromPlan: u.subscription_name }))
-    })
-
-    // If we're in production and users were downgraded, we might want to send notifications
-    if (process.env.NODE_ENV === 'production' && downgraded.length > 0) {
-      console.log(`🔔 Production: ${downgraded.length} users automatically downgraded to Free plan`)
-    }
-
     return NextResponse.json({ 
       success: true, 
       expired_subscriptions: expiredCount.length,
@@ -58,7 +46,6 @@ export async function POST(req: NextRequest) {
       timestamp: new Date().toISOString()
     })
   } catch (err) {
-    console.error("❌ Subscription expiration check failed:", err)
     const message = err instanceof Error ? err.message : "Internal error"
     return NextResponse.json({ error: message }, { status: 500 })
   }

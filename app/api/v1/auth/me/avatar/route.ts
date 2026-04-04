@@ -3,6 +3,7 @@ import { verifyToken, getTokenFromRequest, signToken } from "@/lib/auth"
 import { queryOne, query } from "@/lib/db"
 import { persistUserToken } from "@/lib/storage/auth"
 import { uploadToCloudinary, deleteFromCloudinary, validateUserAccess } from "@/services/storage/cloudinary"
+import { config } from "@/lib/config"
 
 export async function POST(request: NextRequest) {
   const token = getTokenFromRequest(request)
@@ -56,10 +57,9 @@ export async function POST(request: NextRequest) {
       if (validateUserAccess(user.id, cloudinaryId)) {
         await deleteFromCloudinary(cloudinaryId, user.id)
       }
-    } catch (error) {
-      // Continue with upload even if deletion fails
-      console.warn('Failed to delete old avatar:', error)
-    }
+     } catch (error) {
+       // Continue with upload even if deletion fails
+     }
   }
 
   try {
@@ -93,7 +93,7 @@ export async function POST(request: NextRequest) {
 
     response.cookies.set("auth_token", newToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: config.app.isProduction,
       sameSite: "lax",
       maxAge: 60 * 60 * 24 * 7,
       path: "/",

@@ -82,10 +82,9 @@ export async function PATCH(
         if (validateUserAccess('admin', cloudinaryId)) {
           await deleteFromCloudinary(cloudinaryId, 'admin')
         }
-      } catch (error) {
-        // Continue with upload even if deletion fails
-        console.warn('Failed to delete old QR:', error)
-      }
+       } catch (error) {
+         // Continue with upload even if deletion fails
+       }
     }
     
     try {
@@ -170,9 +169,9 @@ export async function DELETE(
       if (validateUserAccess('admin', cloudinaryId)) {
         await deleteFromCloudinary(cloudinaryId, 'admin')
       }
-    } catch (error) {
-      console.warn('Failed to delete QR during payment method deletion:', error)
-    }
+     } catch (error) {
+       // Continue with deletion even if QR removal fails
+     }
   }
 
   await query(`DELETE FROM payment_methods WHERE id = $1`, [id])

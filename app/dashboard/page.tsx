@@ -19,11 +19,11 @@ import { PlatformIcon } from "@/components/icons/platform-icons"
 import type { PostRecord } from "@/types/social"
 import Link from "next/link"
 
-const fetcher = (url: string) =>
-  fetch(url, { credentials: "include" }).then((r) => {
-    if (!r.ok) throw new Error(`Request failed (${r.status})`)
-    return r.json()
-  })
+const fetcher = async (url: string) => {
+  const r = await fetch(url, { credentials: "include" })
+  if (!r.ok) throw new Error(`Request failed (${r.status})`)
+  return r.json()
+}
 
 interface AnalyticsPost {
   id: string

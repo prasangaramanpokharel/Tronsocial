@@ -7,6 +7,7 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { executePost } from "@/services/cron/execute"
+import { config } from "@/lib/config"
 
 async function handler(req: NextRequest) {
   // Simple authentication check
@@ -50,7 +51,7 @@ async function verifyAuth(req: NextRequest): Promise<boolean> {
   try {
     const cronSecret = req.headers.get("x-cron-secret")
     const auth = req.headers.get("authorization")
-    const secret = process.env.CRON_SECRET
+    const secret = config.cron.secret
     
     // Allow requests with proper CRON_SECRET
     if (secret && (auth === `Bearer ${secret}` || cronSecret === secret)) {
@@ -59,7 +60,7 @@ async function verifyAuth(req: NextRequest): Promise<boolean> {
     
     // Check QStash signature
     const signature = req.headers.get("upstash-signature")
-    if (signature && process.env.QSTASH_CURRENT_SIGNING_KEY) {
+    if (signature && config.qstash.signingKey) {
       // For now, just check if signature exists
       // Full verification can be implemented later
       return true

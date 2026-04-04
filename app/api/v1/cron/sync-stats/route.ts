@@ -1,16 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { query } from "@/lib/db"
-
-const GRAPH_API_BASE = "https://graph.facebook.com/v18.0"
-
-interface PublishedPost {
-  id: string
-  external_id: string
-  platform: string
-  account_id: string
-  access_token: string
-  page_id: string | null
-}
+import { GRAPH_API_BASE } from "@/lib/constants"
+import { config } from "@/lib/config"
+import type { PublishedPost } from "@/types/posts"
 
 async function syncFacebookPostStats(post: PublishedPost): Promise<void> {
   const fields = "likes.summary(true),comments.summary(true),shares,media_url,picture"
@@ -171,7 +163,7 @@ async function syncTikTokPostStats(post: PublishedPost): Promise<void> {
 }
 
 function isAuthorized(req: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET
+  const secret = config.cron.secret
   if (!secret) return false
   const auth = req.headers.get("authorization")
   if (auth === `Bearer ${secret}`) return true

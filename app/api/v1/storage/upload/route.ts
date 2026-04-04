@@ -69,7 +69,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ message: "No file provided" }, { status: 400 })
   }
 
-  if (!ALLOWED_MIME_TYPES.includes(file.type)) {
+  if (!(ALLOWED_MIME_TYPES as readonly string[]).includes(file.type)) {
     return NextResponse.json(
       { message: `File type not allowed. Allowed: ${ALLOWED_MIME_TYPES.join(", ")}` },
       { status: 400 }

@@ -338,17 +338,17 @@ export default function InstagramPermissionsTestPage() {
                     <span className="text-sm text-muted-foreground">→ Go to your app dashboard</span>
                   </div>
 
-                  <div className="space-y-2 text-sm">
-                    <p className="font-medium">Steps for App Review:</p>
-                    <ol className="list-decimal list-inside space-y-1 text-muted-foreground ml-4">
-                      <li>Navigate to App Review → Permissions and Features</li>
-                      <li>Find each Instagram permission that shows &quot;Review Required&quot;</li>
-                      <li>Click &quot;Get advanced access&quot; for each permission</li>
-                      <li>Provide use case and screenshots from this test page</li>
-                      <li>Submit for review (typically takes 3-7 business days)</li>
-                      <li>Reconnect Instagram accounts after approval</li>
-                    </ol>
-                  </div>
+                   <div className="space-y-2 text-sm">
+                     <p className="font-medium">Steps for App Review:</p>
+                     <ol className="list-decimal list-inside space-y-1 text-muted-foreground ml-4">
+                       <li>Navigate to App Review → Permissions and Features</li>
+                       <li>Find each Instagram permission that shows &quot;Review Required&quot;</li>
+                       <li>Click &quot;Get advanced access&quot; for each permission</li>
+                       <li>Provide use case and screenshots from this test page</li>
+                       <li>Submit for review (typically takes 3-7 business days)</li>
+                       <li>Reconnect Instagram accounts after approval</li>
+                     </ol>
+                   </div>
                 </div>
               </CardContent>
             </Card>

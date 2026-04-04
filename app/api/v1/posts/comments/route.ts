@@ -85,10 +85,10 @@ export async function GET(request: NextRequest) {
           postDbId: post.id
         }))
 
-        comments.push(...enrichedComments)
-      } catch (error) {
-        console.error(`Error fetching comments for account ${account.account_id}:`, error)
-      }
+         comments.push(...enrichedComments)
+       } catch (error) {
+         // Continue fetching from other accounts if one fails
+       }
     }
 
     // Sort comments by timestamp (newest first)
@@ -108,7 +108,6 @@ export async function GET(request: NextRequest) {
     })
 
   } catch (error) {
-    console.error('Error fetching post comments:', error)
     return NextResponse.json({
       error: error instanceof Error ? error.message : 'Failed to fetch post comments'
     }, { status: 500 })

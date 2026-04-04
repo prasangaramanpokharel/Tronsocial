@@ -1,27 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query, queryOne } from "@/lib/db"
-
-interface Keyword {
-  id: string
-  user_id: string
-  keyword: string
-  platform: string | null
-  is_active: boolean
-  created_at: string
-}
-
-interface Mention {
-  id: string
-  user_id: string
-  keyword_id: string | null
-  platform: string
-  content: string
-  author: string | null
-  url: string | null
-  sentiment: "positive" | "neutral" | "negative"
-  found_at: string
-}
+import type { Keyword, Mention } from "@/types/listening"
 
 export async function GET(request: NextRequest) {
   const token = getTokenFromRequest(request)

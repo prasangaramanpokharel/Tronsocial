@@ -10,6 +10,7 @@ const fetcher = (url: string) =>
 interface AnalyticsMetrics {
   likes: number; comments: number; shares: number
   reach: number; impressions: number; followers: number; views: number
+  mediaViews: number; mediaViewsUnique: number
   engagementRate: number
   likesChange: number; commentsChange: number; sharesChange: number; followersChange: number
 }
@@ -53,20 +54,6 @@ export interface ContentTypesData {
     type: string; count: number; avgLikes: number; avgComments: number
     avgShares: number; avgEngagement: number; avgReach: number; totalEngagement: number
   }[]
-}
-
-export interface ConnectedAccount {
-  id: string
-  accountId: string
-  platform: string
-  username: string
-  displayName: string
-  email?: string
-  avatarUrl?: string
-  followersCount: number
-  connectionStatus: string
-  connectedAt: string
-  lastSyncedAt?: string
 }
 
 const SWR_OPTIONS: SWRConfiguration = {
@@ -136,20 +123,5 @@ export function useAnalytics(range: string, platform: string, accountId?: string
     bestTimesLoading: bestTimes.isLoading || bestTimes.isValidating,
     contentTypes: contentTypes.data?.contentTypes ?? [],
     contentTypesLoading: contentTypes.isLoading || contentTypes.isValidating,
-  }
-}
-
-export function useConnectData() {
-  const { data, error, isLoading, mutate } = useSWR<ConnectedAccount[]>(
-    "/api/v1/social/accounts",
-    fetcher,
-    { ...SWR_OPTIONS, refreshInterval: 60_000 }
-  )
-
-  return {
-    accounts: data ?? [],
-    error,
-    isLoading,
-    mutate,
   }
 }

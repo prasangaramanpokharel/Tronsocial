@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
-import { verifyToken, getTokenFromRequest } from "@/lib/auth"
+import { verifyToken, getTokenFromRequest, generateAppSecretProof } from "@/lib/auth"
 import { queryOne } from "@/lib/db"
-import { createHmac } from "crypto"
-
-const GRAPH_API_VERSION = "v18.0"
-const GRAPH_API_BASE = `https://graph.facebook.com/${GRAPH_API_VERSION}`
+import { GRAPH_API_BASE } from "@/lib/constants"
+import { config } from "@/lib/config"
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const token = getTokenFromRequest(request)
@@ -43,9 +41,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ message: "No page ID for this account" }, { status: 400 })
   }
 
-  const appSecret = process.env.FACEBOOK_APP_SECRET || ""
+  const appSecret = config.facebook.appSecret
   const proof = appSecret
-    ? createHmac("sha256", appSecret).update(account.access_token).digest("hex")
+    ? generateAppSecretProof(account.access_token, appSecret)
     : ""
 
   const fileBuffer = Buffer.from(await file.arrayBuffer())

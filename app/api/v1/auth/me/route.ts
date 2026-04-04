@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { verifyToken, getTokenFromRequest, signToken, comparePassword, hashPassword } from "@/lib/auth"
 import { queryOne, query } from "@/lib/db"
 import { persistUserToken } from "@/lib/storage/auth"
+import { config } from "@/lib/config"
 
 export async function GET(request: NextRequest) {
   try {
@@ -89,7 +90,7 @@ export async function PATCH(request: NextRequest) {
 
     response.cookies.set("auth_token", newToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: config.app.isProduction,
       sameSite: "lax",
       maxAge: 60 * 60 * 24 * 7,
       path: "/",

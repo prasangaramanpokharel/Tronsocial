@@ -162,6 +162,8 @@ export interface Comment {
   postContent?: string
   postDbId?: string | null
   likeCount?: number
+  isHidden?: boolean
+  replies?: Comment[]
 }
 
 export interface MessageReaction {

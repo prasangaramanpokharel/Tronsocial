@@ -1,3 +1,5 @@
+import { config } from "@/lib/config"
+
 export interface InstagramProfile {
   id: string
   username: string
@@ -14,8 +16,8 @@ export async function exchangeInstagramCode(
   code: string,
   redirectUri: string
 ): Promise<InstagramAuthResult> {
-  const clientId = process.env.NEXT_PUBLIC_INSTAGRAM_APP_ID || process.env.NEXT_PUBLIC_FACEBOOK_APP_ID
-  const clientSecret = process.env.INSTAGRAM_APP_SECRET || process.env.FACEBOOK_APP_SECRET
+  const clientId = config.instagram.appId
+  const clientSecret = config.instagram.appSecret
 
   if (!clientId || !clientSecret) {
     throw new Error("Instagram app credentials not configured")

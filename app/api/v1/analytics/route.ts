@@ -3,26 +3,12 @@ import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 import { AdapterFactory } from "@/services/api/adapters"
 import type { Platform } from "@/types/social"
+import type { PostItem } from "@/types/analytics"
 import { redisCache } from "@/lib/upstash/upstash"
+import { refreshGoogleToken, refreshTikTokToken } from "@/lib/oauth/refreshTokens"
 import { createHmac } from "crypto"
+import { config } from "@/lib/config"
 
-async function refreshYouTubeToken(refreshToken: string): Promise<string | null> {
-  const clientId = process.env.YOUTUBE_CLIENT_ID || process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
-  const clientSecret = process.env.YOUTUBE_CLIENT_SECRET
-  if (!clientId || !clientSecret) return null
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      refresh_token: refreshToken,
-      grant_type: "refresh_token",
-    }),
-  })
-  const data = await res.json()
-  return data.error ? null : (data.access_token as string)
-}
 
 const RANGE_DAYS_MAP: Record<string, number> = {
   "1d":  1,
@@ -187,6 +173,9 @@ export async function GET(request: NextRequest) {
   const currShares = parseInt(agg?.total_shares ?? "0", 10)
   const prevFollowers = parseInt(prevAgg?.followers_count ?? "0", 10)
 
+  // Initialize page analytics before metrics - will be populated in account loop
+  const livePageAnalyticsByPlatform: Record<string, { reach: number; impressions: number; views: number; mediaViews: number; mediaViewsUnique: number; followers: number }> = {}
+
   const metrics = {
     likes: currLikes,
     comments: currComments,
@@ -195,6 +184,8 @@ export async function GET(request: NextRequest) {
     impressions: parseInt(agg?.total_impressions ?? "0", 10),
     followers: totalFollowers,
     views: parseInt(agg?.total_views ?? "0", 10),
+    mediaViews: 0, // Will be updated after collecting from Facebook
+    mediaViewsUnique: 0, // Will be updated after collecting from Facebook
     // Engagement rate per docs section 6: (likes + comments + shares) / followers × 100
     engagementRate: totalFollowers > 0 
       ? Math.round(((currLikes + currComments + currShares) / totalFollowers) * 100 * 10) / 10 
@@ -288,29 +279,13 @@ export async function GET(request: NextRequest) {
            ${accountId ? `AND $${platformFilter !== "all" ? 3 : 2} = ANY(p.account_ids)` : `AND p.platform IN (
              SELECT DISTINCT sa.platform FROM social_accounts sa
              WHERE sa.user_id = $1 AND sa.connection_status = 'connected'
-             ${platformFilter !== "all" ? `AND sa.platform = $2` : ""}
+             ${platformFilter !== "all" ? `AND sa.platform = $${platformParamIndex}` : ""}
            )`}
-           ${platformFilter !== "all" && !accountId ? `AND p.platform = $2` : ""}
+           ${platformFilter !== "all" && !accountId ? `AND p.platform = $${platformParamIndex}` : ""}
          GROUP BY p.id
          ORDER BY p.published_at DESC NULLS LAST, p.created_at DESC`,
-      daysParam
-    )
-
-    interface PostItem {
-      id: string
-      content: string
-      platform: string
-      publishedAt: string
-      mediaUrls: string[]
-      likes: number
-      comments: number
-      shares: number
-      reach: number
-      impressions: number
-      views: number
-      saved: number
-      totalInteractions: number
-    }
+       daysParam
+     )
 
     const allPosts: PostItem[] = allPostsRows.map((row) => ({
       id: row.id,
@@ -347,37 +322,36 @@ export async function GET(request: NextRequest) {
 
   const livePostsByExternalId = new Map<string, {
     reactions: number; comments: number; shares: number; reach: number
-    impressions: number; message: string; createdTime: string
-    fullPicture?: string; platform: string
-  }>()
+     impressions: number; message: string; createdTime: string
+     fullPicture?: string; platform: string
+   }>()
 
-  // Page-level analytics (reach/impressions) collected per platform for fallback patching
-  const livePageAnalyticsByPlatform: Record<string, { reach: number; impressions: number; views: number; mediaViews: number; mediaViewsUnique: number; followers: number }> = {}
-
-  for (const account of connectedAccounts) {
-    try {
-      let effectiveToken = account.access_token
-      if (account.platform === "youtube") {
-        const fresh = await refreshYouTubeToken(account.access_token)
-        if (fresh) effectiveToken = fresh
-      } else if (account.platform === "tiktok" && account.refresh_token) {
-        const clientKey = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_KEY
-        const clientSecret = process.env.TIKTOK_CLIENT_SECRET
-        if (clientKey && clientSecret) {
-          const res = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: new URLSearchParams({
-              client_key: clientKey,
-              client_secret: clientSecret,
-              grant_type: "refresh_token",
-              refresh_token: account.refresh_token,
-            }).toString(),
-          })
-          const data = await res.json()
-          if (!data.error && data.access_token) effectiveToken = data.access_token as string
-        }
-      }
+   for (const account of connectedAccounts) {
+     try {
+       let effectiveToken = account.access_token
+       if (account.platform === "youtube" && config.youtube.clientId && config.youtube.clientSecret) {
+         try {
+           const result = await refreshGoogleToken({
+             clientId: config.youtube.clientId,
+             clientSecret: config.youtube.clientSecret,
+             refreshToken: account.access_token,
+           })
+           effectiveToken = result.accessToken
+         } catch (err) {
+           // If token refresh fails, use the original token
+         }
+       } else if (account.platform === "tiktok" && account.refresh_token && config.tiktok.clientKey && config.tiktok.clientSecret) {
+         try {
+           const result = await refreshTikTokToken({
+             clientId: config.tiktok.clientKey,
+             clientSecret: config.tiktok.clientSecret,
+             refreshToken: account.refresh_token,
+           })
+           effectiveToken = result.accessToken
+         } catch (err) {
+           // If token refresh fails, use the original token
+         }
+       }
       const adapter = AdapterFactory.getAdapter(
         account.platform as Platform,
         effectiveToken,
@@ -385,23 +359,24 @@ export async function GET(request: NextRequest) {
         account.page_id ?? undefined
       )
 
-       // For Facebook: use new fetchPageInsights method that batches all metrics (docs section 2 & 11)
-       if (account.platform === "facebook" && typeof (adapter as any).fetchPageInsights === "function") {
-         try {
-           const insights = await (adapter as any).fetchPageInsights(days)
-           if (insights.reach > 0 || insights.impressions > 0 || insights.views > 0 || insights.mediaViews > 0) {
-             if (!livePageAnalyticsByPlatform[account.platform]) {
-               livePageAnalyticsByPlatform[account.platform] = { reach: 0, impressions: 0, views: 0, mediaViews: 0, mediaViewsUnique: 0, followers: 0 }
-             }
-             livePageAnalyticsByPlatform[account.platform].reach += insights.reach
-             livePageAnalyticsByPlatform[account.platform].impressions += insights.impressions
-             livePageAnalyticsByPlatform[account.platform].views += insights.views
-             livePageAnalyticsByPlatform[account.platform].mediaViews += insights.mediaViews
-             livePageAnalyticsByPlatform[account.platform].mediaViewsUnique += insights.mediaViewsUnique
-             livePageAnalyticsByPlatform[account.platform].followers += insights.followers
-           }
-         } catch {}
-       }
+        // For Facebook: use new fetchPageInsights method that batches all metrics (docs section 2 & 11)
+        if (account.platform === "facebook" && "fetchPageInsights" in adapter && typeof adapter.fetchPageInsights === "function") {
+          try {
+            const insights = await adapter.fetchPageInsights(days)
+            if (insights) {
+              // Always aggregate insights if we got a response, even if individual metrics are 0
+              if (!livePageAnalyticsByPlatform[account.platform]) {
+                livePageAnalyticsByPlatform[account.platform] = { reach: 0, impressions: 0, views: 0, mediaViews: 0, mediaViewsUnique: 0, followers: 0 }
+              }
+              livePageAnalyticsByPlatform[account.platform].reach += insights.reach
+              livePageAnalyticsByPlatform[account.platform].impressions += insights.impressions
+              livePageAnalyticsByPlatform[account.platform].views += insights.views
+              livePageAnalyticsByPlatform[account.platform].mediaViews += insights.mediaViews
+              livePageAnalyticsByPlatform[account.platform].mediaViewsUnique += insights.mediaViewsUnique
+              livePageAnalyticsByPlatform[account.platform].followers += insights.followers
+            }
+          } catch {}
+        }
 
       if (typeof adapter.fetchPagePosts !== "function") continue
       const livePosts = await adapter.fetchPagePosts()
@@ -434,10 +409,16 @@ export async function GET(request: NextRequest) {
            livePageAnalyticsByPlatform[account.platform].impressions += sumImpressions
          }
        }
-    } catch {}
-  }
+     } catch {}
+   }
 
-  if (allPosts.length === 0) {
+   // Capture mediaViews metrics from Facebook page-level analytics
+   if (livePageAnalyticsByPlatform.facebook) {
+     metrics.mediaViews = livePageAnalyticsByPlatform.facebook.mediaViews ?? 0
+     metrics.mediaViewsUnique = livePageAnalyticsByPlatform.facebook.mediaViewsUnique ?? 0
+   }
+
+   if (allPosts.length === 0) {
     const cutoff = new Date()
     cutoff.setDate(cutoff.getDate() - days)
      for (const [externalId, lp] of livePostsByExternalId) {

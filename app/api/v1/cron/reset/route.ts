@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 import { resetStuckPosts } from "@/services/cron/scheduler"
+import { config } from "@/lib/config"
 
 function isAuthorized(req: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET
+  const secret = config.cron.secret
   if (!secret) return false
 
   const authHeader = req.headers.get("authorization")

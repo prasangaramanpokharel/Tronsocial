@@ -1,6 +1,7 @@
 import { v2 as cloudinary } from 'cloudinary'
 import crypto from 'crypto'
 import { getBaseUrl } from '@/utils/url'
+import { ALLOWED_MIME_TYPES as ALLOWED_MIME_TYPES_DEFAULT, MAX_FILE_SIZE_BYTES as MAX_FILE_SIZE_BYTES_DEFAULT } from '@/lib/constants'
 
 // Configure Cloudinary
 cloudinary.config({
@@ -9,13 +10,9 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET,
 })
 
-export const ALLOWED_MIME_TYPES = [
-  "image/jpeg", "image/png", "image/gif", "image/webp", "image/avif",
-  "video/mp4", "video/quicktime", "video/x-msvideo", "video/webm",
-  "video/x-matroska", "video/mpeg", "video/3gpp",
-]
-
-export const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024 // 25MB (reasonable for Vercel)
+// Re-export constants from lib/constants (with some Cloudinary-specific additions)
+export const ALLOWED_MIME_TYPES = ALLOWED_MIME_TYPES_DEFAULT
+export const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_BYTES_DEFAULT
 
 /**
  * Generate a unique security key for a user
@@ -101,7 +98,7 @@ export async function uploadToCloudinary(
 ): Promise<SecureUploadResult> {
   // Validate file type - check both MIME type and extension
   const allowedExts = /\.(jpg|jpeg|png|gif|webp|avif|mp4|mov|avi|webm|mkv|mpeg|3gp)$/i
-  const isValidMimeType = ALLOWED_MIME_TYPES.includes(mimeType)
+  const isValidMimeType = (ALLOWED_MIME_TYPES as readonly string[]).includes(mimeType)
   const isValidExtension = allowedExts.test(filename)
   
   if (!isValidMimeType && !isValidExtension) {

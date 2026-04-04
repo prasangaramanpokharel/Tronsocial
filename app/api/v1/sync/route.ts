@@ -4,6 +4,7 @@ import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { AdapterFactory } from "@/services/api/adapters"
 import type { Platform } from "@/types/social"
 import { redisCache } from "@/lib/upstash/upstash"
+import { config } from "@/lib/config"
 
 interface SocialAccountRow {
   account_id: string
@@ -15,8 +16,8 @@ interface SocialAccountRow {
 }
 
 async function resolveYouTubeAccessToken(account: SocialAccountRow): Promise<string> {
-  const clientId = process.env.YOUTUBE_CLIENT_ID || process.env.NEXT_PUBLIC_YOUTUBE_CLIENT_ID
-  const clientSecret = process.env.YOUTUBE_CLIENT_SECRET
+  const clientId = config.youtube.clientId
+  const clientSecret = config.youtube.clientSecret
   if (!clientId || !clientSecret) {
     throw new Error("YouTube OAuth credentials not configured")
   }
@@ -47,8 +48,8 @@ async function resolveYouTubeAccessToken(account: SocialAccountRow): Promise<str
 
 async function resolveTikTokAccessToken(account: SocialAccountRow): Promise<string> {
   if (!account.refresh_token) return account.access_token
-  const clientKey = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_KEY
-  const clientSecret = process.env.TIKTOK_CLIENT_SECRET
+  const clientKey = config.tiktok.clientKey
+  const clientSecret = config.tiktok.clientSecret
   if (!clientKey || !clientSecret) return account.access_token
   const res = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
     method: "POST",

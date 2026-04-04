@@ -57,23 +57,25 @@ function ManualPaymentContent() {
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    if (!methodId) {
-      setLoadError("No payment method selected.")
-      setLoading(false)
-      return
-    }
+    (async () => {
+      if (!methodId) {
+        setLoadError("No payment method selected.")
+        setLoading(false)
+        return
+      }
 
-    Promise.all([
-      fetch("/api/v1/plans", { credentials: "include" }).then(async (r) => {
-        if (!r.ok) throw new Error(`Failed to load plans (${r.status})`)
-        return r.json() as Promise<Plan[]>
-      }),
-      fetch("/api/v1/payments/methods", { credentials: "include" }).then(async (r) => {
-        if (!r.ok) throw new Error(`Failed to load payment methods (${r.status})`)
-        return r.json() as Promise<PaymentMethod[]>
-      }),
-    ])
-      .then(([plans, mets]) => {
+      try {
+        const [plansRes, methodsRes] = await Promise.all([
+          fetch("/api/v1/plans", { credentials: "include" }),
+          fetch("/api/v1/payments/methods", { credentials: "include" }),
+        ])
+
+        if (!plansRes.ok) throw new Error(`Failed to load plans (${plansRes.status})`)
+        if (!methodsRes.ok) throw new Error(`Failed to load payment methods (${methodsRes.status})`)
+
+        const plans = await plansRes.json() as Plan[]
+        const mets = await methodsRes.json() as PaymentMethod[]
+
         const foundPlan = plans.find((p) => p.id === planId) ?? null
         const foundMethod = mets.find((m) => m.id === methodId) ?? null
         if (!foundPlan) setLoadError("Plan not found.")
@@ -82,9 +84,12 @@ function ManualPaymentContent() {
           setPlan(foundPlan)
           setMethod(foundMethod)
         }
-      })
-      .catch(() => setLoadError("Failed to load payment data."))
-      .finally(() => setLoading(false))
+      } catch {
+        setLoadError("Failed to load payment data.")
+      } finally {
+        setLoading(false)
+      }
+    })()
   }, [planId, methodId])
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {

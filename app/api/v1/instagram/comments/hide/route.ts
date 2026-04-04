@@ -33,7 +33,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Instagram account not found" }, { status: 404 })
     }
 
-    const instagramAccount = accounts[0] as any
+    const instagramAccount = accounts[0] as unknown as {
+      access_token: string
+      external_id: string
+    }
     
     if (!instagramAccount.access_token || !instagramAccount.external_id) {
       return NextResponse.json({ error: "Instagram account not properly connected" }, { status: 400 })
@@ -55,7 +58,6 @@ export async function POST(request: NextRequest) {
     })
 
   } catch (error) {
-    console.error("Instagram comment hide error:", error)
     return NextResponse.json(
       { 
         error: error instanceof Error ? error.message : "Failed to hide comment",

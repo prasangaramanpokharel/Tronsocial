@@ -1,16 +1,17 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createHmac } from "crypto"
 import { query, queryOne } from "@/lib/db"
-import { hashPassword, signToken } from "@/lib/auth"
+import { hashPassword, signToken, generateAppSecretProof } from "@/lib/auth"
 import { persistUserToken, ensureStorageKey } from "@/lib/storage/auth"
 import { exchangeFacebookCode } from "@/lib/oauth/facebook"
+import { config, getCallbackUrl } from "@/lib/config"
+import { GRAPH_API_BASE } from "@/lib/constants"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const errorDescription = searchParams.get("error_description")
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL!
+  const appUrl = config.app.url
 
   if (error) {
     return NextResponse.redirect(
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/instagram/login`
+    const redirectUri = getCallbackUrl("instagram", true)
 
     const { accessToken: userAccessToken, profile } = await exchangeFacebookCode(code, redirectUri)
 
@@ -57,15 +58,15 @@ export async function GET(request: NextRequest) {
       user = rows[0]
     }
 
-    const appSecret = process.env.FACEBOOK_APP_SECRET
+    const appSecret = config.instagram.appSecret
     if (!appSecret) {
       return NextResponse.redirect(
         new URL("/login?error=ig_not_configured&message=Facebook+App+credentials+not+set", appUrl)
       )
     }
-    const appsecretProof = createHmac("sha256", appSecret).update(userAccessToken).digest("hex")
+    const appsecretProof = generateAppSecretProof(userAccessToken, appSecret)
     const pagesRes = await fetch(
-      `https://graph.facebook.com/v18.0/me/accounts?fields=id,name,access_token,instagram_business_account&access_token=${userAccessToken}&appsecret_proof=${appsecretProof}`
+      `${GRAPH_API_BASE}/me/accounts?fields=id,name,access_token,instagram_business_account&access_token=${userAccessToken}&appsecret_proof=${appsecretProof}`
     )
     const pagesData = await pagesRes.json()
     if (pagesData.error) throw new Error(pagesData.error.message)
@@ -82,7 +83,7 @@ export async function GET(request: NextRequest) {
 
       const igUserId = page.instagram_business_account.id
       const igProfileRes = await fetch(
-        `https://graph.facebook.com/v18.0/${igUserId}?fields=id,name,username,profile_picture_url,followers_count&access_token=${page.access_token}`
+        `${GRAPH_API_BASE}/${igUserId}?fields=id,name,username,profile_picture_url,followers_count&access_token=${page.access_token}`
       )
       const igProfile = await igProfileRes.json()
       if (igProfile.error) continue
@@ -122,9 +123,9 @@ export async function GET(request: NextRequest) {
     ])
 
     const response = NextResponse.redirect(new URL("/dashboard", appUrl))
-    response.cookies.set("auth_token", jwtToken, {
+     response.cookies.set("auth_token", jwtToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: config.app.isProduction,
       sameSite: "lax",
       maxAge: 60 * 60 * 24 * 7,
       path: "/",

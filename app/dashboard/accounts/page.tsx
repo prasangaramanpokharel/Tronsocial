@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Plus, RefreshCw, CheckCircle2, XCircle, Unplug } from "lucide-react"
 import { formatCompactNumber } from "@/utils/formatting"
 import { useAccounts } from "@/contexts/accountsContext"
-import { useConnectData } from "@/hooks/upstash/upstash"
+import { useConnectData } from "@/hooks/accounts/accounts"
 import { ConnectAccountModal } from "@/components/social/ConnectAccountModal"
 import { disconnectSocialAccount } from "@/services/api/socialApi"
 import type { Platform } from "@/types/social"
@@ -51,12 +51,15 @@ function AccountsContent() {
     if (oauthProcessedRef.current) return
     oauthProcessedRef.current = true
 
-    if (success === "true") {
-      refreshAccounts().then(() => {
-        revalidateAccounts()
-        setNotification({ type: "success", message: "Account connected successfully!" })
-        setTimeout(() => setNotification(null), 5000)
-      }).catch(() => {})
+     if (success === "true") {
+       (async () => {
+         try {
+           await refreshAccounts()
+           revalidateAccounts()
+           setNotification({ type: "success", message: "Account connected successfully!" })
+           setTimeout(() => setNotification(null), 5000)
+         } catch {}
+       })()
     } else if (error) {
       if (error === "account_limit" && planName) {
         // Special handling for account limit errors

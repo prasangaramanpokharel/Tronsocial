@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { query } from "@/lib/db"
 import crypto from "crypto"
+import { config } from "@/lib/config"
+import type { TikTokWebhookPayload } from "@/types/webhooks"
 
 export async function GET(request: NextRequest) {
   const challenge = request.nextUrl.searchParams.get("challenge")
@@ -14,7 +16,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const clientSecret = process.env.TIKTOK_CLIENT_SECRET
+  const clientSecret = config.tiktok.clientSecret
   if (!clientSecret) {
     return NextResponse.json({ error: "Webhook not configured" }, { status: 500 })
   }
@@ -44,17 +46,6 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json({ ok: true })
-}
-
-interface TikTokWebhookPayload {
-  event?: string
-  type?: string
-  open_id?: string
-  video?: {
-    id?: string
-    status?: string
-  }
-  [key: string]: unknown
 }
 
 async function handleTikTokEvent(payload: TikTokWebhookPayload) {

@@ -28,14 +28,18 @@ export default function BillingPage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    fetch("/api/v1/payments", { credentials: "include" })
-      .then((r) => {
+    (async () => {
+      try {
+        const r = await fetch("/api/v1/payments", { credentials: "include" })
         if (!r.ok) throw new Error("Failed to load")
-        return r.json()
-      })
-      .then((data) => setPayments(Array.isArray(data) ? data : []))
-      .catch(() => setError("Failed to load payment history."))
-      .finally(() => setLoading(false))
+        const data = await r.json()
+        setPayments(Array.isArray(data) ? data : [])
+      } catch {
+        setError("Failed to load payment history.")
+      } finally {
+        setLoading(false)
+      }
+    })()
   }, [])
 
   return (

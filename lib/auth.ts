@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose"
 import bcrypt from "bcryptjs"
+import { createHmac } from "crypto"
 import { JWTPayload } from "@/types/auth"
 
 const jwtSecret = process.env.JWT_SECRET
@@ -46,4 +47,8 @@ export function getTokenFromRequest(request: Request): string | null {
   if (!cookieHeader) return null
   const match = cookieHeader.match(/(?:^|;\s*)auth_token=([^;]+)/)
   return match ? match[1] : null
+}
+
+export function generateAppSecretProof(accessToken: string, appSecret: string): string {
+  return createHmac("sha256", appSecret).update(accessToken).digest("hex")
 }

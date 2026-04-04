@@ -4,13 +4,14 @@ import { query } from "@/lib/db"
 import { exchangeFacebookCode, getFacebookPages } from "@/lib/oauth/facebook"
 import { redisCache } from "@/lib/upstash/upstash"
 import { checkAccountLimit } from "@/lib/featureGate"
+import { config, getCallbackUrl } from "@/lib/config"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const errorDescription = searchParams.get("error_description")
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL!
+  const appUrl = config.app.url
 
   if (error) {
     return NextResponse.redirect(
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/facebook`
+    const redirectUri = getCallbackUrl("facebook")
 
     const { accessToken, profile } = await exchangeFacebookCode(code, redirectUri)
 

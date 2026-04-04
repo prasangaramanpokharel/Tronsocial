@@ -348,17 +348,17 @@ export function InstagramAnalytics({ accountId, dateRange }: InstagramAnalyticsP
               <CardContent>
                 <div className="space-y-4">
                   {insights.topPosts.slice(0, 5).map((post) => (
-                    <div key={post.id} className="flex gap-4 p-4 border rounded-lg">
-                      {post.mediaUrl && (
-                        <Image
-                          src={post.mediaUrl}
-                          alt="Post media"
-                          width={64}
-                          height={64}
-                          unoptimized
-                          className="w-16 h-16 object-cover rounded-lg"
-                        />
-                      )}
+                     <div key={post.id} className="flex gap-4 p-4 border rounded-lg">
+                       {post.mediaUrl && (
+                         <Image
+                           src={post.mediaUrl}
+                           alt="Post media"
+                           width={64}
+                           height={64}
+                           unoptimized
+                           className="w-16 h-16 object-cover rounded-lg"
+                         />
+                       )}
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium line-clamp-2">
                           {post.caption.slice(0, 100)}...

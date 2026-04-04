@@ -7,9 +7,9 @@ import { up as subscriptionsUp } from "./migrations/subscriptions"
 import { up as ticketsUp } from "./migrations/tickets"
 import { up as listeningUp } from "./migrations/listening"
 import { up as paymentsUp } from "./migrations/payments"
-import { up as addViewsToPostStatsUp } from "./migrations/add_views_to_post_stats"
-import { up as addPageMetadataUp } from "./migrations/add_page_metadata"
-import { up as addPostInsightsFieldsUp } from "./migrations/add_post_insights_fields"
+import { up as addViewsToPostStatsUp } from "./migrations/addViewsToPostStats"
+import { up as addPageMetadataUp } from "./migrations/addPageMetadata"
+import { up as addPostInsightsFieldsUp } from "./migrations/addPostInsightsFields"
 
 const migrations = [
   { name: "users", up: usersUp },

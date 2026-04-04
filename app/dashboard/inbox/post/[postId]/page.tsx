@@ -41,39 +41,41 @@ export default function PostCommentsPage() {
   const [replyError, setReplyError] = useState<string | null>(null)
   const [replySuccess, setReplySuccess] = useState(false)
 
-  const fetchPostComments = useCallback(async () => {
-    if (!postId) return
+   const fetchPostComments = useCallback(async () => {
+     if (!postId) return
 
-    setIsLoading(true)
-    setError(null)
-    try {
-      const res = await fetch(`/api/v1/posts/comments?postId=${postId}`, {
-        credentials: "include"
-      })
-      
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}))
-        throw new Error(errorData.error || `Request failed (${res.status})`)
-      }
-      
-      const responseData = await res.json()
-      setData({
-        ...responseData,
-        comments: responseData.comments.map((c: any) => ({
-          ...c,
-          timestamp: new Date(c.timestamp)
-        }))
-      })
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to load post comments")
-    } finally {
-      setIsLoading(false)
-    }
-  }, [postId])
+     setIsLoading(true)
+     setError(null)
+     try {
+       const res = await fetch(`/api/v1/posts/comments?postId=${postId}`, {
+         credentials: "include"
+       })
+       
+       if (!res.ok) {
+         const errorData = await res.json().catch(() => ({}))
+         throw new Error(errorData.error || `Request failed (${res.status})`)
+       }
+       
+       const responseData = await res.json() as PostCommentsData
+       setData({
+         ...responseData,
+         comments: responseData.comments.map((c) => ({
+           ...c,
+           timestamp: new Date(c.timestamp)
+         }))
+       })
+     } catch (err: unknown) {
+       setError(err instanceof Error ? err.message : "Failed to load post comments")
+     } finally {
+       setIsLoading(false)
+     }
+   }, [postId])
 
-  useEffect(() => {
-    fetchPostComments()
-  }, [fetchPostComments])
+   useEffect(() => {
+     if (postId) {
+       fetchPostComments()
+     }
+   }, [postId, fetchPostComments])
 
   const handleReply = async () => {
     if (!replyText.trim()) return

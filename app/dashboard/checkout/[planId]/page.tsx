@@ -49,17 +49,19 @@ export default function CheckoutPage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    Promise.all([
-      fetch("/api/v1/plans", { credentials: "include" }).then(async (r) => {
-        if (!r.ok) throw new Error(`Failed to load plans (${r.status})`)
-        return r.json() as Promise<Plan[]>
-      }),
-      fetch("/api/v1/payments/methods", { credentials: "include" }).then(async (r) => {
-        if (!r.ok) throw new Error(`Failed to load payment methods (${r.status})`)
-        return r.json() as Promise<PaymentMethod[]>
-      }),
-    ])
-      .then(([plans, mets]) => {
+    (async () => {
+      try {
+        const [plansRes, methodsRes] = await Promise.all([
+          fetch("/api/v1/plans", { credentials: "include" }),
+          fetch("/api/v1/payments/methods", { credentials: "include" }),
+        ])
+        
+        if (!plansRes.ok) throw new Error(`Failed to load plans (${plansRes.status})`)
+        if (!methodsRes.ok) throw new Error(`Failed to load payment methods (${methodsRes.status})`)
+        
+        const plans = await plansRes.json() as Plan[]
+        const mets = await methodsRes.json() as PaymentMethod[]
+        
         const found = plans.find((p) => p.id === planId) ?? null
         if (!found) {
           setError("Plan not found.")
@@ -67,9 +69,12 @@ export default function CheckoutPage() {
           setPlan(found)
         }
         setMethods(mets)
-      })
-      .catch(() => setError("Failed to load checkout data."))
-      .finally(() => setLoading(false))
+      } catch {
+        setError("Failed to load checkout data.")
+      } finally {
+        setLoading(false)
+      }
+    })()
   }, [planId])
 
   const handleProceed = () => {

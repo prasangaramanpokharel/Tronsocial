@@ -4,6 +4,7 @@ import {
   listUserMedia, 
   deleteFromCloudinary 
 } from "@/services/storage/cloudinary"
+import { config } from "@/lib/config"
 
 // GET /api/v1/media - List user's media files
 export async function GET(request: NextRequest) {
@@ -31,11 +32,10 @@ export async function GET(request: NextRequest) {
       userId: payload.sub
     })
   } catch (error) {
-    console.error('List media error:', error)
     return NextResponse.json(
       { 
         message: error instanceof Error ? error.message : "Failed to list media",
-        error: process.env.NODE_ENV === 'development' ? error : undefined
+        error: !config.app.isProduction ? error : undefined
       },
       { status: 500 }
     )
@@ -65,11 +65,10 @@ export async function DELETE(request: NextRequest) {
       cloudinaryId
     })
   } catch (error) {
-    console.error('Delete media error:', error)
     return NextResponse.json(
       { 
         message: error instanceof Error ? error.message : "Failed to delete media",
-        error: process.env.NODE_ENV === 'development' ? error : undefined
+        error: !config.app.isProduction ? error : undefined
       },
       { status: 500 }
     )
