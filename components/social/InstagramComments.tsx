@@ -251,7 +251,7 @@ export function InstagramComments({ accountId, postId }: InstagramCommentsProps)
               className="pl-10"
             />
           </div>
-          <Tabs value={filterStatus} onValueChange={(value) => setFilterStatus(value as any)}>
+          <Tabs value={filterStatus} onValueChange={(value) => setFilterStatus(value as "all" | "unread" | "replied")}>
             <TabsList className="grid grid-cols-3 w-48">
               <TabsTrigger value="all" className="text-xs">All</TabsTrigger>
               <TabsTrigger value="unread" className="text-xs">Unread</TabsTrigger>

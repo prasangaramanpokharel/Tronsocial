@@ -86,6 +86,14 @@ export interface SecureUploadResult {
   publicAccessUrl: string // Our public API endpoint for social platforms
 }
 
+interface CloudinaryResource {
+  public_id: string
+  secure_url: string
+  bytes: number
+  format: string
+  created_at: string
+}
+
 /**
  * Upload file to Cloudinary with secure folder structure
  */
@@ -246,7 +254,7 @@ export async function listUserMedia(
       .next_cursor(nextCursor || undefined)
       .execute()
 
-    const resources = result.resources.map((resource: any) => ({
+    const resources = result.resources.map((resource: CloudinaryResource) => ({
       cloudinaryId: resource.public_id,
       secureUrl: resource.secure_url,
       size: resource.bytes,
