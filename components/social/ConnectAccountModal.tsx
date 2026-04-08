@@ -108,7 +108,7 @@ export function ConnectAccountModal({
       const redirectUri = `${appUrl}/api/v1/auth/callback/facebook`
       const state = crypto.randomUUID()
       sessionStorage.setItem("fb_oauth_state", state)
-      oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(FACEBOOK_SCOPES)}&response_type=code&state=${state}`
+      oauthUrl = `https://www.facebook.com/v25.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(FACEBOOK_SCOPES)}&response_type=code&state=${state}`
     } else if (selectedPlatform === "instagram") {
       const appId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID
       if (!appId) {
@@ -118,7 +118,7 @@ export function ConnectAccountModal({
       const redirectUri = `${appUrl}/api/v1/auth/callback/instagram`
       const state = crypto.randomUUID()
       sessionStorage.setItem("ig_oauth_state", state)
-      oauthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(INSTAGRAM_SCOPES)}&response_type=code&state=${state}`
+      oauthUrl = `https://www.facebook.com/v25.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(INSTAGRAM_SCOPES)}&response_type=code&state=${state}`
     } else if (selectedPlatform === "tiktok") {
       const clientKey = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_KEY
       if (!clientKey) {

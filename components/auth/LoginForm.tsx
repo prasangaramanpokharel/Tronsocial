@@ -42,7 +42,7 @@ export function LoginForm() {
     const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/facebook/login`
     const state = crypto.randomUUID()
     sessionStorage.setItem("fb_oauth_state", state)
-    window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(FACEBOOK_SCOPES)}&response_type=code&state=${state}`
+    window.location.href = `https://www.facebook.com/v25.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(FACEBOOK_SCOPES)}&response_type=code&state=${state}`
   }
 
   const handleTikTokLogin = () => {
@@ -67,7 +67,7 @@ export function LoginForm() {
     const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/instagram/login`
     const state = crypto.randomUUID()
     sessionStorage.setItem("ig_oauth_state", state)
-    window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(INSTAGRAM_SCOPES)}&response_type=code&state=${state}`
+    window.location.href = `https://www.facebook.com/v25.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(INSTAGRAM_SCOPES)}&response_type=code&state=${state}`
   }
 
   const handleYouTubeLogin = () => {

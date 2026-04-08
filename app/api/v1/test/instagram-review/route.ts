@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { getTokenFromRequest, verifyToken } from "@/lib/auth"
 import { query } from "@/lib/db"
 
+const GRAPH_API_VERSION = process.env.GRAPH_API_VERSION || "v25.0"
+
 interface InstagramAccount {
   id: string
   account_id: string
@@ -46,6 +48,22 @@ export async function GET(request: NextRequest) {
       const igUserId = account.account_id
       const displayName = account.displayName
 
+      // Validate access token exists
+      if (!accessToken || accessToken.trim() === "") {
+        results.push({
+          accountId: account.id,
+          displayName,
+          tests: {
+            manageContents: { success: false, message: "Error: Access token is missing or empty" },
+            manageInsights: { success: false, message: "Error: Access token is missing or empty" },
+            contentPublish: { success: false, message: "Error: Access token is missing or empty" },
+            manageComments: { success: false, message: "Error: Access token is missing or empty" },
+            manageMessages: { success: false, message: "Error: Access token is missing or empty" },
+          },
+        })
+        continue
+      }
+
       const accountTests = {
         accountId: account.id,
         displayName,
@@ -80,7 +98,7 @@ async function testManageContents(
 ): Promise<{ success: boolean; message: string }> {
   try {
     const res = await fetch(
-      `https://graph.instagram.com/v18.0/${igUserId}/media?fields=id,caption&limit=1&access_token=${accessToken}`
+      `https://graph.instagram.com/${GRAPH_API_VERSION}/${igUserId}/media?fields=id,caption&limit=1&access_token=${accessToken}`
     )
     const data = (await res.json()) as { data?: unknown[]; error?: { message: string } }
 
@@ -108,10 +126,17 @@ async function testManageInsights(
   accessToken: string
 ): Promise<{ success: boolean; message: string }> {
   try {
+    if (!accessToken) {
+      return {
+        success: false,
+        message: `Error: Access token is missing`,
+      }
+    }
+
     const res = await fetch(
-      `https://graph.instagram.com/v18.0/${igUserId}/insights?metric=profile_views,reach&period=day&access_token=${accessToken}`
+      `https://graph.instagram.com/${GRAPH_API_VERSION}/${igUserId}/insights?metric=profile_views,reach&period=day&access_token=${accessToken}`
     )
-    const data = (await res.json()) as { data?: unknown; error?: { message: string } }
+    const data = (await res.json()) as { data?: unknown; error?: { message: string; code?: number } }
 
     if (data.error) {
       return {
@@ -140,7 +165,7 @@ async function testContentPublish(
     const imageUrl = "https://via.placeholder.com/150"
 
     const res = await fetch(
-      `https://graph.instagram.com/v18.0/${igUserId}/media?image_url=${encodeURIComponent(imageUrl)}&caption=Test%20Post&access_token=${accessToken}`,
+      `https://graph.instagram.com/${GRAPH_API_VERSION}/${igUserId}/media?image_url=${encodeURIComponent(imageUrl)}&caption=Test%20Post&access_token=${accessToken}`,
       { method: "POST" }
     )
     const data = (await res.json()) as { id?: string; error?: { code?: number; message: string } }
@@ -184,7 +209,7 @@ async function testManageComments(
 ): Promise<{ success: boolean; message: string }> {
   try {
     const mediaRes = await fetch(
-      `https://graph.instagram.com/v18.0/${igUserId}/media?fields=id&limit=1&access_token=${accessToken}`
+      `https://graph.instagram.com/${GRAPH_API_VERSION}/${igUserId}/media?fields=id&limit=1&access_token=${accessToken}`
     )
     const mediaData = (await mediaRes.json()) as { data?: Array<{ id: string }> }
 
@@ -198,7 +223,7 @@ async function testManageComments(
     const mediaId = mediaData.data[0].id
 
     const commentsRes = await fetch(
-      `https://graph.instagram.com/v18.0/${mediaId}/comments?fields=id,text&access_token=${accessToken}`
+      `https://graph.instagram.com/${GRAPH_API_VERSION}/${mediaId}/comments?fields=id,text&access_token=${accessToken}`
     )
     const commentsData = (await commentsRes.json()) as { data?: unknown[]; error?: { message: string } }
 
@@ -226,8 +251,15 @@ async function testManageMessages(
   accessToken: string
 ): Promise<{ success: boolean; message: string }> {
   try {
+    if (!accessToken) {
+      return {
+        success: false,
+        message: `Error: Access token is missing`,
+      }
+    }
+
     const res = await fetch(
-      `https://graph.instagram.com/v18.0/${igUserId}/conversations?fields=id,participants&limit=1&access_token=${accessToken}`
+      `https://graph.instagram.com/${GRAPH_API_VERSION}/${igUserId}/conversations?fields=id,participants&limit=1&access_token=${accessToken}`
     )
     const data = (await res.json()) as { data?: unknown[]; error?: { message: string; code?: number } }
 
