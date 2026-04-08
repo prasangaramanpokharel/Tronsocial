@@ -284,8 +284,8 @@ export async function GET(request: NextRequest) {
             ${platformFilter !== "all" && !accountId ? `AND p.platform = $${platformParamIndex}` : ""}
           GROUP BY p.id
           ORDER BY p.published_at DESC NULLS LAST, p.created_at DESC`,
-       daysParam
-     )
+       [payload.sub, ...(platformFilter !== "all" ? [platformFilter] : []), ...(accountId ? [accountId] : []), days]
+      )
 
     const allPosts: PostItem[] = allPostsRows.map((row) => ({
       id: row.id,

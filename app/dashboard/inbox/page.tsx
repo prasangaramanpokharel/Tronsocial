@@ -200,12 +200,12 @@ export default function InboxPage() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {comments.map((item) => {
-                    const isSelected = selectedItem?.id === item.id
+                   {comments.map((item) => {
+                     const isSelected = selectedItem?.id === item.id
 
-                    return (
-                      <div
-                        key={`${item.accountId}:${item.id}`}
+                     return (
+                       <div
+                         key={`${item.accountId}:${item.postId}:${item.id}`}
                         onClick={() => {
                           setSelectedItem(item)
                           setReplyError(null)
