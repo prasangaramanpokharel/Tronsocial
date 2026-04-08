@@ -27,6 +27,10 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     return buildAuthParams(this.accessToken, this.appSecret)
   }
 
+  private authParamsNoProof(): string {
+    return `access_token=${this.accessToken}`
+  }
+
   async fetchProfile(): Promise<Profile> {
     const res = await fetch(
       `${config.graphApi.baseUrl}/${this.igUserId}` +
@@ -527,7 +531,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
       `?platform=instagram` +
       `&fields=id,participants,messages{id,message,from,created_time,attachments},updated_time` +
       `&limit=20` +
-      `&${this.authParams()}`
+      `&${this.authParamsNoProof()}`
     )
     const data = await res.json()
     if (data.error) {
@@ -582,7 +586,7 @@ export class InstagramAdapter implements ISocialPlatformAdapter {
     const res = await fetch(
       `${config.graphApi.baseUrl}/${conversationId}/messages` +
       `?fields=id,message,from,created_time,attachments` +
-      `&limit=100&${this.authParams()}`
+      `&limit=100&${this.authParamsNoProof()}`
     )
     const data: {
       data?: {

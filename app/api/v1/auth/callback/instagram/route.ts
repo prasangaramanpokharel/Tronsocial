@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { verifyToken, getTokenFromRequest, generateAppSecretProof } from "@/lib/auth"
+import { verifyToken, getTokenFromRequest } from "@/lib/auth"
 import { query } from "@/lib/db"
 import { exchangeFacebookCode } from "@/lib/oauth/facebook"
 import { redisCache } from "@/lib/upstash/upstash"
@@ -57,9 +57,8 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const proof = generateAppSecretProof(userAccessToken, appSecret)
     const pagesRes = await fetch(
-      `${GRAPH_API_BASE}/me/accounts?fields=id,name,access_token,instagram_business_account&access_token=${userAccessToken}&appsecret_proof=${proof}`
+      `${GRAPH_API_BASE}/me/accounts?fields=id,name,access_token,instagram_business_account&access_token=${userAccessToken}`
     )
     const pagesData = await pagesRes.json()
     if (pagesData.error) throw new Error(pagesData.error.message)
@@ -93,9 +92,8 @@ export async function GET(request: NextRequest) {
     }
 
     for (const igAccount of igAccounts) {
-      const pageProof = generateAppSecretProof(igAccount.pageAccessToken, appSecret)
       const igProfileRes = await fetch(
-        `${GRAPH_API_BASE}/${igAccount.igUserId}?fields=id,name,username,profile_picture_url,followers_count&access_token=${igAccount.pageAccessToken}&appsecret_proof=${pageProof}`
+        `${GRAPH_API_BASE}/${igAccount.igUserId}?fields=id,name,username,profile_picture_url,followers_count&access_token=${igAccount.pageAccessToken}`
       )
       const igProfile = await igProfileRes.json()
       if (igProfile.error) continue

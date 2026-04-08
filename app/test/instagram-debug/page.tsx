@@ -15,7 +15,10 @@ interface DebugResult {
   }
   profile?: {
     success: boolean
-    data?: any
+    data?: {
+      followersCount?: number
+      [key: string]: unknown
+    }
     error?: string
   }
   media?: {
@@ -26,7 +29,11 @@ interface DebugResult {
   }
   comments?: {
     tested: number
-    results: any[]
+    results: Array<{
+      commentsCount?: number
+      error?: string
+      [key: string]: unknown
+    }>
   }
   error?: string
 }

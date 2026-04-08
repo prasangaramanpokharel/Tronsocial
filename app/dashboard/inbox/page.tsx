@@ -205,7 +205,7 @@ export default function InboxPage() {
 
                     return (
                       <div
-                        key={item.id}
+                        key={`${item.accountId}:${item.id}`}
                         onClick={() => {
                           setSelectedItem(item)
                           setReplyError(null)

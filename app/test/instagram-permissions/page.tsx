@@ -16,7 +16,13 @@ interface PermissionTest {
   status: "success" | "error" | "permission_required" | "unknown"
   message: string
   apiCall?: string
-  result?: any
+  result?: {
+    success?: boolean
+    error?: string
+    status?: string
+    results?: unknown[]
+    [key: string]: unknown
+  }
   solution?: {
     step1: string
     step2: string
@@ -51,11 +57,11 @@ export default function InstagramPermissionsTestPage() {
         endpoint: "/api/v1/test/instagram-review", 
         description: "Read and reply to Instagram comments"
       },
-      {
-        permission: "instagram_business_manage_messages",
-        endpoint: "/api/v1/test/instagram-messaging",
-        description: "Read and send Instagram direct messages"
-      }
+       {
+         permission: "instagram_business_manage_messages",
+         endpoint: "/api/v1/test/instagram-review",
+         description: "Read and send Instagram direct messages"
+       }
     ]
 
     const testResults: PermissionTest[] = []
@@ -66,62 +72,71 @@ export default function InstagramPermissionsTestPage() {
           credentials: "include",
           headers: { "Content-Type": "application/json" }
         })
-        const data = await response.json()
+         const data = await response.json() as {
+           success?: boolean
+           error?: string
+           results?: Array<{ status: string; solution?: { step1: string; step2: string; step3: string; step4: string; step5: string }; [key: string]: unknown }>
+           [key: string]: unknown
+         }
 
-        if (response.ok) {
-          if (perm.permission === "instagram_business_manage_messages") {
-            // Handle messaging-specific response
-            const hasSuccess = data.results?.some((r: any) => r.status === "success")
-            const hasPermissionError = data.results?.some((r: any) => r.status === "permission_required")
-            
-            if (hasSuccess) {
-              testResults.push({
-                permission: perm.permission,
-                status: "success",
-                message: "✅ Permission working - Instagram messages accessed successfully",
-                apiCall: perm.endpoint,
-                result: data.results?.find((r: any) => r.status === "success")
-              })
-            } else if (hasPermissionError) {
-              const errorResult = data.results?.find((r: any) => r.status === "permission_required")
-              testResults.push({
-                permission: perm.permission,
-                status: "permission_required",
-                message: "⚠️ Permission requires Facebook App Review approval",
-                apiCall: perm.endpoint,
-                result: errorResult,
-                solution: errorResult?.solution
-              })
-            } else {
-              testResults.push({
-                permission: perm.permission,
-                status: "error",
-                message: `❌ Error testing permission: ${data.error || "Unknown error"}`,
-                apiCall: perm.endpoint,
-                result: data
-              })
-            }
-          } else {
-            // Handle other permissions (from instagram-review endpoint)
-            testResults.push({
-              permission: perm.permission,
-              status: data.success ? "success" : "error",
-              message: data.success 
-                ? `✅ ${perm.permission} - API call successful`
-                : `❌ ${perm.permission} - ${data.error}`,
-              apiCall: perm.endpoint,
-              result: data
-            })
-          }
-        } else {
-          testResults.push({
-            permission: perm.permission,
-            status: "error", 
-            message: `❌ HTTP ${response.status}: ${data.error || "Request failed"}`,
-            apiCall: perm.endpoint,
-            result: data
-          })
-        }
+        if (response.ok && data.results) {
+           // Handle instagram-review endpoint response with results array
+           const accountResults = data.results as Array<{
+             accountId?: string
+             displayName?: string
+             tests?: Record<string, { success: boolean; message: string }>
+           }>
+           
+           if (accountResults.length > 0) {
+             const firstAccount = accountResults[0]
+             const testMap: Record<string, string> = {
+               "instagram_business_content_publish": "contentPublish",
+               "instagram_business_manage_insights": "manageInsights",
+               "instagram_business_manage_comments": "manageComments",
+               "instagram_business_manage_messages": "manageMessages"
+             }
+             
+             const testKey = testMap[perm.permission]
+             const test = testKey ? (firstAccount.tests?.[testKey] as { success: boolean; message: string } | undefined) : undefined
+             
+             if (test) {
+               testResults.push({
+                 permission: perm.permission,
+                 status: test.success ? "success" : "permission_required",
+                 message: test.success 
+                   ? `✅ ${test.message}`
+                   : test.message.includes("permission") || test.message.includes("Review")
+                   ? `⚠️ ${test.message}`
+                   : `❌ ${test.message}`,
+                 apiCall: perm.endpoint,
+                 result: test
+               })
+             } else {
+               testResults.push({
+                 permission: perm.permission,
+                 status: "error",
+                 message: `❌ Test not found in results`,
+                 apiCall: perm.endpoint
+               })
+             }
+           } else {
+             testResults.push({
+               permission: perm.permission,
+               status: "error",
+               message: `❌ No accounts found to test`,
+               apiCall: perm.endpoint,
+               result: data
+             })
+           }
+         } else {
+           testResults.push({
+             permission: perm.permission,
+             status: "error", 
+             message: `❌ HTTP ${response.status}: ${(data as Record<string, unknown>).error || "Request failed"}`,
+             apiCall: perm.endpoint,
+             result: data
+           })
+         }
       } catch (error) {
         testResults.push({
           permission: perm.permission,
