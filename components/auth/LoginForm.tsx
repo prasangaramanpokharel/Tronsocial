@@ -58,16 +58,34 @@ export function LoginForm() {
     window.location.href = `https://www.tiktok.com/v2/auth/authorize/?client_key=${clientKey}&response_type=code&scope=${encodeURIComponent(scope)}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}`
   }
 
-  const handleInstagramLogin = () => {
+  const handleInstagramLogin = async () => {
     const appId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID
     if (!appId) {
       setError("Instagram login is not configured. Add NEXT_PUBLIC_FACEBOOK_APP_ID to .env")
       return
     }
-    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/instagram/login`
-    const state = crypto.randomUUID()
-    sessionStorage.setItem("ig_oauth_state", state)
-    window.location.href = `https://www.facebook.com/v25.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(INSTAGRAM_SCOPES)}&response_type=code&state=${state}`
+
+    try {
+      setLoading(true)
+      // Generate CSRF state securely on server
+      const stateRes = await fetch("/api/v1/auth/generate-state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ platform: "instagram" }),
+      })
+
+      if (!stateRes.ok) {
+        throw new Error("Failed to generate OAuth state")
+      }
+
+      const { state } = await stateRes.json()
+
+      const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/v1/auth/callback/instagram`
+      window.location.href = `https://www.facebook.com/v25.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(INSTAGRAM_SCOPES)}&response_type=code&state=${state}`
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Instagram login failed")
+      setLoading(false)
+    }
   }
 
   const handleYouTubeLogin = () => {

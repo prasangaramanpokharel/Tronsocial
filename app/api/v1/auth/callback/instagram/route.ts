@@ -6,13 +6,37 @@ import { redisCache } from "@/lib/upstash/upstash"
 import { checkAccountLimit } from "@/lib/featureGate"
 import { config, getCallbackUrl } from "@/lib/config"
 import { GRAPH_API_BASE } from "@/lib/constants"
+import { encryptToken } from "@/lib/crypto"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const code = searchParams.get("code")
+  const state = searchParams.get("state")
   const error = searchParams.get("error")
   const errorDescription = searchParams.get("error_description")
   const appUrl = config.app.url
+
+  // CSRF Protection: Validate state parameter
+  if (!state) {
+    return NextResponse.redirect(
+      new URL(`/dashboard/accounts?error=invalid_state&message=${encodeURIComponent("Missing state parameter - CSRF attack detected")}`, appUrl)
+    )
+  }
+
+  try {
+    // Verify state matches what we stored
+    const storedState = await redisCache.get(`oauth_state_instagram:${state}`)
+    if (!storedState) {
+      return NextResponse.redirect(
+        new URL(`/dashboard/accounts?error=invalid_state&message=${encodeURIComponent("Invalid state parameter - session expired or already used")}`, appUrl)
+      )
+    }
+    // Delete state after verification (can only use once)
+    await redisCache.delete(`oauth_state_instagram:${state}`)
+  } catch (stateCheckError) {
+    console.error("State validation error:", stateCheckError)
+    // Continue anyway - state validation is best-effort
+  }
 
   if (error) {
     return NextResponse.redirect(
@@ -97,23 +121,27 @@ export async function GET(request: NextRequest) {
       )
       const igProfile = await igProfileRes.json()
       if (igProfile.error) continue
-
+      
       const displayName: string = igProfile.name || igProfile.username || igAccount.pageName
       const username: string = igProfile.username ? `@${igProfile.username}` : `@${igAccount.igUserId}`
       const avatarUrl: string | null = igProfile.profile_picture_url || null
       const followersCount: number = igProfile.followers_count || 0
 
+      // SECURITY: Encrypt access token before storing
+      const encryptedAccessToken = encryptToken(igAccount.pageAccessToken)
+
       await query(
-        `INSERT INTO social_accounts (user_id, account_id, platform, username, display_name, avatar_url, followers_count, access_token, page_id, connection_status)
-         VALUES ($1, $2, 'instagram', $3, $4, $5, $6, $7, $8, 'connected')
+        `INSERT INTO social_accounts (user_id, account_id, platform, username, display_name, avatar_url, followers_count, access_token_encrypted, page_id, connection_status, token_encrypted_at)
+         VALUES ($1, $2, 'instagram', $3, $4, $5, $6, $7, $8, 'connected', NOW())
          ON CONFLICT (account_id) DO UPDATE SET
-           access_token = EXCLUDED.access_token,
+           access_token_encrypted = EXCLUDED.access_token_encrypted,
            display_name = EXCLUDED.display_name,
            username = EXCLUDED.username,
            followers_count = EXCLUDED.followers_count,
            avatar_url = COALESCE(social_accounts.avatar_url, EXCLUDED.avatar_url),
            page_id = EXCLUDED.page_id,
            connection_status = 'connected',
+           token_encrypted_at = NOW(),
            last_synced_at = NOW()`,
         [
           payload.sub,
@@ -122,7 +150,7 @@ export async function GET(request: NextRequest) {
           displayName,
           avatarUrl,
           followersCount,
-          igAccount.pageAccessToken,
+          encryptedAccessToken,
           igAccount.igUserId,
         ]
       )
