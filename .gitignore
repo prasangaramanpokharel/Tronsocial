@@ -43,11 +43,10 @@ nul
 
 # Note: /docs/ is now being used for organized project documentation
 # Keep it in git for reference
+# AGENTS.md is now tracked in docs/project-setup/AGENTS.md
 
 # user uploads
 /public/uploads/
-
-AGENTS.md
 
 testing
 
