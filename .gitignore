@@ -41,8 +41,8 @@ nul
 
 *.bak
 
-# local reference docs
-/docs/
+# Note: /docs/ is now being used for organized project documentation
+# Keep it in git for reference
 
 # user uploads
 /public/uploads/

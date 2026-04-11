@@ -1,0 +1,2233 @@
+GET 17841469432641045/insights?metric=reach,profile_views,accounts_engaged&metric_type=total_value&period=day&since=2026-03-20&until=2026-03-26
+{
+  "data": [
+    {
+      "name": "reach",
+      "period": "day",
+      "title": "Accounts reached",
+      "description": "The number of unique accounts that have seen your content, at least once, including in ads. Content includes posts, stories, reels, videos and live videos. Reach is different from impressions, which may include multiple views of your content by the same accounts. This metric is estimated and in development.",
+      "total_value": {
+        "value": 53
+      },
+      "id": "17841469432641045/insights/reach/day"
+    },
+    {
+      "name": "profile_views",
+      "period": "day",
+      "title": "Profile visits",
+      "description": "The number of times your profile was visited.",
+      "total_value": {
+        "value": 10
+      },
+      "id": "17841469432641045/insights/profile_views/day"
+    },
+    {
+      "name": "accounts_engaged",
+      "period": "day",
+      "title": "Accounts engaged",
+      "description": "The number of accounts that have interacted with your content, including in ads. Content includes posts, stories, reels, videos and live videos. Interactions can include actions such as likes, saves, comments, shares or replies. These metrics are estimated and in development.",
+      "total_value": {
+        "value": 3
+      },
+      "id": "17841469432641045/insights/accounts_engaged/day"
+    }
+  ],
+  "paging": {
+    "previous": "https://graph.facebook.com/v25.0/17841469432641045/insights?access_token=EAAQzjwlZAUscBROgsgDAgLG3yGz0ugcjS3pSIFEX2x1mmzSvVLH2X0ovOe4KAitGFznGYSPMShvaV8mHHxaj5y5g9ihbP0A3eMvpN7YuE1n8i5cDGmTBD6o4pXeMq3zOZBUCX5xPdTzDMaxywVLil49yzdjaaZCpQSvnWYEVWgPnQobzBMhFuYzWPUIs1EWw7AyExTtnLC2xShZAqWv6NPPnwROpFZCz9JAFNu1fTZB5gZD&pretty=0&since=1773446399&until=1773964799&metric=reach%2Cprofile_views%2Caccounts_engaged&metric_type=total_value&period=day",
+    "next": "https://graph.facebook.com/v25.0/17841469432641045/insights?access_token=EAAQzjwlZAUscBROgsgDAgLG3yGz0ugcjS3pSIFEX2x1mmzSvVLH2X0ovOe4KAitGFznGYSPMShvaV8mHHxaj5y5g9ihbP0A3eMvpN7YuE1n8i5cDGmTBD6o4pXeMq3zOZBUCX5xPdTzDMaxywVLil49yzdjaaZCpQSvnWYEVWgPnQobzBMhFuYzWPUIs1EWw7AyExTtnLC2xShZAqWv6NPPnwROpFZCz9JAFNu1fTZB5gZD&pretty=0&since=1774483201&until=1775001601&metric=reach%2Cprofile_views%2Caccounts_engaged&metric_type=total_value&period=day"
+  }
+}
+
+
+
+GET 17841469432641045/media?fields=id,insights.metric(reach,saved,likes,comments,shares,views,total_interactions)&limit=3
+{
+  "data": [
+    {
+      "id": "17879787444524010",
+      "insights": {
+        "data": [
+          {
+            "name": "reach",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 32
+              }
+            ],
+            "title": "Accounts reached",
+            "description": "The number of unique accounts that have seen this post, at least once. Reach is different from impressions, which may include multiple views of your post by the same accounts. This metric is estimated.",
+            "id": "17879787444524010/insights/reach/lifetime"
+          },
+          {
+            "name": "saved",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Saved",
+            "description": "The number of saves of your post.",
+            "id": "17879787444524010/insights/saved/lifetime"
+          },
+          {
+            "name": "likes",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Likes",
+            "description": "The number of likes on your post.",
+            "id": "17879787444524010/insights/likes/lifetime"
+          },
+          {
+            "name": "comments",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Comments",
+            "description": "The number of comments on your post.",
+            "id": "17879787444524010/insights/comments/lifetime"
+          },
+          {
+            "name": "shares",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Shares",
+            "description": "The number of shares of your post.",
+            "id": "17879787444524010/insights/shares/lifetime"
+          },
+          {
+            "name": "views",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 65
+              }
+            ],
+            "title": "Views",
+            "description": "The number of times your post was played or displayed.",
+            "id": "17879787444524010/insights/views/lifetime"
+          },
+          {
+            "name": "total_interactions",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Post interactions",
+            "description": "The number of likes, saves, comments and shares on your post minus the number of unlikes, unsaves and deleted comments.",
+            "id": "17879787444524010/insights/total_interactions/lifetime"
+          }
+        ]
+      }
+    },
+    {
+      "id": "18049753859706786",
+      "insights": {
+        "data": [
+          {
+            "name": "reach",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 31
+              }
+            ],
+            "title": "Accounts reached",
+            "description": "The number of unique accounts that have seen this post, at least once. Reach is different from impressions, which may include multiple views of your post by the same accounts. This metric is estimated.",
+            "id": "18049753859706786/insights/reach/lifetime"
+          },
+          {
+            "name": "saved",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Saved",
+            "description": "The number of saves of your post.",
+            "id": "18049753859706786/insights/saved/lifetime"
+          },
+          {
+            "name": "likes",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 2
+              }
+            ],
+            "title": "Likes",
+            "description": "The number of likes on your post.",
+            "id": "18049753859706786/insights/likes/lifetime"
+          },
+          {
+            "name": "comments",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Comments",
+            "description": "The number of comments on your post.",
+            "id": "18049753859706786/insights/comments/lifetime"
+          },
+          {
+            "name": "shares",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Shares",
+            "description": "The number of shares of your post.",
+            "id": "18049753859706786/insights/shares/lifetime"
+          },
+          {
+            "name": "views",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 84
+              }
+            ],
+            "title": "Views",
+            "description": "The number of times your post was played or displayed.",
+            "id": "18049753859706786/insights/views/lifetime"
+          },
+          {
+            "name": "total_interactions",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 2
+              }
+            ],
+            "title": "Post interactions",
+            "description": "The number of likes, saves, comments and shares on your post minus the number of unlikes, unsaves and deleted comments.",
+            "id": "18049753859706786/insights/total_interactions/lifetime"
+          }
+        ]
+      }
+    },
+    {
+      "id": "18321312886221490",
+      "insights": {
+        "data": [
+          {
+            "name": "reach",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 78
+              }
+            ],
+            "title": "Accounts reached",
+            "description": "The number of unique accounts that have seen this post, at least once. Reach is different from impressions, which may include multiple views of your post by the same accounts. This metric is estimated.",
+            "id": "18321312886221490/insights/reach/lifetime"
+          },
+          {
+            "name": "saved",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Saved",
+            "description": "The number of saves of your post.",
+            "id": "18321312886221490/insights/saved/lifetime"
+          },
+          {
+            "name": "likes",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 1
+              }
+            ],
+            "title": "Likes",
+            "description": "The number of likes on your post.",
+            "id": "18321312886221490/insights/likes/lifetime"
+          },
+          {
+            "name": "comments",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 1
+              }
+            ],
+            "title": "Comments",
+            "description": "The number of comments on your post.",
+            "id": "18321312886221490/insights/comments/lifetime"
+          },
+          {
+            "name": "shares",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Shares",
+            "description": "The number of shares of your post.",
+            "id": "18321312886221490/insights/shares/lifetime"
+          },
+          {
+            "name": "views",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 165
+              }
+            ],
+            "title": "Views",
+            "description": "The number of times your post was played or displayed.",
+            "id": "18321312886221490/insights/views/lifetime"
+          },
+          {
+            "name": "total_interactions",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 2
+              }
+            ],
+            "title": "Post interactions",
+            "description": "The number of likes, saves, comments and shares on your post minus the number of unlikes, unsaves and deleted comments.",
+            "id": "18321312886221490/insights/total_interactions/lifetime"
+          }
+        ]
+      }
+    }
+  ],
+  "paging": {
+    "cursors": {
+      "before": "QVFIUzVCelFVeURRaGV0aFdULXZAoZA2Q0S3dPeGlTMXR1dFg5NTctOWhFWlNfcGMwMUNuc1pzZAVVfcG1QU1BBUlVYdE50b2lJazByWjljbUFUeG1pZA0NMeFpB",
+      "after": "QVFIU24ySm01bmpmWUR3MGpWakhfWDlVRmxQUmNpdUQxWVdYZAUh4RGFRVGJDQnZAKYW56emJmMzdmNVNZAOTBDNHVNWlpzR0d4dVNsU3liNVJDWERrQ1pWb1p3"
+    },
+    "next": "https://graph.facebook.com/v25.0/17841469432641045/media?access_token=EAAQzjwlZAUscBREF8QgmaO439OBFlAVByCcojAkOoGYFt4UqZCphtvd2vitid7fuhcFY5X6SioJJhobWymX08jAH7R6vwAKZBkpCrW9SKGb14O2RfPldSbqAssvFAOjsZAtUys4zUOULYjsu45f9BYdNtMoQLjmI1e8ZAC4ux80fPvZCNMryRjqccbYh3SXZBriZAcy3PRKvhdv20npLy50VEBEwv6GN84B0rDvafRiPoqGV&fields=id%2Cinsights.metric(reach%2Csaved%2Clikes%2Ccomments%2Cshares%2Cviews%2Ctotal_interactions)&limit=3&pretty=0&after=QVFIU24ySm01bmpmWUR3MGpWakhfWDlVRmxQUmNpdUQxWVdYZAUh4RGFRVGJDQnZAKYW56emJmMzdmNVNZAOTBDNHVNWlpzR0d4dVNsU3liNVJDWERrQ1pWb1p3"
+  }
+}
+
+GET {media_id}/insights?metric=reach,saved,likes,comments,shares,views,total_interactions
+
+
+GET 17881322535358350/comments?fields=id,text,timestamp,username,like_count
+    Edge: 17881322535358350/comments
+        id
+        text
+        timestamp
+        username
+        like_count
+
+{
+  "data": [
+    {
+      "id": "18032531849548437",
+      "text": "Guys do not buy anything from them. This seller is completely unreliable. They sold me a fake product and when I returned it, they refused to refund my money. Extremely disappointing experience and dishonest business practice. Avoid at all costs",
+      "timestamp": "2025-12-14T07:40:34+0000",
+      "username": "ashifkhadgi",
+      "like_count": 0
+    }
+  ]
+}
+
+
+GET 17841469432641045/media?fields=id,media_type,caption,timestamp,permalink,insights.metric(reach,saved,likes,comments,shares,views,total_interactions),comments.fields(id,text,timestamp,username)&limit=5
+
+
+{
+  "data": [
+    {
+      "id": "17879787444524010",
+      "media_type": "IMAGE",
+      "caption": "Drink your skincare. 🍹✨
+
+Why just apply serums when you can nourish your skin from the inside out? Our HK Vitals Collagen is the zesty orange boost your beauty routine has been missing.
+
+ Vitamin C & E for protection
+ Hyaluronic Acid for that plump look
+ Marine Collagen for the bounce
+
+Get yours today for just Rs 2100! 🛍️ Free Delivery with valley.",
+      "timestamp": "2026-03-22T12:50:07+0000",
+      "permalink": "https://www.instagram.com/p/DWL_SYHDS3h/",
+      "insights": {
+        "data": [
+          {
+            "name": "reach",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 32
+              }
+            ],
+            "title": "Accounts reached",
+            "description": "The number of unique accounts that have seen this post, at least once. Reach is different from impressions, which may include multiple views of your post by the same accounts. This metric is estimated.",
+            "id": "17879787444524010/insights/reach/lifetime"
+          },
+          {
+            "name": "saved",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Saved",
+            "description": "The number of saves of your post.",
+            "id": "17879787444524010/insights/saved/lifetime"
+          },
+          {
+            "name": "likes",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Likes",
+            "description": "The number of likes on your post.",
+            "id": "17879787444524010/insights/likes/lifetime"
+          },
+          {
+            "name": "comments",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Comments",
+            "description": "The number of comments on your post.",
+            "id": "17879787444524010/insights/comments/lifetime"
+          },
+          {
+            "name": "shares",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Shares",
+            "description": "The number of shares of your post.",
+            "id": "17879787444524010/insights/shares/lifetime"
+          },
+          {
+            "name": "views",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 65
+              }
+            ],
+            "title": "Views",
+            "description": "The number of times your post was played or displayed.",
+            "id": "17879787444524010/insights/views/lifetime"
+          },
+          {
+            "name": "total_interactions",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Post interactions",
+            "description": "The number of likes, saves, comments and shares on your post minus the number of unlikes, unsaves and deleted comments.",
+            "id": "17879787444524010/insights/total_interactions/lifetime"
+          }
+        ]
+      }
+    },
+    {
+      "id": "18049753859706786",
+      "media_type": "IMAGE",
+      "caption": "coming soon",
+      "timestamp": "2026-03-20T13:05:12+0000",
+      "permalink": "https://www.instagram.com/p/DWG3bJsEvPO/",
+      "insights": {
+        "data": [
+          {
+            "name": "reach",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 31
+              }
+            ],
+            "title": "Accounts reached",
+            "description": "The number of unique accounts that have seen this post, at least once. Reach is different from impressions, which may include multiple views of your post by the same accounts. This metric is estimated.",
+            "id": "18049753859706786/insights/reach/lifetime"
+          },
+          {
+            "name": "saved",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Saved",
+            "description": "The number of saves of your post.",
+            "id": "18049753859706786/insights/saved/lifetime"
+          },
+          {
+            "name": "likes",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 2
+              }
+            ],
+            "title": "Likes",
+            "description": "The number of likes on your post.",
+            "id": "18049753859706786/insights/likes/lifetime"
+          },
+          {
+            "name": "comments",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Comments",
+            "description": "The number of comments on your post.",
+            "id": "18049753859706786/insights/comments/lifetime"
+          },
+          {
+            "name": "shares",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Shares",
+            "description": "The number of shares of your post.",
+            "id": "18049753859706786/insights/shares/lifetime"
+          },
+          {
+            "name": "views",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 84
+              }
+            ],
+            "title": "Views",
+            "description": "The number of times your post was played or displayed.",
+            "id": "18049753859706786/insights/views/lifetime"
+          },
+          {
+            "name": "total_interactions",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 2
+              }
+            ],
+            "title": "Post interactions",
+            "description": "The number of likes, saves, comments and shares on your post minus the number of unlikes, unsaves and deleted comments.",
+            "id": "18049753859706786/insights/total_interactions/lifetime"
+          }
+        ]
+      }
+    },
+    {
+      "id": "18321312886221490",
+      "media_type": "IMAGE",
+      "caption": "C4 Pre-workout available now - Free delivery 🚚 all over nepal",
+      "timestamp": "2026-01-03T05:02:22+0000",
+      "permalink": "https://www.instagram.com/p/DTCTw-Kkm9_/",
+      "insights": {
+        "data": [
+          {
+            "name": "reach",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 78
+              }
+            ],
+            "title": "Accounts reached",
+            "description": "The number of unique accounts that have seen this post, at least once. Reach is different from impressions, which may include multiple views of your post by the same accounts. This metric is estimated.",
+            "id": "18321312886221490/insights/reach/lifetime"
+          },
+          {
+            "name": "saved",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Saved",
+            "description": "The number of saves of your post.",
+            "id": "18321312886221490/insights/saved/lifetime"
+          },
+          {
+            "name": "likes",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 1
+              }
+            ],
+            "title": "Likes",
+            "description": "The number of likes on your post.",
+            "id": "18321312886221490/insights/likes/lifetime"
+          },
+          {
+            "name": "comments",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 1
+              }
+            ],
+            "title": "Comments",
+            "description": "The number of comments on your post.",
+            "id": "18321312886221490/insights/comments/lifetime"
+          },
+          {
+            "name": "shares",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Shares",
+            "description": "The number of shares of your post.",
+            "id": "18321312886221490/insights/shares/lifetime"
+          },
+          {
+            "name": "views",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 165
+              }
+            ],
+            "title": "Views",
+            "description": "The number of times your post was played or displayed.",
+            "id": "18321312886221490/insights/views/lifetime"
+          },
+          {
+            "name": "total_interactions",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 2
+              }
+            ],
+            "title": "Post interactions",
+            "description": "The number of likes, saves, comments and shares on your post minus the number of unlikes, unsaves and deleted comments.",
+            "id": "18321312886221490/insights/total_interactions/lifetime"
+          }
+        ]
+      },
+      "comments": {
+        "data": [
+          {
+            "id": "18116129008621235",
+            "text": "❤️",
+            "timestamp": "2026-03-04T06:19:00+0000",
+            "username": "prasangapokharelofficial"
+          }
+        ]
+      }
+    },
+    {
+      "id": "18103610071772733",
+      "media_type": "CAROUSEL_ALBUM",
+      "caption": "2pc creatine 83serving at Rs 3800 - Free delivery 🚚 all over nepal 🇳🇵 
+#creatine #gym #fitness #fitnessnepal",
+      "timestamp": "2026-01-01T13:31:20+0000",
+      "permalink": "https://www.instagram.com/p/DS-Ea95EgDv/",
+      "insights": {
+        "data": [
+          {
+            "name": "reach",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 83
+              }
+            ],
+            "title": "Accounts reached",
+            "description": "The number of unique accounts that have seen this carousel container, at least once. Reach is different from impressions, which may include multiple views of your carousel container by the same accounts. This metric is estimated.",
+            "id": "18103610071772733/insights/reach/lifetime"
+          },
+          {
+            "name": "saved",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Saved",
+            "description": "The number of saves of your post.",
+            "id": "18103610071772733/insights/saved/lifetime"
+          },
+          {
+            "name": "likes",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 4
+              }
+            ],
+            "title": "Likes",
+            "description": "The number of likes on your post.",
+            "id": "18103610071772733/insights/likes/lifetime"
+          },
+          {
+            "name": "comments",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Comments",
+            "description": "The number of comments on your post.",
+            "id": "18103610071772733/insights/comments/lifetime"
+          },
+          {
+            "name": "shares",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 1
+              }
+            ],
+            "title": "Shares",
+            "description": "The number of shares of your post.",
+            "id": "18103610071772733/insights/shares/lifetime"
+          },
+          {
+            "name": "views",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 249
+              }
+            ],
+            "title": "Views",
+            "description": "The number of times your post was played or displayed.",
+            "id": "18103610071772733/insights/views/lifetime"
+          },
+          {
+            "name": "total_interactions",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 5
+              }
+            ],
+            "title": "Post interactions",
+            "description": "The number of likes, saves, comments and shares on your post minus the number of unlikes, unsaves and deleted comments.",
+            "id": "18103610071772733/insights/total_interactions/lifetime"
+          }
+        ]
+      }
+    },
+    {
+      "id": "17889708459399569",
+      "media_type": "VIDEO",
+      "caption": "Free Delivery all over Nepal #c4 #fitness #fitguy",
+      "timestamp": "2025-12-21T01:59:20+0000",
+      "permalink": "https://www.instagram.com/reel/DSggcpIATKw/",
+      "insights": {
+        "data": [
+          {
+            "name": "reach",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 120
+              }
+            ],
+            "title": "Accounts reached",
+            "description": "The number of unique accounts that have seen this reel, at least once. Reach is different from impressions, which may include multiple views of your reel by the same accounts. This metric is estimated.",
+            "id": "17889708459399569/insights/reach/lifetime"
+          },
+          {
+            "name": "saved",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Saved",
+            "description": "The number of saves of your reel.",
+            "id": "17889708459399569/insights/saved/lifetime"
+          },
+          {
+            "name": "likes",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 5
+              }
+            ],
+            "title": "Likes",
+            "description": "The number of likes on your reel.",
+            "id": "17889708459399569/insights/likes/lifetime"
+          },
+          {
+            "name": "comments",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Comments",
+            "description": "The number of comments on your reel.",
+            "id": "17889708459399569/insights/comments/lifetime"
+          },
+          {
+            "name": "shares",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Shares",
+            "description": "The number of shares of your reel.",
+            "id": "17889708459399569/insights/shares/lifetime"
+          },
+          {
+            "name": "views",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 166
+              }
+            ],
+            "title": "Views",
+            "description": "The number of times your reels was played or displayed.",
+            "id": "17889708459399569/insights/views/lifetime"
+          },
+          {
+            "name": "total_interactions",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 6
+              }
+            ],
+            "title": "Reels interactions",
+            "description": "The number of likes, saves, comments and shares on your reels minus the number of unlikes, unsaves and deleted comments.",
+            "id": "17889708459399569/insights/total_interactions/lifetime"
+          }
+        ]
+      }
+    }
+  ],
+  "paging": {
+    "cursors": {
+      "before": "QVFIUzVCelFVeURRaGV0aFdULXZAoZA2Q0S3dPeGlTMXR1dFg5NTctOWhFWlNfcGMwMUNuc1pzZAVVfcG1QU1BBUlVYdE50b2lJazByWjljbUFUeG1pZA0NMeFpB",
+      "after": "QVFIU2p3ai1PZAHNkYko5QW1wUGp4MzUwOE9XYXJfVEFUVU4yQmVySlJjczhpaGVfRUpLUGVBekVwSC1USHNuU1ctamdNOVJ0QUhldWNWWHp0V2QyRTJpSjB3"
+    },
+    "next": "https://graph.facebook.com/v25.0/17841469432641045/media?access_token=EAAQzjwlZAUscBREF8QgmaO439OBFlAVByCcojAkOoGYFt4UqZCphtvd2vitid7fuhcFY5X6SioJJhobWymX08jAH7R6vwAKZBkpCrW9SKGb14O2RfPldSbqAssvFAOjsZAtUys4zUOULYjsu45f9BYdNtMoQLjmI1e8ZAC4ux80fPvZCNMryRjqccbYh3SXZBriZAcy3PRKvhdv20npLy50VEBEwv6GN84B0rDvafRiPoqGV&fields=id%2Cmedia_type%2Ccaption%2Ctimestamp%2Cpermalink%2Cinsights.metric(reach%2Csaved%2Clikes%2Ccomments%2Cshares%2Cviews%2Ctotal_interactions)%2Ccomments.fields(id%2Ctext%2Ctimestamp%2Cusername)&limit=5&pretty=0&after=QVFIU2p3ai1PZAHNkYko5QW1wUGp4MzUwOE9XYXJfVEFUVU4yQmVySlJjczhpaGVfRUpLUGVBekVwSC1USHNuU1ctamdNOVJ0QUhldWNWWHp0V2QyRTJpSjB3"
+  }
+}
+
+
+GET 17841469432641045?fields=id,username,biography,profile_picture_url,followers_count,media_count
+
+{
+  "id": "17841469432641045",
+  "username": "nutrinexasnp",
+  "biography": "Protein & Supplements | Delivery 🚚 All over Nepal 
+Powered by Nutrinexas Enterprises",
+  "profile_picture_url": "https://scontent.fbir1-1.fna.fbcdn.net/v/t51.2885-15/459791608_3757556021166988_4191568833116090787_n.jpg?_nc_cat=102&ccb=1-7&_nc_sid=7d201b&_nc_ohc=P3C2o_ooQZgQ7kNvwF8vNRW&_nc_oc=AdqHW91_lzQh03v1b2LI0r2Fis2SB6KWo7tkJ26Mt-TOGGe5ey3kXdmnwbPToi-1pwJ-wAl1-4iPZDHcfif_PO3a&_nc_zt=23&_nc_ht=scontent.fbir1-1.fna&edm=AL-3X8kEAAAA&oh=00_Afzs6ooHui3b4JDBQ09_qQxgVETXTJIQrD5GNbH3s3tblQ&oe=69CB0C88",
+  "followers_count": 491,
+  "media_count": 49
+}
+
+
+GET 18321312886221490/comments?fields=id,text,timestamp,username,like_count
+
+{
+  "data": [
+    {
+      "id": "18116129008621235",
+      "text": "❤️",
+      "timestamp": "2026-03-04T06:19:00+0000",
+      "username": "prasangapokharelofficial",
+      "like_count": 0
+    }
+  ]
+}
+
+GET 17841469432641045?fields=id,username,name,biography,profile_picture_url,followers_count,follows_count,media_count,website,ig_id
+{
+  "id": "17841469432641045",
+  "username": "nutrinexasnp",
+  "name": "Nutri Nexas",
+  "biography": "Protein & Supplements | Delivery 🚚 All over Nepal 
+Powered by Nutrinexas Enterprises",
+  "profile_picture_url": "https://scontent.fbir1-1.fna.fbcdn.net/v/t51.2885-15/459791608_3757556021166988_4191568833116090787_n.jpg?_nc_cat=102&ccb=1-7&_nc_sid=7d201b&_nc_ohc=P3C2o_ooQZgQ7kNvwF8vNRW&_nc_oc=AdqHW91_lzQh03v1b2LI0r2Fis2SB6KWo7tkJ26Mt-TOGGe5ey3kXdmnwbPToi-1pwJ-wAl1-4iPZDHcfif_PO3a&_nc_zt=23&_nc_ht=scontent.fbir1-1.fna&edm=AL-3X8kEAAAA&oh=00_Afzs6ooHui3b4JDBQ09_qQxgVETXTJIQrD5GNbH3s3tblQ&oe=69CB0C88",
+  "followers_count": 491,
+  "follows_count": 851,
+  "media_count": 49,
+  "website": "https://nutrinexas.shop",
+  "ig_id": 69448362421
+}
+
+
+GET 17841469432641045/media?fields=id,media_type,caption,timestamp,permalink,media_url,thumbnail_url,like_count,comments_count,insights.metric(reach,saved,likes,comments,shares,views,total_interactions),comments.fields(id,text,timestamp,username,like_count)&limit=25
+
+{
+  "data": [
+    {
+      "id": "17879787444524010",
+      "media_type": "IMAGE",
+      "caption": "Drink your skincare. 🍹✨
+
+Why just apply serums when you can nourish your skin from the inside out? Our HK Vitals Collagen is the zesty orange boost your beauty routine has been missing.
+
+ Vitamin C & E for protection
+ Hyaluronic Acid for that plump look
+ Marine Collagen for the bounce
+
+Get yours today for just Rs 2100! 🛍️ Free Delivery with valley.",
+      "timestamp": "2026-03-22T12:50:07+0000",
+      "permalink": "https://www.instagram.com/p/DWL_SYHDS3h/",
+      "media_url": "https://scontent.cdninstagram.com/v/t51.82787-15/655964373_17917681857314422_4987810013050774759_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=102&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=DJEZtFkN5wQQ7kNvwFwb9bF&_nc_oc=AdpxTO4TvY93vPmcQEj7BJLe0gXWhu7aONS3jIrTaqx0Pe58807usKMpkR4U65y3okLcHUqA7BYeB7AL9U4EjZCP&_nc_zt=23&_nc_ht=scontent.cdninstagram.com&edm=AM6HXa8EAAAA&_nc_gid=HmgJ9Dsv879YekJOl5LWWw&oh=00_Afw0Pv_t8pS2t8q-weahSiUGG9L-0c6grj7kN9BbBdwSoA&oe=69CAFF54",
+      "like_count": 0,
+      "comments_count": 0,
+      "insights": {
+        "data": [
+          {
+            "name": "reach",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 32
+              }
+            ],
+            "title": "Accounts reached",
+            "description": "The number of unique accounts that have seen this post, at least once. Reach is different from impressions, which may include multiple views of your post by the same accounts. This metric is estimated.",
+            "id": "17879787444524010/insights/reach/lifetime"
+          },
+          {
+            "name": "saved",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Saved",
+            "description": "The number of saves of your post.",
+            "id": "17879787444524010/insights/saved/lifetime"
+          },
+          {
+            "name": "likes",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Likes",
+            "description": "The number of likes on your post.",
+            "id": "17879787444524010/insights/likes/lifetime"
+          },
+          {
+            "name": "comments",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Comments",
+            "description": "The number of comments on your post.",
+            "id": "17879787444524010/insights/comments/lifetime"
+          },
+          {
+            "name": "shares",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Shares",
+            "description": "The number of shares of your post.",
+            "id": "17879787444524010/insights/shares/lifetime"
+          },
+          {
+            "name": "views",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 65
+              }
+            ],
+            "title": "Views",
+            "description": "The number of times your post was played or displayed.",
+            "id": "17879787444524010/insights/views/lifetime"
+          },
+          {
+            "name": "total_interactions",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Post interactions",
+            "description": "The number of likes, saves, comments and shares on your post minus the number of unlikes, unsaves and deleted comments.",
+            "id": "17879787444524010/insights/total_interactions/lifetime"
+          }
+        ]
+      }
+    },
+    {
+      "id": "18049753859706786",
+      "media_type": "IMAGE",
+      "caption": "coming soon",
+      "timestamp": "2026-03-20T13:05:12+0000",
+      "permalink": "https://www.instagram.com/p/DWG3bJsEvPO/",
+      "media_url": "https://scontent.cdninstagram.com/v/t51.82787-15/655509319_17917295607314422_2310538424005547571_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=105&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=ySwkmBqiaGYQ7kNvwGvTTrJ&_nc_oc=AdqCd33xNliyWpqlWx7BwXCr7SS2WvmXp3kf-FKUNH92zRsi_7XNMFv4Mi19jqcXN-bwsALqQQSYUIGw4uRQJCJn&_nc_zt=23&_nc_ht=scontent.cdninstagram.com&edm=AM6HXa8EAAAA&_nc_gid=HmgJ9Dsv879YekJOl5LWWw&oh=00_AfytuSEu0DP1Ur-s6EWBbA9QnaH8b-7hXie9D9-mCcuOkA&oe=69CB1D07",
+      "like_count": 2,
+      "comments_count": 0,
+      "insights": {
+        "data": [
+          {
+            "name": "reach",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 31
+              }
+            ],
+            "title": "Accounts reached",
+            "description": "The number of unique accounts that have seen this post, at least once. Reach is different from impressions, which may include multiple views of your post by the same accounts. This metric is estimated.",
+            "id": "18049753859706786/insights/reach/lifetime"
+          },
+          {
+            "name": "saved",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Saved",
+            "description": "The number of saves of your post.",
+            "id": "18049753859706786/insights/saved/lifetime"
+          },
+          {
+            "name": "likes",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 2
+              }
+            ],
+            "title": "Likes",
+            "description": "The number of likes on your post.",
+            "id": "18049753859706786/insights/likes/lifetime"
+          },
+          {
+            "name": "comments",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Comments",
+            "description": "The number of comments on your post.",
+            "id": "18049753859706786/insights/comments/lifetime"
+          },
+          {
+            "name": "shares",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Shares",
+            "description": "The number of shares of your post.",
+            "id": "18049753859706786/insights/shares/lifetime"
+          },
+          {
+            "name": "views",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 84
+              }
+            ],
+            "title": "Views",
+            "description": "The number of times your post was played or displayed.",
+            "id": "18049753859706786/insights/views/lifetime"
+          },
+          {
+            "name": "total_interactions",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 2
+              }
+            ],
+            "title": "Post interactions",
+            "description": "The number of likes, saves, comments and shares on your post minus the number of unlikes, unsaves and deleted comments.",
+            "id": "18049753859706786/insights/total_interactions/lifetime"
+          }
+        ]
+      }
+    },
+    {
+      "id": "18321312886221490",
+      "media_type": "IMAGE",
+      "caption": "C4 Pre-workout available now - Free delivery 🚚 all over nepal",
+      "timestamp": "2026-01-03T05:02:22+0000",
+      "permalink": "https://www.instagram.com/p/DTCTw-Kkm9_/",
+      "media_url": "https://scontent.cdninstagram.com/v/t51.82787-15/591160013_17906742129314422_4705757877510994645_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=108&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=_lwKwI8YmbUQ7kNvwGvLs18&_nc_oc=AdpNZ7TPgoGRJ7EhsHA9DRgOE_JlL0A1laO7UbPmK69-t4nLqjvzG8p94N83nNfRgymPEX4zb0lsUOqRj41IqcU-&_nc_zt=23&_nc_ht=scontent.cdninstagram.com&edm=AM6HXa8EAAAA&_nc_gid=HmgJ9Dsv879YekJOl5LWWw&oh=00_Afzx0_qizn0vjEzT8q5LOxO8tgqNA435FAtvw9KDlCDZRw&oe=69CAFFE3",
+      "like_count": 1,
+      "comments_count": 1,
+      "insights": {
+        "data": [
+          {
+            "name": "reach",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 78
+              }
+            ],
+            "title": "Accounts reached",
+            "description": "The number of unique accounts that have seen this post, at least once. Reach is different from impressions, which may include multiple views of your post by the same accounts. This metric is estimated.",
+            "id": "18321312886221490/insights/reach/lifetime"
+          },
+          {
+            "name": "saved",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Saved",
+            "description": "The number of saves of your post.",
+            "id": "18321312886221490/insights/saved/lifetime"
+          },
+          {
+            "name": "likes",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 1
+              }
+            ],
+            "title": "Likes",
+            "description": "The number of likes on your post.",
+            "id": "18321312886221490/insights/likes/lifetime"
+          },
+          {
+            "name": "comments",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 1
+              }
+            ],
+            "title": "Comments",
+            "description": "The number of comments on your post.",
+            "id": "18321312886221490/insights/comments/lifetime"
+          },
+          {
+            "name": "shares",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Shares",
+            "description": "The number of shares of your post.",
+            "id": "18321312886221490/insights/shares/lifetime"
+          },
+          {
+            "name": "views",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 165
+              }
+            ],
+            "title": "Views",
+            "description": "The number of times your post was played or displayed.",
+            "id": "18321312886221490/insights/views/lifetime"
+          },
+          {
+            "name": "total_interactions",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 2
+              }
+            ],
+            "title": "Post interactions",
+            "description": "The number of likes, saves, comments and shares on your post minus the number of unlikes, unsaves and deleted comments.",
+            "id": "18321312886221490/insights/total_interactions/lifetime"
+          }
+        ]
+      },
+      "comments": {
+        "data": [
+          {
+            "id": "18116129008621235",
+            "text": "❤️",
+            "timestamp": "2026-03-04T06:19:00+0000",
+            "username": "prasangapokharelofficial",
+            "like_count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "18103610071772733",
+      "media_type": "CAROUSEL_ALBUM",
+      "caption": "2pc creatine 83serving at Rs 3800 - Free delivery 🚚 all over nepal 🇳🇵 
+#creatine #gym #fitness #fitnessnepal",
+      "timestamp": "2026-01-01T13:31:20+0000",
+      "permalink": "https://www.instagram.com/p/DS-Ea95EgDv/",
+      "media_url": "https://scontent.cdninstagram.com/v/t51.82787-15/609249758_17906551971314422_4782557343480349454_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=108&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=wIcjkDiUsnkQ7kNvwHJ_4AA&_nc_oc=Adr8CHXDaFqJPDhL7CSM9YJ_ya5jCeT7uZPcGYD2ew6SraXLaVEH6wU9BuROP8WNaVLyj2goTldZ3QNMgm1qtP6Z&_nc_zt=23&_nc_ht=scontent.cdninstagram.com&edm=AM6HXa8EAAAA&_nc_gid=HmgJ9Dsv879YekJOl5LWWw&oh=00_Afx3o6f1QVMR3-25iiprKHDCWEmB9eUlJfsvP_CJ43UCAg&oe=69CB0025",
+      "like_count": 4,
+      "comments_count": 0,
+      "insights": {
+        "data": [
+          {
+            "name": "reach",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 83
+              }
+            ],
+            "title": "Accounts reached",
+            "description": "The number of unique accounts that have seen this carousel container, at least once. Reach is different from impressions, which may include multiple views of your carousel container by the same accounts. This metric is estimated.",
+            "id": "18103610071772733/insights/reach/lifetime"
+          },
+          {
+            "name": "saved",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Saved",
+            "description": "The number of saves of your post.",
+            "id": "18103610071772733/insights/saved/lifetime"
+          },
+          {
+            "name": "likes",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 4
+              }
+            ],
+            "title": "Likes",
+            "description": "The number of likes on your post.",
+            "id": "18103610071772733/insights/likes/lifetime"
+          },
+          {
+            "name": "comments",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Comments",
+            "description": "The number of comments on your post.",
+            "id": "18103610071772733/insights/comments/lifetime"
+          },
+          {
+            "name": "shares",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 1
+              }
+            ],
+            "title": "Shares",
+            "description": "The number of shares of your post.",
+            "id": "18103610071772733/insights/shares/lifetime"
+          },
+          {
+            "name": "views",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 249
+              }
+            ],
+            "title": "Views",
+            "description": "The number of times your post was played or displayed.",
+            "id": "18103610071772733/insights/views/lifetime"
+          },
+          {
+            "name": "total_interactions",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 5
+              }
+            ],
+            "title": "Post interactions",
+            "description": "The number of likes, saves, comments and shares on your post minus the number of unlikes, unsaves and deleted comments.",
+            "id": "18103610071772733/insights/total_interactions/lifetime"
+          }
+        ]
+      }
+    },
+    {
+      "id": "17889708459399569",
+      "media_type": "VIDEO",
+      "caption": "Free Delivery all over Nepal #c4 #fitness #fitguy",
+      "timestamp": "2025-12-21T01:59:20+0000",
+      "permalink": "https://www.instagram.com/reel/DSggcpIATKw/",
+      "media_url": "https://instagram.fbir1-1.fna.fbcdn.net/o1/v/t2/f2/m86/AQMK7fbkhgai1eNOOUDoFV2_eMbNzax8V8TjrQaA_XD_gQLH8X8878O7r7BwchPfksnwH4suYgmNKPoD68OlSYwVnG0mAkvM9K--WuQ.mp4?_nc_cat=100&_nc_oc=Adr8D8gWzd1hwgAtVveE5iajKTp3c6X4fOu8YsblRPStKqOErMc8O7cYYJGOmUd2NadmOjv9qFmffj2FddgxqAgX&_nc_sid=5e9851&_nc_ht=instagram.fbir1-1.fna.fbcdn.net&_nc_ohc=SKJkD8FH0uYQ7kNvwG0DEPN&efg=eyJ2ZW5jb2RlX3RhZyI6Inhwdl9wcm9ncmVzc2l2ZS5JTlNUQUdSQU0uQ0xJUFMuQzMuNzIwLmRhc2hfYmFzZWxpbmVfMV92MSIsInhwdl9hc3NldF9pZCI6MTQ5NTY2MTU2ODE4MzA0OCwiYXNzZXRfYWdlX2RheXMiOjk1LCJ2aV91c2VjYXNlX2lkIjoxMDA5OSwiZHVyYXRpb25fcyI6NSwidXJsZ2VuX3NvdXJjZSI6Ind3dyJ9&ccb=17-1&vs=4e4b252f717c69f5&_nc_vs=HBkcFQIYUmlnX3hwdl9yZWVsc19wZXJtYW5lbnRfc3JfcHJvZC9CMTQ2NUMyRTNEQkRENzEwN0RGOEREN0Y4MDlFNjI5NV92aWRlb19kYXNoaW5pdC5tcDQVAALIARIAKAAYABsCiAd1c2Vfb2lsATEScHJvZ3Jlc3NpdmVfcmVjaXBlATEVAAAmkKzOh_uSqAUVAigCQzMsF0AUAAAAAAAAGBJkYXNoX2Jhc2VsaW5lXzFfdjERAHX-B2XmnQEA&_nc_gid=HmgJ9Dsv879YekJOl5LWWw&edm=AM6HXa8EAAAA&_nc_zt=28&oh=00_AfzjL347j5y0aIeGjd0tzCPI-KKLS3NdVK1mE9YoenDRgg&oe=69C72BFD",
+      "thumbnail_url": "https://scontent.cdninstagram.com/v/t51.82787-15/589024194_17905111347314422_9082273443287787855_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=105&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=ax-EVnpd9loQ7kNvwGnfLnS&_nc_oc=AdqQT9nZeJ0XhkuQrf0BaBD2RN6r5j7IvMf-Fp_9tVpj6lZmFjYFwXQbYmeWbTm3JvHL1ighMcprQF6VvJ6_ofOg&_nc_zt=23&_nc_ht=scontent.cdninstagram.com&edm=AM6HXa8EAAAA&_nc_gid=HmgJ9Dsv879YekJOl5LWWw&_nc_tpa=Q5bMBQHdTK7eG9g_c3_deMOUUyCtD8XmRm3nVwiyk94PITY9SnNXV3enQCB2-31yilttnBIheQRhPNBEug&oh=00_AfyuMdywj_UD389bkrqsyYss9E7ObIUOoL5pjsUZlU240g&oe=69CB225B",
+      "like_count": 5,
+      "comments_count": 0,
+      "insights": {
+        "data": [
+          {
+            "name": "reach",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 120
+              }
+            ],
+            "title": "Accounts reached",
+            "description": "The number of unique accounts that have seen this reel, at least once. Reach is different from impressions, which may include multiple views of your reel by the same accounts. This metric is estimated.",
+            "id": "17889708459399569/insights/reach/lifetime"
+          },
+          {
+            "name": "saved",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Saved",
+            "description": "The number of saves of your reel.",
+            "id": "17889708459399569/insights/saved/lifetime"
+          },
+          {
+            "name": "likes",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 5
+              }
+            ],
+            "title": "Likes",
+            "description": "The number of likes on your reel.",
+            "id": "17889708459399569/insights/likes/lifetime"
+          },
+          {
+            "name": "comments",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Comments",
+            "description": "The number of comments on your reel.",
+            "id": "17889708459399569/insights/comments/lifetime"
+          },
+          {
+            "name": "shares",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 0
+              }
+            ],
+            "title": "Shares",
+            "description": "The number of shares of your reel.",
+            "id": "17889708459399569/insights/shares/lifetime"
+          },
+          {
+            "name": "views",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 166
+              }
+            ],
+            "title": "Views",
+            "description": "The number of times your reels was played or displayed.",
+            "id": "17889708459399569/insights/views/lifetime"
+          },
+          {
+            "name": "total_interactions",
+            "period": "lifetime",
+            "values": [
+              {
+                "value": 6
+              }
+            ],
+            "title": "Reels interactions",
+            "description": "The number of likes, saves, comments and shares on your reels minus the number of unlikes, unsaves and deleted comments.",
+            "id": "17889708459399569/insights/total_interactions/lifetime"
+          }
+        ]
+      }
+    }
+  ],
+  "paging": {
+    "cursors": {
+      "before": "QVFIUzVCelFVeURRaGV0aFdULXZAoZA2Q0S3dPeGlTMXR1dFg5NTctOWhFWlNfcGMwMUNuc1pzZAVVfcG1QU1BBUlVYdE50b2lJazByWjljbUFUeG1pZA0NMeFpB",
+      "after": "QVFIU2p3ai1PZAHNkYko5QW1wUGp4MzUwOE9XYXJfVEFUVU4yQmVySlJjczhpaGVfRUpLUGVBekVwSC1USHNuU1ctamdNOVJ0QUhldWNWWHp0V2QyRTJpSjB3"
+    },
+    "next": "https://graph.facebook.com/v25.0/17841469432641045/media?access_token=EAAQzjwlZAUscBREF8QgmaO439OBFlAVByCcojAkOoGYFt4UqZCphtvd2vitid7fuhcFY5X6SioJJhobWymX08jAH7R6vwAKZBkpCrW9SKGb14O2RfPldSbqAssvFAOjsZAtUys4zUOULYjsu45f9BYdNtMoQLjmI1e8ZAC4ux80fPvZCNMryRjqccbYh3SXZBriZAcy3PRKvhdv20npLy50VEBEwv6GN84B0rDvafRiPoqGV&fields=id%2Cmedia_type%2Ccaption%2Ctimestamp%2Cpermalink%2Cmedia_url%2Cthumbnail_url%2Clike_count%2Ccomments_count%2Cinsights.metric(reach%2Csaved%2Clikes%2Ccomments%2Cshares%2Cviews%2Ctotal_interactions)%2Ccomments.fields(id%2Ctext%2Ctimestamp%2Cusername%2Clike_count)&limit=5&pretty=0&after=QVFIU2p3ai1PZAHNkYko5QW1wUGp4MzUwOE9XYXJfVEFUVU4yQmVySlJjczhpaGVfRUpLUGVBekVwSC1USHNuU1ctamdNOVJ0QUhldWNWWHp0V2QyRTJpSjB3"
+  }
+}
+
+GET 17841469432641045/insights?metric=reach,profile_views,accounts_engaged,views,website_clicks&metric_type=total_value&period=day&since=2026-03-26&until=2026-03-27
+{
+  "data": [
+    {
+      "name": "reach",
+      "period": "day",
+      "title": "Accounts reached",
+      "description": "The number of unique accounts that have seen your content, at least once, including in ads. Content includes posts, stories, reels, videos and live videos. Reach is different from impressions, which may include multiple views of your content by the same accounts. This metric is estimated and in development.",
+      "total_value": {
+        "value": 0
+      },
+      "id": "17841469432641045/insights/reach/day"
+    },
+    {
+      "name": "profile_views",
+      "period": "day",
+      "title": "Profile visits",
+      "description": "The number of times your profile was visited.",
+      "total_value": {
+        "value": 0
+      },
+      "id": "17841469432641045/insights/profile_views/day"
+    },
+    {
+      "name": "accounts_engaged",
+      "period": "day",
+      "title": "Accounts engaged",
+      "description": "The number of accounts that have interacted with your content, including in ads. Content includes posts, stories, reels, videos and live videos. Interactions can include actions such as likes, saves, comments, shares or replies. These metrics are estimated and in development.",
+      "total_value": {
+        "value": 0
+      },
+      "id": "17841469432641045/insights/accounts_engaged/day"
+    },
+    {
+      "name": "views",
+      "period": "day",
+      "title": "Views",
+      "description": "The number of times your content was played or displayed. Content includes reels, posts, stories.",
+      "total_value": {
+        "value": 0
+      },
+      "id": "17841469432641045/insights/views/day"
+    },
+    {
+      "name": "website_clicks",
+      "period": "day",
+      "title": "Website link taps",
+      "description": "The number of times the link to your website was tapped.",
+      "total_value": {
+        "value": 0
+      },
+      "id": "17841469432641045/insights/website_clicks/day"
+    }
+  ],
+  "paging": {
+    "previous": "https://graph.facebook.com/v25.0/17841469432641045/insights?access_token=EAAQzjwlZAUscBREF8QgmaO439OBFlAVByCcojAkOoGYFt4UqZCphtvd2vitid7fuhcFY5X6SioJJhobWymX08jAH7R6vwAKZBkpCrW9SKGb14O2RfPldSbqAssvFAOjsZAtUys4zUOULYjsu45f9BYdNtMoQLjmI1e8ZAC4ux80fPvZCNMryRjqccbYh3SXZBriZAcy3PRKvhdv20npLy50VEBEwv6GN84B0rDvafRiPoqGV&pretty=0&since=1774396799&until=1774483199&metric=reach%2Cprofile_views%2Caccounts_engaged%2Cviews%2Cwebsite_clicks&metric_type=total_value&period=day"
+  }
+}
+
+GET 17841469432641045?fields=id,username,biography,profile_picture_url,followers_count,media_count,website
+{
+  "id": "17841469432641045",
+  "username": "nutrinexasnp",
+  "biography": "Protein & Supplements | Delivery 🚚 All over Nepal 
+Powered by Nutrinexas Enterprises",
+  "profile_picture_url": "https://scontent.fbir1-1.fna.fbcdn.net/v/t51.2885-15/459791608_3757556021166988_4191568833116090787_n.jpg?_nc_cat=102&ccb=1-7&_nc_sid=7d201b&_nc_ohc=P3C2o_ooQZgQ7kNvwF8vNRW&_nc_oc=AdqHW91_lzQh03v1b2LI0r2Fis2SB6KWo7tkJ26Mt-TOGGe5ey3kXdmnwbPToi-1pwJ-wAl1-4iPZDHcfif_PO3a&_nc_zt=23&_nc_ht=scontent.fbir1-1.fna&edm=AL-3X8kEAAAA&oh=00_Afzs6ooHui3b4JDBQ09_qQxgVETXTJIQrD5GNbH3s3tblQ&oe=69CB0C88",
+  "followers_count": 491,
+  "media_count": 49,
+  "website": "https://nutrinexas.shop"
+}
+
+
+GET 1010438538822596?fields=id,name,about,category,fan_count,link,picture{url},website,description 
+{
+  "id": "1010438538822596",
+  "name": "RamanDev",
+  "about": "Tech and business content creator. Sharing insights on AI, startups, and digital innovation. Contact for web, app, and AI solution development. 🇳🇵",
+  "category": "Tech",
+  "fan_count": 10325,
+  "link": "https://www.facebook.com/1010438538822596",
+  "picture": {
+    "data": {
+      "url": "https://scontent.fbir1-1.fna.fbcdn.net/v/t39.30808-1/649684090_936505816006922_3132409914211431335_n.jpg?stp=c50.0.300.300a_cp0_dst-jpg_s50x50_tt6&_nc_cat=100&ccb=1-7&_nc_sid=f907e8&_nc_ohc=TYqhcZgfAVUQ7kNvwFBafIj&_nc_oc=Adq7FnB5TV63QIVRQn6aT6XC58KFqGfhnYbkU2F9-fhEGKuAiaqNiOO_QGMJHRvNGdVrv-Dj3JeWdBEeaD9dLWA5&_nc_zt=24&_nc_ht=scontent.fbir1-1.fna&edm=AJdBtusEAAAA&_nc_gid=mzbDQxW4T_-x7xBukraezQ&_nc_tpa=Q5bMBQEm203aD64DKtbEvAac5ltkQXytU-aQCbCRFt8i6UUsHnhyPsiZOli4Fu0qerhT3TjUuqbnE3eW4Q&oh=00_AfxXj0knYKXXHeKuigK_iy1ZG3JSvMjYzNz1TJC3R9ja2Q&oe=69CB29FB"
+    }
+  },
+  "website": "http://www.prasangapokharel.com.np/"
+}
+
+GET 1010438538822596?fields=id,name,about,description,category,category_list,fan_count,link,picture{url},website,location,contact_address,founded,mission,emails,phone,username
+{
+  "id": "1010438538822596",
+  "name": "RamanDev",
+  "about": "Tech and business content creator. Sharing insights on AI, startups, and digital innovation. Contact for web, app, and AI solution development. 🇳🇵",
+  "category": "Tech",
+  "category_list": [
+    {
+      "id": "1358894969206191",
+      "name": "Tech"
+    }
+  ],
+  "fan_count": 10325,
+  "link": "https://www.facebook.com/1010438538822596",
+  "picture": {
+    "data": {
+      "url": "https://scontent.fbir1-1.fna.fbcdn.net/v/t39.30808-1/649684090_936505816006922_3132409914211431335_n.jpg?stp=c50.0.300.300a_cp0_dst-jpg_s50x50_tt6&_nc_cat=100&ccb=1-7&_nc_sid=f907e8&_nc_ohc=TYqhcZgfAVUQ7kNvwFBafIj&_nc_oc=Adq7FnB5TV63QIVRQn6aT6XC58KFqGfhnYbkU2F9-fhEGKuAiaqNiOO_QGMJHRvNGdVrv-Dj3JeWdBEeaD9dLWA5&_nc_zt=24&_nc_ht=scontent.fbir1-1.fna&edm=AJdBtusEAAAA&_nc_gid=e548qJfIqJElVxRMI_mnmw&_nc_tpa=Q5bMBQHUW0TKPjn5lLGpHAIJx-G0R26AnyiKnfAaGqlQvAGLqBks5k-V3k1YneF0JtrLZo_rgbU1TP1yDQ&oh=00_AfyDFO_qxjn0HyC_cGjRmPxxMQHZ2tkF8N8NQzhbyZkebg&oe=69CB29FB"
+    }
+  },
+  "website": "http://www.prasangapokharel.com.np/",
+  "location": {
+    "street": "Inaruwa-1, Sunsari"
+  },
+  "emails": [
+    "prasangaramanpokharel@gmail.com"
+  ]
+}
+
+
+GET 1010438538822596/posts?fields=id,message,created_time,permalink_url,full_picture,reactions.summary(true),comments.summary(true),shares&limit=10
+{
+  "data": [
+    {
+      "id": "1010438538822596_122104434975119273",
+      "message": "Random rolls, ASCII visuals, and total calculation!",
+      "created_time": "2026-03-24T08:48:09+0000",
+      "permalink_url": "https://www.facebook.com/122104922079119273/posts/122104434975119273",
+      "full_picture": "https://scontent.fbir1-1.fna.fbcdn.net/v/t39.30808-6/656459457_122104434957119273_8640452828966525595_n.jpg?stp=dst-jpg_p720x720_tt6&_nc_cat=108&ccb=1-7&_nc_sid=13d280&_nc_ohc=v1sspqQ0M5sQ7kNvwGr7Xgj&_nc_oc=AdoX6ZVQ8qljQIiD0Q_EeVeDve8pXsePE8FhjzQTNrNZU0P5jYaC5nyNnSOxeimyBYCfg3thF1dKYDlUXy8L3bee&_nc_zt=23&_nc_ht=scontent.fbir1-1.fna&edm=AKIiGfEEAAAA&_nc_gid=ec42dtlKJG_MC-wpYdHcYg&_nc_tpa=Q5bMBQEUzv-i9TboW8D3CPBLgHYiY3rxSrqAhey0e9LeX5lFdev6ckn5m55C0vHLpwDlrMKHljKzbstteQ&oh=00_AfwWTKj8cL_998Eyivwtx3g53rmM1JN0glxEYtizSQ_svA&oe=69CB19AC",
+      "reactions": {
+        "data": [
+          {
+            "id": "26559994716975127",
+            "name": "Prasanga Raman Pokharel",
+            "type": "LIKE"
+          }
+        ],
+        "paging": {
+          "cursors": {
+            "before": "QVFIU2RJdFBqaXFBYnVSN3FWaGFuaXo1eThicGJEWkh0VHpKQ0dCVVJJcTlKdXpzMWtGTEJ1T2NhTjdhd1VyWktQMUdkQ2xWelBpbHEyTWM2RTVnNnFHaTln",
+            "after": "QVFIU2RJdFBqaXFBYnVSN3FWaGFuaXo1eThicGJEWkh0VHpKQ0dCVVJJcTlKdXpzMWtGTEJ1T2NhTjdhd1VyWktQMUdkQ2xWelBpbHEyTWM2RTVnNnFHaTln"
+          }
+        },
+        "summary": {
+          "total_count": 1,
+          "viewer_reaction": "NONE"
+        }
+      },
+      "comments": {
+        "data": [
+          {
+            "created_time": "2026-03-24T14:36:20+0000",
+            "from": {
+              "name": "Prasanga Raman Pokharel",
+              "id": "26559994716975127"
+            },
+            "message": "❤️",
+            "id": "122104434975119273_820371474444653"
+          }
+        ],
+        "paging": {
+          "cursors": {
+            "before": "MQZDZD",
+            "after": "MQZDZD"
+          }
+        },
+        "summary": {
+          "order": "ranked",
+          "total_count": 1,
+          "can_comment": true
+        }
+      }
+    },
+    {
+      "id": "1010438538822596_122104432317119273",
+      "message": "What is python? #python #coding",
+      "created_time": "2026-03-24T08:46:12+0000",
+      "permalink_url": "https://www.facebook.com/122104922079119273/posts/122104432317119273",
+      "full_picture": "https://scontent.fbir1-1.fna.fbcdn.net/v/t39.30808-6/655279222_122104432005119273_1377897415175352472_n.jpg?stp=dst-jpg_p720x720_tt6&_nc_cat=106&ccb=1-7&_nc_sid=13d280&_nc_ohc=2gbJbFVbzXUQ7kNvwFeeZ6i&_nc_oc=AdqSE_NhKvVcxWB2As4yrIqGFO-LKQRdNQt2Hja3yDDG4N87ls9uCTeSzQ5ZMX7VFTgc9YveuG9i6PRC8QXFuYrt&_nc_zt=23&_nc_ht=scontent.fbir1-1.fna&edm=AKIiGfEEAAAA&_nc_gid=ec42dtlKJG_MC-wpYdHcYg&_nc_tpa=Q5bMBQGFVm23lh8kkvKK4q2NhAJSeaNN9a2r0Uy6RY7sh9HuTRINvwhgD_hKL7GJT57MR_5VeMpZWhAeiA&oh=00_AfxsNw9Cn2raZu9alBGdfsNgU27hnT9kGf_VN0iYAsgXzQ&oe=69CB088F",
+      "reactions": {
+        "data": [
+        ],
+        "summary": {
+          "total_count": 0,
+          "viewer_reaction": "NONE"
+        }
+      },
+      "comments": {
+        "data": [
+        ],
+        "summary": {
+          "order": "chronological",
+          "total_count": 0,
+          "can_comment": true
+        }
+      }
+    },
+    {
+      "id": "1010438538822596_122104105527119273",
+      "message": "Streaming result is such a impressive , 
+New upgrade perform the outstanding benchmark
+
+hashtag#ai hashtag#aiml hashtag#vectordb # vectorsearch hashtag#python hashtag#nextjs",
+      "created_time": "2026-03-22T16:33:07+0000",
+      "permalink_url": "https://www.facebook.com/reel/2112697009586628/",
+      "full_picture": "https://scontent.fbir1-1.fna.fbcdn.net/v/t15.5256-10/657227796_1239644671624672_1441995706638778819_n.jpg?_nc_cat=101&ccb=1-7&_nc_sid=5fad0e&_nc_ohc=1gd02NxV3f4Q7kNvwF-x5rM&_nc_oc=AdoaUjhOKTKb-L0LQ3lncpI1xZx9tlRPfeCVlWvfzrKNypWVb075xuTE2CxMipluyMhRzCwO8F0PXACR6rVrpc3A&_nc_zt=23&_nc_ht=scontent.fbir1-1.fna&edm=AKIiGfEEAAAA&_nc_gid=ec42dtlKJG_MC-wpYdHcYg&_nc_tpa=Q5bMBQHFpGMl3jEqX_P4lnI2W7sbaFyWQLpOm_WFKr884DcLdhT5CTABuyyQomUITMtxfgIcmDWROyuDqQ&oh=00_AfyhTxefBe5-OTC_78pa3L8FOpnC-lBnuth9RzeQM6HN_Q&oe=69CB23CB",
+      "reactions": {
+        "data": [
+          {
+            "id": "26559994716975127",
+            "name": "Prasanga Raman Pokharel",
+            "type": "LIKE"
+          }
+        ],
+        "paging": {
+          "cursors": {
+            "before": "QVFIU1g4S2xRS3I5MHNGMlJ6VTFhMVFfNnBJV0cxTWl1dXI1b3ZAkd0p1U2R5Ykpza2FWOWJBd2FKSWs5SXU4ZAlpxenpHMkt1WFR3N3A5WnRWSjUtMHNSTmN3",
+            "after": "QVFIUy1fR2x2QVpJcWZA6MWpGNWZAwVVNwMWpadXZAUanVnak9rYUdhYWx1OTNBQTRMZAk16a21jTjZAienN3UE1SLTI3czNac2wwYTdaemZABcUNWQi1xTl9seGRR"
+          }
+        },
+        "summary": {
+          "total_count": 3,
+          "viewer_reaction": "NONE"
+        }
+      },
+      "comments": {
+        "data": [
+        ],
+        "summary": {
+          "order": "chronological",
+          "total_count": 0,
+          "can_comment": true
+        }
+      },
+      "shares": {
+        "count": 1
+      }
+    },
+    {
+      "id": "1010438538822596_122104101387119273",
+      "message": "🚀 Perai just shipped its fastest dashboard yet.
+
+We completely rewrote our streaming engine to deliver the smooth, responsive 
+experience you expect from modern AI interfaces. No lag. No duplicate requests. 
+
+Just clean, instant responses.
+
+What changed:
+✨ 60fps smooth streaming
+✨ Live code previews
+✨ Professional UI polish
+✨ Production-grade performance
+Experience the difference. Check out Perai today.
+
+#perai #AI #performance #innovation #TechNews #startup #ChatAI",
+      "created_time": "2026-03-22T16:25:46+0000",
+      "permalink_url": "https://www.facebook.com/122104922079119273/posts/122104101387119273",
+      "full_picture": "https://scontent.fbir1-1.fna.fbcdn.net/v/t15.5256-10/656365393_1518222036423994_8351930259118694527_n.jpg?_nc_cat=110&ccb=1-7&_nc_sid=5fad0e&_nc_ohc=1nK7gBa-vDsQ7kNvwGkCNwr&_nc_oc=AdoEOjK4UOvXvsa_HgBM2UTwzy8jcuCDW1T64_JkzTL5ACkos0n3xyF3CWaBj3zqJ7TpHdDbjrLwqkXIsr9C6uqn&_nc_zt=23&_nc_ht=scontent.fbir1-1.fna&edm=AKIiGfEEAAAA&_nc_gid=ec42dtlKJG_MC-wpYdHcYg&_nc_tpa=Q5bMBQG612P_qgL54PwvKvN3wbUYK4Y1JRw1mncC73aDZTW3ngDSM_51W4rlIuBQGASzkcY2JbGoDi1LCA&oh=00_Afyx3rQrZDeZ3VzRm46f6gxY9SC0yZ79ZIQt4DUf9dubtQ&oe=69CB1BD8",
+      "reactions": {
+        "data": [
+          {
+            "id": "26559994716975127",
+            "name": "Prasanga Raman Pokharel",
+            "type": "LIKE"
+          }
+        ],
+        "paging": {
+          "cursors": {
+            "before": "QVFIU3JjR3dLMmQwSk1jemZAhTDRHRVhuazV1Y0FCVUlubk1UZAzZAvdWJHbktJVHEzNGhkcG8zU2ctbUg4Nzdyd0l1YTZATQzYyZA1JQY055aExnQnFIeW9MSVVB",
+            "after": "QVFIU3JjR3dLMmQwSk1jemZAhTDRHRVhuazV1Y0FCVUlubk1UZAzZAvdWJHbktJVHEzNGhkcG8zU2ctbUg4Nzdyd0l1YTZATQzYyZA1JQY055aExnQnFIeW9MSVVB"
+          }
+        },
+        "summary": {
+          "total_count": 1,
+          "viewer_reaction": "NONE"
+        }
+      },
+      "comments": {
+        "data": [
+        ],
+        "summary": {
+          "order": "chronological",
+          "total_count": 0,
+          "can_comment": true
+        }
+      }
+    },
+    {
+      "id": "1010438538822596_122104063461119273",
+      "message": "Frustrated setting up Tailwind and Expo every single time? 😤
+
+One command. Entire React Native project scaffolded with 30+ production-ready components, NativeWind configured, TypeScript ready, and shadcn-inspired design out of the box.
+
+```
+npx prasanga-init MyNewApp
+```
+
+That's it. No config nightmares. No wasted hours. Just open your editor and start building.
+
+✅ 30+ UI Components
+✅ Fully Typed with TypeScript
+✅ NativeWind (Tailwind for React Native)
+✅ Expo-ready, zero config
+✅ MIT Open Source — free forever
+
+Ship your next mobile app faster than ever. 🚀
+
+🔗 Live site: https://prasangakit.smmv.shop/
+📦 GitHub: https://github.com/prasangapokharel/PrasangaKit
+
+#reactnative #expo #tailwindcss #nativewind #typescript #OpenSource #mobiledevelopment #uikit #PrasangaKit #reactnativedeveloper #usa #buildinpublic #appdev #frontenddeveloper #expogo",
+      "created_time": "2026-03-22T12:13:55+0000",
+      "permalink_url": "https://www.facebook.com/122104922079119273/posts/122104063461119273",
+      "full_picture": "https://scontent.fbir1-1.fna.fbcdn.net/v/t39.30808-6/654412614_122104062495119273_6832290106631985363_n.jpg?stp=dst-jpg_p720x720_tt6&_nc_cat=107&ccb=1-7&_nc_sid=13d280&_nc_ohc=rwsvuuonW-cQ7kNvwHgNdrt&_nc_oc=AdqU_A2i3nu8RsMTY2dQwXCbNUSJElVvB4nWrSNrZjeJ1vjCIN7-5FktprPFNFkafYzYEgp8LjBuHSORHzSM_XAm&_nc_zt=23&_nc_ht=scontent.fbir1-1.fna&edm=AKIiGfEEAAAA&_nc_gid=ec42dtlKJG_MC-wpYdHcYg&_nc_tpa=Q5bMBQGuWaHpU_ay-S-nma9WHsxJIvKiNTg6WGgY7lssxNDyWnsjT__2RUrNdPtuS2Ky70HhcMce9JpzrA&oh=00_AfyxG4lq6dtARSaN6IlHQcHtR2lWfnYRxqx6KcUnAAQJCw&oe=69CB124F",
+      "reactions": {
+        "data": [
+        ],
+        "summary": {
+          "total_count": 0,
+          "viewer_reaction": "NONE"
+        }
+      },
+      "comments": {
+        "data": [
+        ],
+        "summary": {
+          "order": "chronological",
+          "total_count": 0,
+          "can_comment": true
+        }
+      }
+    },
+    {
+      "id": "1010438538822596_122103869403119273",
+      "message": "Companies should not need a huge budget to build their own AI assistant.
+With this system, a company can train its own AI using simple CSV data such as product info, documents, FAQs, or internal knowledge.
+
+Upload the data → train the model → deploy an AI assistant that understands the company.
+
+Built with Next.js + FastAPI to make the workflow simple, scalable, and practical for real business use.
+
+AI that actually knows your company.
+
+#AI #LLM #ArtificialIntelligence #NextJS #FastAPI #AIAssistant #MachineLearning #TechInnovation #Startup #Automation #AIForBusiness",
+      "created_time": "2026-03-21T10:30:42+0000",
+      "permalink_url": "https://www.facebook.com/reel/2027208961548168/",
+      "full_picture": "https://scontent.fbir1-1.fna.fbcdn.net/v/t15.5256-10/654805928_2864104953921698_8602966181819120143_n.jpg?_nc_cat=107&ccb=1-7&_nc_sid=5fad0e&_nc_ohc=o6YbSaD6X3cQ7kNvwFQys3u&_nc_oc=AdryimxH_Agyq7QGQef16Wv_SWIC2Tfta-tB-V8d1hdbRBuZ3DhrvA6kJivTkjOUJrtprLcJ0gW9IdAfwIEns8fa&_nc_zt=23&_nc_ht=scontent.fbir1-1.fna&edm=AKIiGfEEAAAA&_nc_gid=ec42dtlKJG_MC-wpYdHcYg&_nc_tpa=Q5bMBQF6OaVAndKRauQFsr9rJed70sms0MKrr9ewOWjUAsyZ3Rr7MH4dUTRSIkVD_wlOipKXmpsKQtW7Qw&oh=00_AfwuGCSQfLFF-cNSzk0evtmOzShxOniRSdBsOebkIEas3w&oe=69CB26B8",
+      "reactions": {
+        "data": [
+        ],
+        "paging": {
+          "cursors": {
+            "before": "QVFIUzFDVzNNUGxNTENDN2RBeEpfbXVJcURhQXpUaGQwazVrQXJpQ2dXdDY0UThkSkdGbUtRSG9NTmhJUkI5YVI4Yk9pM0NHRDVXbGQ4RTMxMTc0TXZARYjNB",
+            "after": "QVFIUzFDVzNNUGxNTENDN2RBeEpfbXVJcURhQXpUaGQwazVrQXJpQ2dXdDY0UThkSkdGbUtRSG9NTmhJUkI5YVI4Yk9pM0NHRDVXbGQ4RTMxMTc0TXZARYjNB"
+          }
+        },
+        "summary": {
+          "total_count": 1,
+          "viewer_reaction": "NONE"
+        }
+      },
+      "comments": {
+        "data": [
+        ],
+        "summary": {
+          "order": "chronological",
+          "total_count": 0,
+          "can_comment": true
+        }
+      }
+    },
+    {
+      "id": "1010438538822596_122103840441119273",
+      "message": "Perai- Your company assistant 
+
+Company Creation Features
+
+-Create a staff , receptionist, product assistant ✅
+-Integration anywhere in website app using a api key and {model name}✅
+-Each company have each {model}✅
+-Fine tune easily ✅
+
+This feature will save the companies cost by more than 60%.
+
+#ai #Python #LatestNews #tech",
+      "created_time": "2026-03-21T07:57:56+0000",
+      "permalink_url": "https://www.facebook.com/122104922079119273/posts/122103840441119273",
+      "full_picture": "https://scontent.fbir1-1.fna.fbcdn.net/v/t39.30808-6/655905687_122103840633119273_3408045501176365986_n.jpg?_nc_cat=111&ccb=1-7&_nc_sid=7b2446&_nc_ohc=ednCyOY7hRIQ7kNvwEQgG6r&_nc_oc=Ado5vxva462TXleLVn0xxXREuGo99BbslPBK646u_x2USidu0d0kwFBm7PVzRpCm_cPHFuDVoNcJA7o77RYVVZq-&_nc_zt=23&_nc_ht=scontent.fbir1-1.fna&edm=AKIiGfEEAAAA&_nc_gid=ec42dtlKJG_MC-wpYdHcYg&_nc_tpa=Q5bMBQFlata9dhS96JHfUZh9h6TaQg_POBga6E9wnzIzilMFzuEL7W8Kuwxy3S2dfF7OqnS-my_VtoinJg&oh=00_Afx4fOryY6PQ1DdYBTC7TcpfNjrVN9QeZZLKXXhhDIW_gw&oe=69CB2DCD",
+      "reactions": {
+        "data": [
+        ],
+        "summary": {
+          "total_count": 0,
+          "viewer_reaction": "NONE"
+        }
+      },
+      "comments": {
+        "data": [
+        ],
+        "summary": {
+          "order": "chronological",
+          "total_count": 0,
+          "can_comment": true
+        }
+      }
+    },
+    {
+      "id": "1010438538822596_122103838653119273",
+      "message": "Happy Eid to all friends ❤️",
+      "created_time": "2026-03-21T07:49:58+0000",
+      "permalink_url": "https://www.facebook.com/122104922079119273/posts/122103838653119273",
+      "full_picture": "https://scontent.fbir1-1.fna.fbcdn.net/v/t39.30808-6/656627665_122103838515119273_1050636670502085715_n.jpg?stp=dst-jpg_p720x720_tt6&_nc_cat=108&ccb=1-7&_nc_sid=7b2446&_nc_ohc=BGiaJsPVjuMQ7kNvwF79slG&_nc_oc=AdrqxoRmbCLr1h0Vup_UIL6PRVd4I7ji2HUFC0HHipKuTTTVAEq7D0W_IvI4dby8FWjjbOitgUvHWCnuPuoeO-G3&_nc_zt=23&_nc_ht=scontent.fbir1-1.fna&edm=AKIiGfEEAAAA&_nc_gid=ec42dtlKJG_MC-wpYdHcYg&_nc_tpa=Q5bMBQHQK5UwWJnnSX63xjC53l201sSCiG-lPdZH5y1x3IHPv9a81RXc24jZtOhH1ffqVcjKBU8qkXdNAw&oh=00_Afy4NaY9K771UqcbxzW22HE25zk5zpfVHtkWSi_SDf8vRg&oe=69CAFB64",
+      "reactions": {
+        "data": [
+        ],
+        "summary": {
+          "total_count": 0,
+          "viewer_reaction": "NONE"
+        }
+      },
+      "comments": {
+        "data": [
+        ],
+        "summary": {
+          "order": "chronological",
+          "total_count": 0,
+          "can_comment": true
+        }
+      }
+    },
+    {
+      "id": "1010438538822596_122103687219119273",
+      "message": "Introducing ReactNative prasanga-ui  — a clean, simple UI component library to speed up your frontend workflow ⚡
+
+No heavy setup. No confusion. Just plug and build.
+
+👉 Try it now:
+https://www.npmjs.com/package/prasanga-ui
+
+Quick start:
+npx prasanga-init MyApp
+
+Perfect for React developers who want fast, modern UI without wasting time.
+
+Would love your feedback and support ❤️
+Let’s build better UIs together!
+
+#reactjs #webdevelopment #frontend #javascript #opensource #nepalidev",
+      "created_time": "2026-03-20T11:16:19+0000",
+      "permalink_url": "https://www.facebook.com/122104922079119273/posts/122103687219119273",
+      "full_picture": "https://scontent.fbir1-1.fna.fbcdn.net/v/t39.30808-6/655521765_122103687111119273_2483406264412394004_n.jpg?stp=dst-jpg_p720x720_tt6&_nc_cat=110&ccb=1-7&_nc_sid=7b2446&_nc_ohc=9cDHouqA9pcQ7kNvwEM66BF&_nc_oc=AdpPZ9tircXcT62q9PRlD_vkMh1MHJiZZXRjDBUWU0cgwwibNZMP3U9y7q1IUfd6cA4nG4g5kTbx7X0ZSyvBxyZ4&_nc_zt=23&_nc_ht=scontent.fbir1-1.fna&edm=AKIiGfEEAAAA&_nc_gid=ec42dtlKJG_MC-wpYdHcYg&_nc_tpa=Q5bMBQGDMMKsrtBisv8BYTo7cAZ3M6wA9B8taqtY4SluzSR3XM23VwUEOFFMagYw85eXH-wm4qdAp_MiKA&oh=00_AfzVcdde4SBE5AAcNKcKqcCOYy4VZrjo7rzjyC7w4MdvkA&oe=69CAFC31",
+      "reactions": {
+        "data": [
+          {
+            "id": "26559994716975127",
+            "name": "Prasanga Raman Pokharel",
+            "type": "LIKE"
+          }
+        ],
+        "paging": {
+          "cursors": {
+            "before": "QVFIUzZAzdnVfN2Qzcl9NN0Fab1h2bHhXcWYwbU4yU2NyeGdYOGdzd0lrdG12bHNKMHlyalVZAMXpoSHhTNWFIYktxN3NlYlhPTE9IYWVZAT2JQc0RIeVlIcDNn",
+            "after": "QVFIU0J4WkRINEl2WFBGcW4xSGNxcXo1WENyLW81UGV3VHpFd3NsXy15Vy1jOENJQnA0a2dWMW5TQkVrTHBjRjExcGtManV5ZA0Q4TmdOMl9QUVd4b18yUFhR"
+          }
+        },
+        "summary": {
+          "total_count": 2,
+          "viewer_reaction": "LIKE"
+        }
+      },
+      "comments": {
+        "data": [
+          {
+            "created_time": "2026-03-21T07:50:20+0000",
+            "from": {
+              "name": "RamanDev",
+              "id": "1010438538822596"
+            },
+            "message": "@everyone",
+            "id": "122103687219119273_1259937382244515"
+          }
+        ],
+        "paging": {
+          "cursors": {
+            "before": "MQZDZD",
+            "after": "MQZDZD"
+          }
+        },
+        "summary": {
+          "order": "ranked",
+          "total_count": 1,
+          "can_comment": true
+        }
+      },
+      "shares": {
+        "count": 6
+      }
+    },
+    {
+      "id": "1010438538822596_122097155325119273",
+      "message": "Tired of manually copying tables out of PDFs?
+
+Here's how to extract them automatically with Python in under 10 lines of code.
+Using Camelot — a free, open-source library — you can pull any table from a PDF
+and export it straight to CSV or Excel. No paid software. No copy-paste.
+
+Works great for:
+→ Bank & financial reports
+→ Research papers
+→ Government data
+→ Invoices and supplier docs
+
+Full code: https://drive.google.com/drive/folders/1--UIOpRmkbLyC8SGBAoozs282DJ8GSyy?usp=sha
+Camelot repo: https://github.com/camelot-dev/camelot
+
+Watch the full walkthrough and drop a comment if you found this useful!
+
+#Python #Automation #PDFExtraction #Programming #DataScience #OpenSource",
+      "created_time": "2026-03-10T16:19:59+0000",
+      "permalink_url": "https://www.facebook.com/reel/1574076193648297/",
+      "full_picture": "https://scontent.fbir1-1.fna.fbcdn.net/v/t15.5256-10/649557578_2118737345571039_7961480552562703562_n.jpg?_nc_cat=101&ccb=1-7&_nc_sid=5fad0e&_nc_ohc=2QXg2NAzfE4Q7kNvwGu3E3I&_nc_oc=AdpaD8odSHrEr767z2PkhajSFwCjplfOes9qUwhjtzKC5cTCYPaiI0MRy-Mq-vFdw23f_vUYQjSWNaK4vPJcNIe_&_nc_zt=23&_nc_ht=scontent.fbir1-1.fna&edm=AKIiGfEEAAAA&_nc_gid=ec42dtlKJG_MC-wpYdHcYg&_nc_tpa=Q5bMBQHUVyjHjUbT0hURtBX-wBYFg0vuCKu5OxjTePiVupsrEMRDPXBt167UkSTiIcFprw1iAG85i3uJew&oh=00_Afyvqv5TohEtSpNGPJZaHPHgMCD2bteFzkQ6shDAsHBm-A&oe=69CB0599",
+      "reactions": {
+        "data": [
+        ],
+        "paging": {
+          "cursors": {
+            "before": "QVFIU1RNa3lBcmlCSFJXWFFrYjZAPb3M0dVF1ZAktybGxOSnN6QzdwZAnpuaktSM3AzMnU2NFFOWENzRzQ3bXhTOWZApOWVMUGNXcVZAUWDZACdjE5VTRhd0ROb0N3",
+            "after": "QVFIU2lXaktwb3ZAhc0RBZAFNJRkZARUk1jTGNzMDQzbVFsR2txMzlyeUgzRGRNeEJrNm9sSzVPb0o1dHF6ODJMLUEzWE5Udm01Nlo2WElMcGdid3Q0RWhvSmNn"
+          },
+          "next": "https://graph.facebook.com/v25.0/1010438538822596_122097155325119273/reactions?access_token=EAAQzjwlZAUscBRPwkT0S4GE97mIrkwUlKIA6hVZCvYGzywvpZAAuDSQawSgrwCkdwRtRx9RRBwODG6cyead3XOzRBdcZCZCEfeAowmHWCyKtyNHXtIT2LuDF14yxLTu4ZBKVVjZCgYRQvgB92rwXMsZBZBacyynKuZBLRqzt254y7GiOjtYGc4nAntgi5quCGLkSbiHukCKM8h4LBaIUA8GH2JEzBRads7lzUnq04LVBZBdCVUZD&pretty=0&summary=true&limit=25&after=QVFIU2lXaktwb3ZAhc0RBZAFNJRkZARUk1jTGNzMDQzbVFsR2txMzlyeUgzRGRNeEJrNm9sSzVPb0o1dHF6ODJMLUEzWE5Udm01Nlo2WElMcGdid3Q0RWhvSmNn"
+        },
+        "summary": {
+          "total_count": 2375,
+          "viewer_reaction": "LIKE"
+        }
+      },
+      "comments": {
+        "data": [
+        ],
+        "summary": {
+          "order": "chronological",
+          "total_count": 0,
+          "can_comment": true
+        }
+      }
+    }
+  ],
+  "paging": {
+    "cursors": {
+      "before": "QVFIUy1aaEJVODg4TlIwZA2xnSnM5NTdneHo0bktnb2FyTG1QTGVpeW4wajh3cHV3YVRtQUp0aE0tOHJUQ3VYek8wSmNWcnlaSEVCc0lLQjlKNG5wSWxpbHViQ2NBSnByY1BUSzlCRU9yTmZA5R2xIeEVRa0YzVTc2Sy1iUE4tRVNkdklZAdVh2ZAUxhLXRxTkk4dVlaVHo2Vmt5QmtkcXVlZA25NX0JqQkZAzZA0lIQ05iV0d2UWtQd2Jpelp4S1JMYUUtUE1ZAczRXMkdvRW9kbl9Oc1FLQ2tyUXd2X2RvZA28ySEJqWlp0OHpmNnJyX3M0VVpFYTBuOHA0bnZAfc0dydmtFSjY2SVZAhWTAyUVVNMjViZA0xmdlNFbU5CemFGOVhMXzA3cmZAzcUZA5YTBWRjhtaE5QV1B5c0VZANVNialNGTE5hWXBUTzlTQWRFOEQtUThGbXdCdFJybGQ4c2tpUE9rN0h5YnlCODFYd3YwZAjIyVHdYd0VRTDlFUWFaNkV1TFZA6N0ZADUnRMYWVDUlMzYnNUYnprMTlKdkM4OXhkN29DRDdpZAzNLd1dVU0VzVG12d1RaZAmZA2V0JWZADN4T0lZANDlNVXBnVTg5by1mdHVjRmx4eERQaG9ZAdHU0R216YVpR",
+      "after": "QVFIUzZAyWUFWS0Q2NUl0MVd0eVhSOGtyTVhKeWFFaHBzYkxEYVAyOHlrLTNueFYxcldqS0xoVG54N2t5SkJLQVlQMGZAxTUppWVdhaldrZAkpncll3SDV2VzdqcVRldnVrdFFaX3dJZA19mYjFPWU84dVBHVHp4ZAkdDUFJVZAHM4U2VWT0E4TlpLS2cxZAjZA3MFhZANlIxTnpWTG9YNmRyeDVRZA0ZAGYUVjLThON210R1dQOXg0LXA0QlJabWVJRUJYSHJXem5rYkRId0dFWklNZAUF6Tk1RYVZANNmV4VnBNWDNDXy03VDhuNGQwTjNLQUtWM0hUcEV1QkdwaEhlUGxySnhWOF9XZAm9ZAOVp4SjVQeGJSYTNHWTFZAQ2tJUWF3SXNZAeklkcWJOelRlY1RvdVowRDk2X1pHX1FMQU4xdUJ6YTV0UVppbHM4V3J6cGdHWDNPcmhDT1prS3JPYzNXdzRqSFRUODA0akRqMlA4UG13YmxUeHpKN3NXOTVBV2I0VmxiVjdsTUE5TFV6UnZApOE9JaFlTNDZAMc2FjcGViR2ViOXRyaWdjQ3VwUERqc1pDX2MxSWVIelBIRWtXV0F4NWhERGxfZAWVfalpXUDFrUjdCV1Rhd2ZA3QXlDV3F6MXV3"
+    },
+    "next": "https://graph.facebook.com/v25.0/1010438538822596/posts?access_token=EAAQzjwlZAUscBRPwkT0S4GE97mIrkwUlKIA6hVZCvYGzywvpZAAuDSQawSgrwCkdwRtRx9RRBwODG6cyead3XOzRBdcZCZCEfeAowmHWCyKtyNHXtIT2LuDF14yxLTu4ZBKVVjZCgYRQvgB92rwXMsZBZBacyynKuZBLRqzt254y7GiOjtYGc4nAntgi5quCGLkSbiHukCKM8h4LBaIUA8GH2JEzBRads7lzUnq04LVBZBdCVUZD&fields=id%2Cmessage%2Ccreated_time%2Cpermalink_url%2Cfull_picture%2Creactions.summary(true)%2Ccomments.summary(true)%2Cshares&limit=10&pretty=0&after=QVFIUzZAyWUFWS0Q2NUl0MVd0eVhSOGtyTVhKeWFFaHBzYkxEYVAyOHlrLTNueFYxcldqS0xoVG54N2t5SkJLQVlQMGZAxTUppWVdhaldrZAkpncll3SDV2VzdqcVRldnVrdFFaX3dJZA19mYjFPWU84dVBHVHp4ZAkdDUFJVZAHM4U2VWT0E4TlpLS2cxZAjZA3MFhZANlIxTnpWTG9YNmRyeDVRZA0ZAGYUVjLThON210R1dQOXg0LXA0QlJabWVJRUJYSHJXem5rYkRId0dFWklNZAUF6Tk1RYVZANNmV4VnBNWDNDXy03VDhuNGQwTjNLQUtWM0hUcEV1QkdwaEhlUGxySnhWOF9XZAm9ZAOVp4SjVQeGJSYTNHWTFZAQ2tJUWF3SXNZAeklkcWJOelRlY1RvdVowRDk2X1pHX1FMQU4xdUJ6YTV0UVppbHM4V3J6cGdHWDNPcmhDT1prS3JPYzNXdzRqSFRUODA0akRqMlA4UG13YmxUeHpKN3NXOTVBV2I0VmxiVjdsTUE5TFV6UnZApOE9JaFlTNDZAMc2FjcGViR2ViOXRyaWdjQ3VwUERqc1pDX2MxSWVIelBIRWtXV0F4NWhERGxfZAWVfalpXUDFrUjdCV1Rhd2ZA3QXlDV3F6MXV3"
+  }
+}
+
+GET 1010438538822596_122097155325119273/insights?metric=post_media_view,post_total_media_view_unique
+{
+  "data": [
+    {
+      "name": "post_media_view",
+      "period": "lifetime",
+      "values": [
+        {
+          "value": 12417
+        }
+      ],
+      "title": null,
+      "description": "The number of times your Page's post entered a person's screen. Posts include statuses, photos, links, videos and more.",
+      "id": "1010438538822596_122097155325119273/insights/post_media_view/lifetime"
+    },
+    {
+      "name": "post_total_media_view_unique",
+      "period": "lifetime",
+      "values": [
+        {
+          "value": 112
+        }
+      ],
+      "title": null,
+      "description": "The number of total unique media viewers for FB post",
+      "id": "1010438538822596_122097155325119273/insights/post_total_media_view_unique/lifetime"
+    },
+    {
+      "name": "post_total_media_view_unique",
+      "period": "day",
+      "values": [
+        {
+          "value": 0,
+          "end_time": "2026-03-23T07:00:00+0000"
+        },
+        {
+          "value": 0,
+          "end_time": "2026-03-24T07:00:00+0000"
+        }
+      ],
+      "title": null,
+      "description": "The number of total unique media viewers for FB post",
+      "id": "1010438538822596_122097155325119273/insights/post_total_media_view_unique/day"
+    }
+  ],
+  "paging": {
+    "previous": "https://graph.facebook.com/v25.0/1010438538822596_122097155325119273/insights?access_token=EAAQzjwlZAUscBRPwkT0S4GE97mIrkwUlKIA6hVZCvYGzywvpZAAuDSQawSgrwCkdwRtRx9RRBwODG6cyead3XOzRBdcZCZCEfeAowmHWCyKtyNHXtIT2LuDF14yxLTu4ZBKVVjZCgYRQvgB92rwXMsZBZBacyynKuZBLRqzt254y7GiOjtYGc4nAntgi5quCGLkSbiHukCKM8h4LBaIUA8GH2JEzBRads7lzUnq04LVBZBdCVUZD&pretty=0&metric=post_media_view%2Cpost_total_media_view_unique&since=1773990000&until=1774162800",
+    "next": "https://graph.facebook.com/v25.0/1010438538822596_122097155325119273/insights?access_token=EAAQzjwlZAUscBRPwkT0S4GE97mIrkwUlKIA6hVZCvYGzywvpZAAuDSQawSgrwCkdwRtRx9RRBwODG6cyead3XOzRBdcZCZCEfeAowmHWCyKtyNHXtIT2LuDF14yxLTu4ZBKVVjZCgYRQvgB92rwXMsZBZBacyynKuZBLRqzt254y7GiOjtYGc4nAntgi5quCGLkSbiHukCKM8h4LBaIUA8GH2JEzBRads7lzUnq04LVBZBdCVUZD&pretty=0&metric=post_media_view%2Cpost_total_media_view_unique&since=1774335600&until=1774508400"
+  }
+}
+Response received in 473 ms
+
+GET 1010438538822596/insights?metric=page_follows&period=day
+{
+  "data": [
+    {
+      "name": "page_follows",
+      "period": "day",
+      "values": [
+        {
+          "value": 10364,
+          "end_time": "2026-03-24T07:00:00+0000"
+        },
+        {
+          "value": 10340,
+          "end_time": "2026-03-25T07:00:00+0000"
+        }
+      ],
+      "title": "Lifetime Total Follows",
+      "description": "Lifetime: The number of followers of your Facebook Page or profile. This is calculated as the number of follows minus the number of unfollows over the lifetime of your Facebook Page or profile. ",
+      "id": "1010438538822596/insights/page_follows/day"
+    }
+  ],
+  "paging": {
+    "previous": "https://graph.facebook.com/v25.0/1010438538822596/insights?access_token=EAAQzjwlZAUscBRPwkT0S4GE97mIrkwUlKIA6hVZCvYGzywvpZAAuDSQawSgrwCkdwRtRx9RRBwODG6cyead3XOzRBdcZCZCEfeAowmHWCyKtyNHXtIT2LuDF14yxLTu4ZBKVVjZCgYRQvgB92rwXMsZBZBacyynKuZBLRqzt254y7GiOjtYGc4nAntgi5quCGLkSbiHukCKM8h4LBaIUA8GH2JEzBRads7lzUnq04LVBZBdCVUZD&pretty=0&metric=page_follows&period=day&since=1774076400&until=1774249200",
+    "next": "https://graph.facebook.com/v25.0/1010438538822596/insights?access_token=EAAQzjwlZAUscBRPwkT0S4GE97mIrkwUlKIA6hVZCvYGzywvpZAAuDSQawSgrwCkdwRtRx9RRBwODG6cyead3XOzRBdcZCZCEfeAowmHWCyKtyNHXtIT2LuDF14yxLTu4ZBKVVjZCgYRQvgB92rwXMsZBZBacyynKuZBLRqzt254y7GiOjtYGc4nAntgi5quCGLkSbiHukCKM8h4LBaIUA8GH2JEzBRads7lzUnq04LVBZBdCVUZD&pretty=0&metric=page_follows&period=day&since=1774422000&until=1774594800"
+  }
+}
+
+
+GET 1010438538822596/insights?metric=page_media_view,page_total_media_view_unique,page_follows&period=day&since=2026-02-24&until=2026-03-26
+
+
+GET 1010438538822596/photos?fields=id,created_time,link,picture,name&limit=10
+{
+  "data": [
+    {
+      "id": "122097098757119273",
+      "created_time": "2026-03-10T14:39:16+0000",
+      "link": "https://www.facebook.com/photo.php?fbid=122097098757119273&set=a.122097095745119273&type=3",
+      "picture": "https://scontent.fbir1-1.fna.fbcdn.net/v/t39.30808-6/649684090_936505816006922_3132409914211431335_n.jpg?stp=dst-jpg_s130x130_tt6&_nc_cat=100&ccb=1-7&_nc_sid=ec15a3&_nc_ohc=TYqhcZgfAVUQ7kNvwFBafIj&_nc_oc=Adq7FnB5TV63QIVRQn6aT6XC58KFqGfhnYbkU2F9-fhEGKuAiaqNiOO_QGMJHRvNGdVrv-Dj3JeWdBEeaD9dLWA5&_nc_zt=23&_nc_ht=scontent.fbir1-1.fna&edm=AId9v20EAAAA&_nc_gid=qv6ELbU6e9ELnPaigGVhYg&_nc_tpa=Q5bMBQFULOhDDbezWgnEzpOJ6MkPPawdO0iLhOqIG_UKTK1z81sXDDoW3xKAPOwquOg8DFAJBvq6hWqxcg&oh=00_Afz1-DQMH421JJNUStGn74fYzd7dh6gt0pVy-CylS6Px9g&oe=69CAFD7D"
+    },
+    {
+      "id": "122097095685119273",
+      "created_time": "2026-03-10T14:35:02+0000",
+      "link": "https://www.facebook.com/photo.php?fbid=122097095685119273&set=a.122097095745119273&type=3",
+      "picture": "https://scontent.fbir1-1.fna.fbcdn.net/v/t39.30808-6/650894627_122097095691119273_2752888204550150207_n.png?stp=dst-png_s130x130&_nc_cat=103&ccb=1-7&_nc_sid=ec15a3&_nc_ohc=Z2CXVXCGHqsQ7kNvwGT3dQ_&_nc_oc=Adpknum1TVZi9IvYPRWylGcCic6Sdo6Ft-UBw9F0vUULY2t-B7Pp_4xyS3h3Xq72jlk-0qYyPViaV8QgBj8S_f4S&_nc_zt=23&_nc_ht=scontent.fbir1-1.fna&edm=AId9v20EAAAA&_nc_gid=qv6ELbU6e9ELnPaigGVhYg&_nc_tpa=Q5bMBQHPGZkaEbiFBwZ6q8vtOIr4V5KaOroaAb_2xAaFhyrn4kTfSyyRTzPbmGNs6qRqfEcMQTaxVA7ocg&oh=00_Afx7FOqKeqE6ixRjWmgrLncLlA02XGW1oskotUKM1vTmHg&oe=69CB1E3C"
+    }
+  ],
+  "paging": {
+    "cursors": {
+      "before": "QVFIU3FfYU5IQzhWRloxX19SYmtEQ3o1MFNuZA3VFMWFwZA0NINVRqRkNpeGdtemNoWUVTN3JlNGRocllxT2xKOS04WVNab01OZAzJuWm9ENjFWT1dRY2d3VTln",
+      "after": "QVFIU1FuSGtENjQwdHdIeWxpZAmtVVnJ0cndXYnlKNVVGR3pUazd2UHdyWUZAqYWJqbFV0alpPUC16VE9TaHZAXZA2s4VjJrTEdzX0RFRVA1bXg5ZAEVlTXlUbUlR"
+    }
+  }
+}
+
+GET 1010438538822596/videos?fields=id,title,description,created_time,length,views,permalink_url&limit=10
+{
+  "data": [
+    {
+      "id": "2112697009586628",
+      "description": "Streaming result is such a impressive , 
+New upgrade perform the outstanding benchmark
+
+hashtag#ai hashtag#aiml hashtag#vectordb # vectorsearch hashtag#python hashtag#nextjs",
+      "created_time": "2026-03-22T16:32:22+0000",
+      "length": 69.256,
+      "views": 223,
+      "permalink_url": "/reel/2112697009586628/"
+    },
+    {
+      "id": "3163746193797092",
+      "created_time": "2026-03-22T16:24:05+0000",
+      "length": 34.311,
+      "views": 35,
+      "permalink_url": "/reel/3163746193797092/"
+    },
+    {
+      "id": "2027208961548168",
+      "title": "Perai",
+      "description": "Companies should not need a huge budget to build their own AI assistant.
+With this system, a company can train its own AI using simple CSV data such as product info, documents, FAQs, or internal knowledge.
+
+Upload the data → train the model → deploy an AI assistant that understands the company.
+
+Built with Next.js + FastAPI to make the workflow simple, scalable, and practical for real business use.
+
+AI that actually knows your company.
+
+#AI #LLM #ArtificialIntelligence #NextJS #FastAPI #AIAssistant #MachineLearning #TechInnovation #Startup #Automation #AIForBusiness",
+      "created_time": "2026-03-21T10:29:00+0000",
+      "length": 197.766,
+      "views": 30,
+      "permalink_url": "/reel/2027208961548168/"
+    },
+    {
+      "id": "1574076193648297",
+      "description": "Tired of manually copying tables out of PDFs?
+
+Here's how to extract them automatically with Python in under 10 lines of code.
+Using Camelot — a free, open-source library — you can pull any table from a PDF
+and export it straight to CSV or Excel. No paid software. No copy-paste.
+
+Works great for:
+→ Bank & financial reports
+→ Research papers
+→ Government data
+→ Invoices and supplier docs
+
+Full code: https://drive.google.com/drive/folders/1--UIOpRmkbLyC8SGBAoozs282DJ8GSyy?usp=sha
+Camelot repo: https://github.com/camelot-dev/camelot
+
+Watch the full walkthrough and drop a comment if you found this useful!
+
+#Python #Automation #PDFExtraction #Programming #DataScience #OpenSource",
+      "created_time": "2026-03-10T16:18:18+0000",
+      "length": 194.538,
+      "views": 12417,
+      "permalink_url": "/reel/1574076193648297/"
+    },
+    {
+      "id": "1911110009611716",
+      "description": "Go LIVE in 3 Minutes! 🚀 Learn how to host your local projects effortlessly. Watch the tutorial now! 💻🔥 #HostLocalProject #DevTips #LocaltoNet",
+      "created_time": "2026-03-10T16:08:36+0000",
+      "length": 181.833,
+      "views": 346058,
+      "permalink_url": "/reel/1911110009611716/"
+    }
+  ],
+  "paging": {
+    "cursors": {
+      "before": "QVFIU0RCXy1DZA3g1VlpKalpLOXdHZA2JHMl91cHpxLWtSOFk5ZAk5sTDcxX0xWQV9kdV9lUDRqRDlCRVkzNjNOeDhWNG5UOFJyOXN6V0dIc0xSQW04bnhWVVNn",
+      "after": "QVFIUzVteUNtZAHM5by03U2ZAzS1RrRF9MWkpqYVU3OFctSlA0ek5EcG83bUxmZATB1WlVoemhIeXNSUnN1dGhGcVMyb3RDRnhyaE0wTGsxVDJseV9sVFBEbk1B"
+    }
+  }
+}
+
+GET 1010438538822596/feed?fields=id,message,created_time,permalink_url,reactions.summary(true),comments.summary(true),shares&limit=10
+
+{
+  "data": [
+    {
+      "id": "1010438538822596_122104434975119273",
+      "message": "Random rolls, ASCII visuals, and total calculation!",
+      "created_time": "2026-03-24T08:48:09+0000",
+      "permalink_url": "https://www.facebook.com/122104922079119273/posts/122104434975119273",
+      "reactions": {
+        "data": [
+          {
+            "id": "26559994716975127",
+            "name": "Prasanga Raman Pokharel",
+            "type": "LIKE"
+          }
+        ],
+        "paging": {
+          "cursors": {
+            "before": "QVFIU2RJdFBqaXFBYnVSN3FWaGFuaXo1eThicGJEWkh0VHpKQ0dCVVJJcTlKdXpzMWtGTEJ1T2NhTjdhd1VyWktQMUdkQ2xWelBpbHEyTWM2RTVnNnFHaTln",
+            "after": "QVFIU2RJdFBqaXFBYnVSN3FWaGFuaXo1eThicGJEWkh0VHpKQ0dCVVJJcTlKdXpzMWtGTEJ1T2NhTjdhd1VyWktQMUdkQ2xWelBpbHEyTWM2RTVnNnFHaTln"
+          }
+        },
+        "summary": {
+          "total_count": 1,
+          "viewer_reaction": "NONE"
+        }
+      },
+      "comments": {
+        "data": [
+          {
+            "created_time": "2026-03-24T14:36:20+0000",
+            "from": {
+              "name": "Prasanga Raman Pokharel",
+              "id": "26559994716975127"
+            },
+            "message": "❤️",
+            "id": "122104434975119273_820371474444653"
+          }
+        ],
+        "paging": {
+          "cursors": {
+            "before": "MQZDZD",
+            "after": "MQZDZD"
+          }
+        },
+        "summary": {
+          "order": "ranked",
+          "total_count": 1,
+          "can_comment": true
+        }
+      }
+    }
+  ],
+  "paging": {
+    "cursors": {
+      "before": "QVFIU2ltcF9aUDE0MGh5NGhDdlQ2R3J6MFhkNzhJd2RJRXZAReGxScjFmZAW5qVW10T1ZAYVnNDTGpKQnBIeVFIQUp2b056XzRGcTNLVHNvQTlQTVE1cWxoNUdsSkp1VG5fR0MydFk0aC1BQmdkVHpiSmtsb0dqYXU5ZAXA5ZAk9MMFBXYk9tcFJIal9ETE84Tmphbnl2dkVYUGJwOUo0VnJsUC1RRF96aDl2a1F3X05sZAklKa3FlTHlhRE93YTZAfZADZANQzRMQVhHZA0hJdDZAOODd5OEg2QlQtbUdBR0N5SnpHbVNwaVY5ZAjJUcU11UERwb294RWZA0aG5LWmFxMVVYYmN3QTZAYUTJ3cG0yN09kcWd6cng2RWppcUxGZAzB0NFhYRFA1M0ppZAW9lbnJFS2xialJVdjVoUXA3N1d3aDhJWnloT1V0c24wcEFTYjRiMGR4czNnOWFoaWRHUDZADeWlob2NLZAC1GWkNUWUFDMWNhc2pzbGU2REdKcm4ycTdHaEJiUmdUWkx1VU50ei1iamgzaktMZAU0yV294Mm5ab3dhX080bk9EbDhjazZAIaW0yYlAtTkJkS2ZApOWVKU0JUQjlGbG5vUUN5RXBMUkpMUmY5eFBQSWRDUFBudnVOY2JaY2J5YWFPNlhWQjZABaTZAKeTR6UGxlRDBDRURrNWFtM3EzQndYZA1FCSHFXTk1vSDRuY2R5b3h1WDZAaQjBKelk0UQZDZD",
+      "after": "QVFIU044dEhSdWREdHByOHc4RGZAoRG5VOTdtYjllMEw4d3JaZATJxOC1hLXEyUFFHS3RxSVRvdEdmMU0xRHlHZAnhETDFYbzY2NDlGT3JvUi03Vlo2YXdjcnY1M3BlbkFmdkFuU0ZAkMVAzT1pHYlVrTnJLUTJEVXZADZA0lzWVFxNXNPS3NWYU1mZAFZARLUg5LTdIT1JYY3h6M0MtTUN4MHVIejhPLWs5R1RpLXpNRjVwZAV9qQTQ0dWxmei1GNUlrSVlXNHNXMkNxYnE1ZADUzREZAsY1IwRWxTWjhyblpVMVRmOEVwcE1NSVV2N3hUVnE1d3Q1VklJWVRNNXM2M2tQdTNXcVR6RUNkWmdyU1VZAWEhSZAXdHM0hmQm5MaW9LcTdRSVhMYUlwRzdWVVVxdUZA4bjRhRkt3dHcxaTFXeHFPV0lTMmU5aExOZAGttZAnBiUHF5cU1IVVhZAZAkFsZAFYyY1BwMzlIRHdFN1JyNVBtaWpESktkYWdoTmZAaQnZA3WTM2ZAWk2T1YwODZAHMUozUHRCcUNPYTREM2VGRUpnNm4ySWNDR2txdXR5UlZAaYnpST3hnNlFZAN0M3RWFXbm1pY1djWU1WbTZAlUndnZA2NyeVgwNDlPb2pIcEtvV3l0RGIwRXEyQnNnN29uY2ZAzSVRfQUdPc084RGZAnRlhNZAE5zclRYTkl1VWFkSjkzbHRteEs3ZAFJJWmpoMjhCbGgwUTMwY180QQZDZD"
+    },
+    "next": "https://graph.facebook.com/v25.0/1010438538822596/feed?access_token=EAAQzjwlZAUscBRPwkT0S4GE97mIrkwUlKIA6hVZCvYGzywvpZAAuDSQawSgrwCkdwRtRx9RRBwODG6cyead3XOzRBdcZCZCEfeAowmHWCyKtyNHXtIT2LuDF14yxLTu4ZBKVVjZCgYRQvgB92rwXMsZBZBacyynKuZBLRqzt254y7GiOjtYGc4nAntgi5quCGLkSbiHukCKM8h4LBaIUA8GH2JEzBRads7lzUnq04LVBZBdCVUZD&fields=id%2Cmessage%2Ccreated_time%2Cpermalink_url%2Creactions.summary(true)%2Ccomments.summary(true)%2Cshares&limit=1&pretty=0&after=QVFIU044dEhSdWREdHByOHc4RGZAoRG5VOTdtYjllMEw4d3JaZATJxOC1hLXEyUFFHS3RxSVRvdEdmMU0xRHlHZAnhETDFYbzY2NDlGT3JvUi03Vlo2YXdjcnY1M3BlbkFmdkFuU0ZAkMVAzT1pHYlVrTnJLUTJEVXZADZA0lzWVFxNXNPS3NWYU1mZAFZARLUg5LTdIT1JYY3h6M0MtTUN4MHVIejhPLWs5R1RpLXpNRjVwZAV9qQTQ0dWxmei1GNUlrSVlXNHNXMkNxYnE1ZADUzREZAsY1IwRWxTWjhyblpVMVRmOEVwcE1NSVV2N3hUVnE1d3Q1VklJWVRNNXM2M2tQdTNXcVR6RUNkWmdyU1VZAWEhSZAXdHM0hmQm5MaW9LcTdRSVhMYUlwRzdWVVVxdUZA4bjRhRkt3dHcxaTFXeHFPV0lTMmU5aExOZAGttZAnBiUHF5cU1IVVhZAZAkFsZAFYyY1BwMzlIRHdFN1JyNVBtaWpESktkYWdoTmZAaQnZA3WTM2ZAWk2T1YwODZAHMUozUHRCcUNPYTREM2VGRUpnNm4ySWNDR2txdXR5UlZAaYnpST3hnNlFZAN0M3RWFXbm1pY1djWU1WbTZAlUndnZA2NyeVgwNDlPb2pIcEtvV3l0RGIwRXEyQnNnN29uY2ZAzSVRfQUdPc084RGZAnRlhNZAE5zclRYTkl1VWFkSjkzbHRteEs3ZAFJJWmpoMjhCbGgwUTMwY180QQZDZD"
+  }
+}
